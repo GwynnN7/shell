@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia.I18n
+import qs.utils
 
 // The games installed through Steam, for the game library card.
 //
@@ -76,7 +77,7 @@ Singleton {
     `
 
     function launch(appid: string): void {
-        Quickshell.execDetached(["steam", `steam://rungameid/${appid}`]);
+        AppLauncher.exec(["steam", `steam://rungameid/${appid}`]);
     }
 
     function rescan(): void {

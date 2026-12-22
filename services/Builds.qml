@@ -322,9 +322,9 @@ Singleton {
         const r = run ?? root.latest;
         const repo = r?.repo || root.repo;
         if (r?.url)
-            Qt.openUrlExternally(r.url);
+            AppLauncher.openUrl(r.url);
         else if (repo)
-            Qt.openUrlExternally(`https://github.com/${repo}/${r?.source === "checks" ? "commits" : "actions"}`);
+            AppLauncher.openUrl(`https://github.com/${repo}/${r?.source === "checks" ? "commits" : "actions"}`);
     }
 
     function setRepos(list: var): void {

@@ -24,6 +24,9 @@ class GeneralApps : public settings::ObjectNode {
     // NOTE(fork): what the shell opens web links in (the launcher's >b and >lens, links in
     // notifications). Empty leaves it to the desktop's default browser, through xdg-open
     CONFIG_GLOBAL_PROPERTY(QStringList, browser, {})
+    // NOTE(fork): optional command prefix prepended when launching user applications. Empty launches applications
+    // directly
+    CONFIG_GLOBAL_PROPERTY(QStringList, launchPrefix, {})
 };
 
 class GeneralIdle : public settings::ObjectNode {

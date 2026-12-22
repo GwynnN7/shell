@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Caelestia.Config
+import qs.utils
 
 // Backs the ">b " launcher state. Whatever is typed ends up in the browser: as a link when it
 // looks like one, and as a web search otherwise. The browser is the one picked in Nexus → Apps
@@ -44,13 +44,6 @@ Singleton {
     // Web links go to the picked browser; anything else (mailto:, file:, ...) and every link
     // when no browser is picked goes to the desktop's own handler
     function open(url: string): void {
-        if (!url)
-            return;
-
-        const browser = GlobalConfig.general.apps.browser;
-        if (browser.length > 0 && /^https?:\/\//i.test(url))
-            Quickshell.execDetached([...browser, url]);
-        else
-            Quickshell.execDetached(["xdg-open", url]);
+        AppLauncher.openUrl(url);
     }
 }
