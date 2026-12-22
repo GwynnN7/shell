@@ -168,7 +168,6 @@ PageBase {
 
         StepperRow {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-            last: true
             enabled: PersistentState.wallpaperPlaying
             label: Tr.tr("Playback speed")
             subtext: Tr.tr("Video wallpaper speed multiplier (0.25x - 2.0x)")
@@ -178,6 +177,15 @@ PageBase {
             stepSize: 0.25
             decimals: 2
             onMoved: v => PersistentState.wallpaperSpeed = v
+        }
+
+        ToggleRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+            last: true
+            text: Tr.tr("Play behind tiled windows")
+            subtext: Tr.tr("Pause playback when non-floating windows are open")
+            checked: GlobalConfig.background.liveWallpaperBehindTiled
+            onToggled: GlobalConfig.background.liveWallpaperBehindTiled = checked
         }
 
         WallItem {

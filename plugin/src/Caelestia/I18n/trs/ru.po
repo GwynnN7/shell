@@ -11985,6 +11985,16 @@ msgstr "Выбор обоев на этой странице применяет 
 
 #: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
 #: modules/nexus/SettingsIndex.qml
+msgid "Play behind tiled windows"
+msgstr "Проигрывать под тайлинговыми окнами"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+#: modules/nexus/SettingsIndex.qml
+msgid "Pause playback when non-floating windows are open"
+msgstr "Ставить воспроизведение на паузу, когда открыты неплавающие окна"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+#: modules/nexus/SettingsIndex.qml
 msgid "Play live wallpaper"
 msgstr "Проигрывать живые обои"
 

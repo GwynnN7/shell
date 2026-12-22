@@ -227,6 +227,7 @@ class BackgroundConfig : public settings::ObjectNode {
 
     CONFIG_PROPERTY(bool, enabled, true)
     CONFIG_PROPERTY(bool, wallpaperEnabled, true)
+    CONFIG_GLOBAL_PROPERTY(bool, liveWallpaperBehindTiled, true)
     CONFIG_ENUM_PROPERTY(WallpaperTransition, wallpaperTransition, WallpaperTransition::Crossfade)
     // NOTE(fork): a wallpaper of its own for each screen. Off, every screen shows the one wallpaper
     // as before; on, a wallpaper picked on a screen is kept for it (services/Wallpapers.qml)

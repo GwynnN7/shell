@@ -93,6 +93,6 @@ Item {
         anchors.fill: parent
         source: WallpaperSelection.displayFor(root.screen.name)
         paused: PowerSaving.pauseWallpaper
-        playing: !SessionManager.locked && !Hypr.hasFullscreenWindow(Hypr.monitorFor(root.screen))
+        playing: !SessionManager.locked && !Hypr.hasFullscreenWindow(Hypr.monitorFor(root.screen)) && (GlobalConfig.background.liveWallpaperBehindTiled || !Hypr.hasTiledWindow(Hypr.monitorFor(root.screen)))
     }
 }

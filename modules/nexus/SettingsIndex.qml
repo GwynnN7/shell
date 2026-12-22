@@ -100,6 +100,14 @@ QtObject {
             label: Tr.tr("Playback speed"),
             subtext: Tr.tr("Video wallpaper speed multiplier (0.25x - 2.0x)")
         },
+        {
+            page: "wallpaper",
+            path: [1],
+            title: Tr.tr("Wallpapers"),
+            section: Tr.tr("Live wallpaper"),
+            label: Tr.tr("Play behind tiled windows"),
+            subtext: Tr.tr("Pause playback when non-floating windows are open")
+        },
 
         {
             page: "wallpaper",

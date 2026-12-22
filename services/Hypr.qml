@@ -83,6 +83,15 @@ Singleton {
         return special ? hasFullscreenWindowOnWs(special) : hasFullscreenWindowOnWs(mon?.activeWorkspace);
     }
 
+    function hasTiledWindowOnWs(ws: HyprlandWorkspace): bool {
+        return ws?.toplevels.values.some(t => !isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags) && !t.lastIpcObject.floating) ?? false;
+    }
+
+    function hasTiledWindow(mon: HyprlandMonitor): bool {
+        const special = specialWorkspaceFor(mon);
+        return special ? hasTiledWindowOnWs(special) : hasTiledWindowOnWs(mon?.activeWorkspace);
+    }
+
     function workspaceByAddress(ws: string): HyprlandWorkspace {
         return ws ? workspaces.values.find(w => w.address === ws) ?? null : null;
     }
