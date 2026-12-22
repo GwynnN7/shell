@@ -53,8 +53,9 @@ FocusScope {
 
     Loader {
         anchors.top: parent.bottom
-        anchors.left: parent.left
+        anchors.topMargin: Tokens.spacing.small * root.s
         anchors.right: parent.right
+        width: root.fieldWidth
         active: !!root.lock && (root.opts.messages ?? true)
 
         sourceComponent: StateMessage {
