@@ -724,13 +724,10 @@ Variants {
                     Webcam.openOn(win.modelData.name);
                     return;
                 case "terminal":
-                    Quickshell.execDetached({
-                        command: [...apps.terminal],
-                        workingDirectory: Paths.home
-                    });
+                    AppLauncher.exec([...apps.terminal], Paths.home);
                     return;
                 case "files":
-                    Quickshell.execDetached([...apps.explorer, Paths.home]);
+                    AppLauncher.exec([...apps.explorer, Paths.home]);
                     return;
                 case "launcher":
                     if (!shell)

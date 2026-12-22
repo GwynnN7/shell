@@ -2,7 +2,6 @@ pragma Singleton
 
 import ".."
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import Caelestia.Config
 import Caelestia.I18n
@@ -31,7 +30,7 @@ Searcher {
 
     function connect(host: string, list: AppList): void {
         list.screenState.launcher = false;
-        Quickshell.execDetached([...GlobalConfig.general.apps.terminal, "ssh", host]);
+        AppLauncher.exec([...GlobalConfig.general.apps.terminal, "ssh", host]);
     }
 
     function updateHosts(config: string): void {

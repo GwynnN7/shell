@@ -1853,6 +1853,14 @@ QtObject {
             page: "apps",
             path: [],
             title: Tr.tr("Apps"),
+            section: Tr.tr("Launching"),
+            label: Tr.tr("Launch wrapper"),
+            subtext: Tr.tr("Command prepended when launching apps")
+        },
+        {
+            page: "apps",
+            path: [],
+            title: Tr.tr("Apps"),
             section: Tr.tr("Library"),
             label: Tr.tr("All apps"),
             subtext: Tr.tr("Browse installed apps, set favourites and hidden")

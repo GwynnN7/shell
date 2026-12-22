@@ -338,18 +338,18 @@ Singleton {
     }
 
     function openDate(d: date): void {
-        Quickshell.execDetached(["gnome-calendar", "--date", key(d)]);
+        AppLauncher.exec(["gnome-calendar", "--date", key(d)]);
     }
 
     function openApp(): void {
-        Quickshell.execDetached(["gnome-calendar"]);
+        AppLauncher.exec(["gnome-calendar"]);
     }
 
     // GNOME Calendar names an event "<calendar>:<uid>" and an occurrence of a recurring one
     // "<calendar>:<uid>:<recurrence id>", the same ids its shell search provider hands out
     function openEvent(ev: var): void {
         const id = ev.rid ? `${ev.calendar}:${ev.uid}:${ev.rid}` : `${ev.calendar}:${ev.uid}`;
-        Quickshell.execDetached(["gnome-calendar", "--uuid", id]);
+        AppLauncher.exec(["gnome-calendar", "--uuid", id]);
     }
 
     function parseDate(v: var): date {

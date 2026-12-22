@@ -12,10 +12,9 @@ Searcher {
         appDb.incrementFrequency(entry.id);
 
         if (entry.runInTerminal)
-            Quickshell.execDetached({
-                command: [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command],
-                workingDirectory: entry.workingDirectory
-            });
+            AppLauncher.exec([...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command], entry.workingDirectory);
+        else if (GlobalConfig.general.apps.launchPrefix.length > 0)
+            AppLauncher.exec(entry.command, entry.workingDirectory);
         else
             entry.execute();
     }

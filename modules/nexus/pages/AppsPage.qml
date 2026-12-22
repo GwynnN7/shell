@@ -10,9 +10,9 @@ import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
 import qs.components.containers
+import qs.services
 import qs.utils
 import qs.modules.nexus.common
-import qs.services
 
 PageBase {
     id: root
@@ -71,6 +71,24 @@ PageBase {
             label: Tr.trCtx("File manager", "default app category")
             status: GlobalConfig.general.apps.explorer.join(" ")
             onSelected: app => GlobalConfig.general.apps.explorer = app.command
+        }
+
+        // Launching
+        SectionHeader {
+            text: Tr.tr("Launching")
+        }
+
+        TextFieldRow {
+            first: true
+            last: true
+            label: Tr.tr("Launch wrapper")
+            subtext: Tr.tr("Command prepended when launching apps")
+            placeholderText: Tr.tr("None")
+            value: GlobalConfig.general.apps.launchPrefix.join(" ")
+            onEditingFinished: val => {
+                const trimmed = val.trim();
+                GlobalConfig.general.apps.launchPrefix = trimmed ? trimmed.split(/\s+/) : [];
+            }
         }
 
         // Library

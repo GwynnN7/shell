@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Models
@@ -11,6 +10,7 @@ import qs.components
 import qs.components.containers
 import qs.components.controls
 import qs.services
+import qs.utils
 
 Item {
     id: root
@@ -656,7 +656,7 @@ Item {
                         // Opens the file through the mounted storage
                         onDoubleClicked: {
                             if (entry.valid && !entry.entryIsDir)
-                                Quickshell.execDetached(["xdg-open", entry.entryPath]);
+                                AppLauncher.exec(["xdg-open", entry.entryPath]);
                         }
                     }
 
