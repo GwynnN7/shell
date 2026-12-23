@@ -8,14 +8,14 @@ import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
 import qs.components.controls
+import qs.components.plugins
 import qs.services
-import qs.modules.festive
 import qs.modules.nexus.common
 import qs.modules.nexus.pages.plugins
 
 // NOTE(fork): the plugin store. What is switched on sits under Installed, everything else under
 // Browse, and each card opens that plugin's own page (PluginDetailPage, sub-page 1) with its
-// settings. Every plugin ships with the shell; see plugins/PluginCatalog.qml
+// settings. See plugins/PluginCatalog.qml for where they come from
 PageBase {
     id: root
 
@@ -37,7 +37,8 @@ PageBase {
 
     title: Tr.tr("Plugins")
 
-    Component.onCompleted: Scheduling.refresh()
+    // Looks for new plugins and new versions of the installed ones
+    Component.onCompleted: Plugins.refresh()
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -50,6 +51,7 @@ PageBase {
             id: hero
 
             Layout.fillWidth: true
+            visible: root.festive.length > 0
             implicitHeight: heroContent.implicitHeight + Tokens.padding.extraLarge * 2 + 30
             radius: Tokens.rounding.extraLarge
             clip: true
@@ -105,16 +107,10 @@ PageBase {
                 }
             }
 
-            LightString {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.margins: Tokens.padding.large
-                y: 0
-                sag: 8
-                bulbSize: 7
-                colours: "classic"
-                pattern: "twinkle"
-                animate: PowerSaving.animations
+            PluginSlot {
+                anchors.fill: parent
+                slot: "festiveBanner"
+                host: QtObject {}
             }
 
             ColumnLayout {
@@ -253,7 +249,13 @@ PageBase {
         }
 
         EmptyNote {
-            visible: root.browseList.length === 0
+            visible: Plugins.errorText !== ""
+            icon: "cloud_off"
+            text: Tr.tr("Could not reach the plugin repository, so this may be missing some.") + "\n" + Plugins.errorText
+        }
+
+        EmptyNote {
+            visible: root.browseList.length === 0 && Plugins.errorText === ""
             icon: "celebration"
             text: Tr.tr("You've installed everything here.")
         }

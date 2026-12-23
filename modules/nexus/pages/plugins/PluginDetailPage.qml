@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
@@ -21,15 +20,6 @@ PageBase {
     readonly property string progress: PluginCatalog.progress(plugin.id)
     readonly property color tint: plugin.tint
 
-    readonly property Component snowComp: Component {
-        SnowSettings {}
-    }
-    readonly property Component lightsComp: Component {
-        LightsSettings {}
-    }
-    readonly property Component schedulingComp: Component {
-        SchedulingSettings {}
-    }
     readonly property Component aiComp: Component {
         AiSettings {}
     }
@@ -41,12 +31,6 @@ PageBase {
     }
     readonly property Component webcamComp: Component {
         WebcamSettings {}
-    }
-    readonly property Component wormholeComp: Component {
-        WormholeSettings {}
-    }
-    readonly property Component loginScreenComp: Component {
-        LoginScreenSettings {}
     }
     readonly property Component buildsComp: Component {
         BuildsSettings {}
@@ -125,23 +109,30 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: Tr.tr("%1 · Built into novae").arg(PluginCatalog.categoryName(root.plugin.category))
+                            text: {
+                                const category = PluginCatalog.categoryName(root.plugin.category);
+                                if (!root.plugin.external)
+                                    return Tr.tr("%1 · Built into novae").arg(category);
+                                // TRANSLATORS: %1 = a category of plugins, %2 = who made this one
+                                return root.plugin.author ? Tr.tr("%1 · By %2").arg(category).arg(root.plugin.author) : category;
+                            }
                             color: Colours.palette.outline
                             font: Tokens.font.label.medium
                         }
                     }
 
                     TextButton {
+                        visible: root.installed && root.progress === "" && Plugins.hasUpdate(root.plugin.id)
+                        text: Tr.tr("Update")
+                        type: TextButton.Filled
+                        onClicked: Plugins.update(root.plugin.id)
+                    }
+
+                    TextButton {
                         text: root.progress || (root.installed ? Tr.tr("Remove") : Tr.tr("Install"))
                         type: root.installed || root.progress ? TextButton.Tonal : TextButton.Filled
                         disabled: root.progress !== "" || !PluginCatalog.available(root.plugin.id)
-                        onClicked: {
-                            const on = !root.installed;
-                            PluginCatalog.setInstalled(root.plugin.id, on);
-                            // NOTE(fork): Wormhole builds in the background and says when it finishes
-                            if (root.plugin.id !== "wormhole" && root.plugin.id !== "loginscreen")
-                                Toaster.toast(on ? Tr.tr("%1 installed").arg(root.plugin.name) : Tr.tr("%1 removed").arg(root.plugin.name), on ? root.plugin.summary : Tr.tr("Its settings are kept for next time"), root.plugin.icon, on ? Toast.Success : Toast.Info);
-                        }
+                        onClicked: PluginCatalog.setInstalled(root.plugin.id, !root.installed)
                     }
                 }
 
@@ -245,20 +236,28 @@ PageBase {
             }
         }
 
-        // Then Status, Settings, Actions and Output, in that order, from the plugin's own page.
-        // The status ones show before it is installed too, since they say what installing does
+        // What it said if one of its files would not load, for whoever is writing it
+        PluginOutput {
+            error: root.installed ? (Plugins.failures[root.plugin.id] ?? "") : ""
+        }
+
+        // Then Status, Settings, Actions and Output, in that order, from the plugin's own page
+        Loader {
+            readonly property string url: root.installed && root.plugin.external ? Plugins.fileUrl(root.plugin.id, Plugins.find(root.plugin.id).settings ?? "") : ""
+
+            Layout.fillWidth: true
+            visible: url !== ""
+            source: url
+            onStatusChanged: if (status === Loader.Error)
+                Plugins.fail(root.plugin.id, Qt.createComponent(url).errorString())
+        }
+
         Loader {
             Layout.fillWidth: true
-            active: root.installed || ["scheduling", "wormhole", "loginscreen"].includes(root.plugin.id)
+            active: root.installed && !root.plugin.external
 
             sourceComponent: {
                 switch (root.plugin.id) {
-                case "snow":
-                    return root.snowComp;
-                case "lights":
-                    return root.lightsComp;
-                case "scheduling":
-                    return root.schedulingComp;
                 case "ai":
                     return root.aiComp;
                 case "equalizer":
@@ -267,10 +266,6 @@ PageBase {
                     return root.qrComp;
                 case "webcam":
                     return root.webcamComp;
-                case "wormhole":
-                    return root.wormholeComp;
-                case "loginscreen":
-                    return root.loginScreenComp;
                 case "builds":
                     return root.buildsComp;
                 }

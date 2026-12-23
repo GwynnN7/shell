@@ -11,9 +11,9 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.effects
+import qs.components.plugins
 import qs.services
 import qs.utils
-import qs.modules.festive
 import qs.modules.nexus
 
 Variants {
@@ -96,7 +96,7 @@ Variants {
         anchors.left: true
         anchors.right: true
 
-        // NOTE(fork): where the pointer is over the desktop, for the snow to be brushed off with it.
+        // NOTE(fork): where the pointer is over the desktop, for plugins that follow it (the snow is brushed off with it).
         // On the window's root so it sees the pointer over the cards and the clock as well as the
         // wallpaper; it only watches, so every click still goes where it went before
         HoverHandler {
@@ -106,21 +106,26 @@ Variants {
         }
 
         // NOTE(fork): on an empty workspace the drawers window takes the pointer for its drag-to-open
-        // strip below the border, which is right where the top row of cards keeps its snow. Its
+        // strip below the border, which is right over the top row of cards. Its
         // Interactions area tracks the pointer over the whole screen in the same coordinates as this
-        // window, so the snow borrows that while the desktop itself can't see the pointer - unless
-        // a panel is open on top, where sweeping it shouldn't touch snow hidden behind
+        // window, so that is borrowed while the desktop itself can't see the pointer - unless
+        // a panel is open on top, where sweeping it shouldn't touch what is hidden behind
         readonly property var drawersPointer: ShellState.componentsFor(modelData)?.interactionWrapper ?? null
-        readonly property bool snowPointerFromDrawers: !deskHover.hovered && (drawersPointer?.containsMouse ?? false) && !(widgetsLoader.screenState?.dashboard ?? false) && !(widgetsLoader.screenState?.launcher ?? false)
-        readonly property bool snowPointerActive: deskHover.hovered || snowPointerFromDrawers
-        readonly property point snowPointer: snowPointerFromDrawers ? Qt.point(drawersPointer.mouseX, drawersPointer.mouseY) : deskHover.point.position
+        readonly property bool pointerFromDrawers: !deskHover.hovered && (drawersPointer?.containsMouse ?? false) && !(widgetsLoader.screenState?.dashboard ?? false) && !(widgetsLoader.screenState?.launcher ?? false)
 
-        // NOTE(fork): what the snow needs to know about the widgets, here so the festive layer can
-        // read it as well when the snow falls in front of windows (see modules/festive)
-        readonly property var snowLedges: widgetsLoader.item?.snowLedges ?? null
-        readonly property bool snowLedgesHidden: !widgetsLoader.item || (widgetsLoader.item.snowPaused ?? false) || !widgetsLoader.visible
-        readonly property real snowLedgeOpacity: widgetsLoader.opacity
-        readonly property real snowFloorInset: insets.barBottom
+        // NOTE(fork): what the desktop's plugin slots are handed, here so the overlay above windows
+        // can read it as well (see modules/plugins). Described in novae-dots/plugins' CONTRIBUTING.md
+        readonly property DesktopHost pluginHost: DesktopHost {
+            screen: win.modelData
+            covered: insets.hidden
+            aboveWidgets: aboveWidgetsLayer
+            widgetEdges: (widgetsLoader.item as DesktopWidgets)?.topEdges ?? null
+            widgetsHidden: !widgetsLoader.item || ((widgetsLoader.item as DesktopWidgets)?.rearranging ?? false) || !widgetsLoader.visible
+            widgetsOpacity: widgetsLoader.opacity
+            floorInset: insets.barBottom
+            pointerActive: deskHover.hovered || win.pointerFromDrawers
+            pointer: win.pointerFromDrawers ? Qt.point(win.drawersPointer.mouseX, win.drawersPointer.mouseY) : deskHover.point.position
+        }
 
         // Move mode is a mode, not a saved preference: it shouldn't survive the shell restarting
         Component.onCompleted: {
@@ -153,7 +158,7 @@ Variants {
             readonly property bool occupied: !(monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true)
             // NOTE(fork): floating windows can hide the desktop just as well when they are big enough.
             // Sampled on a coarse grid across the monitor: true once nine points in ten are under a
-            // window. Only things that cost something to run while nobody sees them (the snow) use
+            // window. Only things that cost something to run while nobody sees them (a plugin's snow) use
             // this; the widgets and icons still follow `occupied`
             readonly property bool hidden: {
                 if (occupied)
@@ -281,25 +286,37 @@ Variants {
                 // children, so a hold on the clock, an icon or a widget belongs to that instead, and only
                 // while the desktop is uncovered: with windows over it there is no wallpaper to press on
                 MouseArea {
+                    property point pressedAt
+
+                    // NOTE(fork): a left drag is handed to the plugins in the desktop's slots
+                    function endDrag(): void {
+                        if (!win.pluginHost.dragging)
+                            return;
+                        win.pluginHost.dragging = false;
+                        win.pluginHost.dragEnded();
+                    }
+
                     anchors.fill: parent
                     enabled: !insets.occupied && !deskEditor.open
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    // NOTE(fork): a left drag draws the drag select plugin's box (DragSelect.qml)
-                    onPressed: mouse => {
-                        if (mouse.button === Qt.LeftButton && dragSelect.item)
-                            dragSelect.item.begin(mouse.x, mouse.y);
-                    }
+
+                    onPressed: mouse => pressedAt = Qt.point(mouse.x, mouse.y)
                     onPositionChanged: mouse => {
-                        const sel = dragSelect.item;
-                        if (!sel || !(mouse.buttons & Qt.LeftButton))
+                        const host = win.pluginHost;
+                        if (!(mouse.buttons & Qt.LeftButton))
                             return;
                         // Past the drag threshold before it counts, so a plain click or a hold still
                         // does what it did
-                        if (sel.dragging || Math.hypot(mouse.x - sel.startX, mouse.y - sel.startY) > Qt.styleHints.startDragDistance)
-                            sel.update(mouse.x, mouse.y);
+                        if (!host.dragging) {
+                            if (desktopSlot.items.length === 0 || Math.hypot(mouse.x - pressedAt.x, mouse.y - pressedAt.y) <= Qt.styleHints.startDragDistance)
+                                return;
+                            host.dragging = true;
+                            host.dragStarted(pressedAt.x, pressedAt.y);
+                        }
+                        host.dragMoved(mouse.x, mouse.y);
                     }
-                    onReleased: dragSelect.item?.end()
-                    onCanceled: dragSelect.item?.end()
+                    onReleased: endDrag()
+                    onCanceled: endDrag()
                     // NOTE(fork): a right-click is the desktop's menu, which opens the desktop editor
                     // (DeskMenu.qml). Mapped to the window, since this sits in the layer the editor scales
                     onClicked: mouse => {
@@ -309,7 +326,7 @@ Variants {
                         deskMenu.popup(p.x, p.y);
                     }
                     onPressAndHold: mouse => {
-                        if (mouse.button !== Qt.LeftButton || dragSelect.item?.dragging)
+                        if (mouse.button !== Qt.LeftButton || win.pluginHost.dragging)
                             return;
                         const state = ShellState.forScreen(win.modelData);
                         if (!state)
@@ -391,36 +408,11 @@ Variants {
                 }
             }
 
-            // NOTE(fork): the snow plugin. The flakes fall here, under the clock, the cards and every
-            // window; the snow that settles on the cards is drawn into snowCaps above them, and the snow
-            // on windows into the festive layer above those. With the snow set to fall in front of
-            // windows, the festive layer runs it instead. See modules/festive/Snow.qml
-            Loader {
-                id: snowLoader
-
-                readonly property var snowCfg: GlobalConfig.plugins.snow
-
+            // NOTE(fork): plugins that draw on the wallpaper, under the clock, the cards and every window
+            PluginSlot {
                 anchors.fill: parent
-                asynchronous: true
-                active: snowCfg.enabled && !snowCfg.inFront
-
-                sourceComponent: Snow {
-                    screen: win.modelData
-                    capLayer: snowCaps
-                    // NOTE(fork): snow on windows is switched off for now - it wasn't good enough yet.
-                    // Passing the festive layer's capLayer here (and in Festive.qml) brings it back
-                    windowCapLayer: null
-                    ledgeSource: win.snowLedges
-                    ledgesHidden: win.snowLedgesHidden
-                    ledgeOpacity: win.snowLedgeOpacity
-                    ledgeRadius: Tokens.rounding.extraLarge
-                    floorInset: win.snowFloorInset
-                    pointerActive: win.snowPointerActive
-                    pointer: win.snowPointer
-                    // Nobody sees the desktop under tiled windows, or under floating ones that fill
-                    // the screen, so the fall waits for it to be uncovered
-                    running: !insets.hidden && PowerSaving.animations
-                }
+                slot: "background"
+                host: win.pluginHost
             }
 
             Loader {
@@ -638,22 +630,21 @@ Variants {
                 }
             }
 
-            // The snow plugin's piles on top of the widget cards (filled in by Snow.qml)
+            // Where a plugin in the background slot can put what belongs on top of the widget cards
             Item {
-                id: snowCaps
+                id: aboveWidgetsLayer
 
                 anchors.fill: parent
             }
 
-            // NOTE(fork): the drag select plugin's box, over the icons and widgets as on other desktops.
-            // Same coordinates as the wallpaper's MouseArea that drives it, both filling the desk
-            Loader {
-                id: dragSelect
+            // NOTE(fork): plugins that draw over the icons and widgets. Same coordinates as the
+            // wallpaper's MouseArea that reports the drags, both filling the desk
+            PluginSlot {
+                id: desktopSlot
 
                 anchors.fill: parent
-                active: GlobalConfig.plugins.dragSelect.enabled
-
-                sourceComponent: DragSelect {}
+                slot: "desktop"
+                host: win.pluginHost
             }
         }
 

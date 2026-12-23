@@ -2,21 +2,20 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.services
 
-// NOTE(fork): every plugin Nexus -> Plugins offers. They all ship with the shell; "installing" one
-// switches it on and "removing" it switches it off, so nothing is downloaded and nothing is lost by
-// removing one - its settings are kept for next time.
-//
-// To add one: an entry here, a case in installed()/setInstalled(), and (if it has settings) a
-// component in PluginDetailPage.qml keyed by its id.
+// NOTE(fork): every plugin Nexus -> Plugins offers. Most live in novae-dots/plugins, and installing
+// one downloads it (services/Plugins.qml); a new plugin belongs there, and nothing here has to know
+// about it. The rest still ship with the shell, where "installing" one only switches it on. Either
+// way a plugin's settings are kept when it is removed.
 Singleton {
     id: root
 
     // The plugin the details page shows
-    property string selected: "snow"
+    property string selected
 
     readonly property var categories: [
         {
@@ -51,51 +50,8 @@ Singleton {
         }
     ]
 
-    readonly property var plugins: [
-        {
-            id: "snow",
-            name: Tr.tr("Let it snow"),
-            icon: "ac_unit",
-            category: "festive",
-            tint: "#9ccbfb",
-            summary: Tr.tr("Snowfall that settles on your desktop widgets"),
-            description: Tr.tr("Snow falls over the wallpaper and builds up on top of the desktop widgets, melting slowly so it never gets out of hand. It piles up along the bottom of the screen too."),
-            features: [Tr.tr("Settles on widgets"), Tr.tr("Piles up along the bottom"), Tr.tr("Wind, speed and amount")],
-            usage: Tr.tr("Snow falls on every screen while it is installed. How much falls, how fast, and where it settles are set below.")
-        },
-        {
-            id: "lights",
-            name: Tr.tr("Christmas lights"),
-            icon: "lightbulb",
-            category: "festive",
-            tint: "#ffb74d",
-            summary: Tr.tr("Twinkling lights along the screen and around Nexus"),
-            description: Tr.tr("A string of lights hangs along the top of every screen and around this settings window. Pick classic colours, warm white, candy cane or your own scheme, and have them twinkle, chase or stay lit."),
-            features: [Tr.tr("Along the top of the screen"), Tr.tr("Around the settings window"), Tr.tr("Twinkle, chase or steady")],
-            usage: Tr.tr("The lights hang along the top of the screen and round this window. Where they hang, their pattern and their colours are set below.")
-        },
-        {
-            id: "supergfxctl",
-            name: Tr.tr("GPU mode switching"),
-            icon: "memory",
-            category: "system",
-            tint: "#a5d6a7",
-            summary: Tr.tr("Switch graphics modes with supergfxctl from the launcher"),
-            description: Tr.tr("Adds a gpu action to the launcher that switches between integrated, hybrid and dedicated graphics through supergfxctl. Only useful on laptops that have it, which is mostly ASUS ones."),
-            features: [Tr.tr("Launcher action"), Tr.tr("Needs supergfxctl")],
-            usage: Tr.tr("Type the launcher's action prefix followed by gpu to switch graphics modes.")
-        },
-        {
-            id: "scheduling",
-            name: Tr.tr("Shell priority fix"),
-            icon: "speed",
-            category: "system",
-            tint: "#ce93d8",
-            summary: Tr.tr("Stop ananicy treating the shell as a background daemon"),
-            description: Tr.tr("The stock ananicy rules give quickshell a low priority, which is fair where it only draws a bar but here it is the whole desktop. This installs a rule that schedules it like a desktop shell, so it stops dropping frames while you scroll."),
-            features: [Tr.tr("Smoother scrolling and panels"), Tr.tr("Needs ananicy")],
-            usage: Tr.tr("Installing adds an ananicy rule, which asks for your password, so the shell is scheduled like a desktop shell. Removing it takes the rule out again.")
-        },
+    // The ones that are still part of the shell
+    readonly property var builtIn: [
         {
             id: "ai",
             name: Tr.tr("AI search & chat"),
@@ -185,41 +141,27 @@ Singleton {
             description: Tr.tr("Routes all audio through a PipeWire filter chain with ten bands and presets, tuned from the dashboard's media tab. It can drive the equalizer in EasyEffects instead, if you have that. Off until installed, since it changes how all your sound is played."),
             features: [Tr.tr("Ten bands and presets"), Tr.tr("Tuned in the dashboard"), Tr.tr("PipeWire or EasyEffects")],
             usage: Tr.tr("Tune the bands and pick a preset from the equalizer button in the dashboard's media tab. It runs as a PipeWire filter chain, or in EasyEffects.")
-        },
-        {
-            id: "wormhole",
-            name: Tr.tr("Desktop portals (Wormhole)"),
-            icon: "hub",
-            category: "system",
-            tint: "#90caf9",
-            summary: Tr.tr("Material 3 portal dialogs that match the shell"),
-            description: Tr.tr("Builds AstraSuite's Wormhole, a desktop portal backend whose file pickers, app choosers, screen sharing, permissions and other dialogs use the shell's colours, fonts and shapes, and selects it for xdg-desktop-portal. The shell keeps its own screenshot and colour picker. It installs into ~/.local without root; the previous portal settings are kept as a backup."),
-            features: [Tr.tr("Screen sharing and permissions"), Tr.tr("File and app pickers"), Tr.tr("Built from source into ~/.local")],
-            usage: Tr.tr("Installing builds AstraSuite's Wormhole from source into ~/.local with CMake and selects it for desktop portals. It needs git, CMake, a C++ compiler and the Qt 6, PipeWire and Wayland development packages.")
-        },
-        {
-            id: "loginscreen",
-            name: Tr.tr("Login screen"),
-            icon: "login",
-            category: "system",
-            tint: "#ce93d8",
-            summary: Tr.tr("An SDDM login screen that matches the shell"),
-            description: Tr.tr("novae's SDDM theme, built from the same pieces as the lock screen. It wears your colours and wallpaper, follows them when they change, and shows the battery, Wi-Fi and a power menu. Installing it needs your password, and puts in sddm too if it is missing."),
-            features: [Tr.tr("Your colours and wallpaper"), Tr.tr("Wi-Fi, battery and power menu"), Tr.tr("Optional fingerprint login")],
-            usage: Tr.tr("Installing fetches the theme from novae-dots/plugins and asks for your password to put it in place. It shows the next time sddm starts, so at the next boot. Preview it first to see it in a window.")
-        },
-        {
-            id: "dragselect",
-            name: Tr.tr("Drag select"),
-            icon: "select",
-            category: "fun",
-            tint: "#80deea",
-            summary: Tr.tr("Draw a selection box by dragging across the desktop"),
-            description: Tr.tr("Drag across the bare wallpaper to draw a selection box, the way you can on other desktops. It doesn't select anything; it's just there to fidget with."),
-            features: [Tr.tr("Drag on the wallpaper"), Tr.tr("Follows your colour scheme"), Tr.tr("Purely for fun")],
-            usage: Tr.tr("Drag across the bare wallpaper to draw a selection box.")
         }
     ]
+
+    // ...and the ones from novae-dots/plugins, in the same shape. One the shell still has itself is
+    // left out: this shell is then older than that plugin's move to the repository
+    readonly property var fetched: Plugins.known.filter(p => !builtIn.some(b => b.id === p.id)).map(p => ({
+                id: p.id,
+                name: Plugins.text(p.name),
+                icon: p.icon,
+                category: categories.some(c => c.id === p.category) ? p.category : "tools",
+                tint: p.tint ?? "#90caf9",
+                summary: Plugins.text(p.summary),
+                description: Plugins.text(p.description),
+                features: (p.features ?? []).map(f => Plugins.text(f)),
+                usage: Plugins.text(p.usage ?? ""),
+                author: p.author ?? "",
+                local: p.local ?? false,
+                external: true
+            }))
+
+    readonly property var plugins: [...fetched, ...builtIn]
 
     function find(id: string): var {
         return plugins.find(p => p.id === id) ?? null;
@@ -229,19 +171,16 @@ Singleton {
         return categories.find(c => c.id === id)?.name ?? "";
     }
 
+    function isFetched(id: string): bool {
+        return fetched.some(p => p.id === id);
+    }
+
     function installed(id: string): bool {
+        if (isFetched(id))
+            return Plugins.isInstalled(id);
+
         switch (id) {
-        case "snow":
-            return GlobalConfig.plugins.snow.enabled;
-        case "lights":
-            return GlobalConfig.plugins.lights.enabled;
-        case "dragselect":
-            return GlobalConfig.plugins.dragSelect.enabled;
-        case "supergfxctl":
-            return GlobalConfig.plugins.supergfxctl.enabled;
-        case "scheduling":
-            return Scheduling.ruleInstalled;
-        // These four were settings of their own before they were plugins, so installing one is
+        // These were settings of their own before they were plugins, so installing one is
         // still that same setting: nobody's setup changes, and switching them anywhere else agrees
         case "ai":
             return GlobalConfig.launcher.enableAiSearch || (GlobalConfig.sidebar.aiChat ?? false);
@@ -260,10 +199,6 @@ Singleton {
             return GlobalConfig.plugins.webcam.enabled;
         case "builds":
             return GlobalConfig.plugins.builds.enabled;
-        case "wormhole":
-            return Wormhole.installed;
-        case "loginscreen":
-            return LoginScreen.installed;
         }
         return false;
     }
@@ -271,62 +206,30 @@ Singleton {
     // Whether it has anything to set once installed, rather than only a page saying what it does.
     // The card's button says Settings for these and Info for the rest
     function hasSettings(id: string): bool {
-        return ["snow", "lights", "ai", "equalizer", "qrscan", "webcam", "builds", "wormhole", "loginscreen"].includes(id);
+        return isFetched(id) ? !!Plugins.find(id).settings : ["ai", "equalizer", "qrscan", "webcam", "builds"].includes(id);
     }
 
-    // What a plugin that installs in the background is doing right now, as the label to show in
-    // place of its button ("Installing…"), or "" when it is not working on anything
+    // What is being done to a plugin right now, as the label to show in place of its button
+    // ("Installing…"), or "" when nothing is
     function progress(id: string): string {
-        if (id === "wormhole" && Wormhole.state === "working") {
-            if (Wormhole.action === "--install")
-                return Tr.tr("Installing…");
-            if (Wormhole.action === "--remove")
-                return Tr.tr("Removing…");
-            return Tr.tr("Working…");
-        }
-        if (id === "loginscreen" && LoginScreen.state === "working") {
-            if (LoginScreen.action === "--install")
-                return LoginScreen.installed ? Tr.tr("Updating…") : Tr.tr("Installing…");
-            if (LoginScreen.action === "--remove")
-                return Tr.tr("Removing…");
-            return Tr.tr("Working…");
-        }
-        if (id === "scheduling" && Scheduling.state === "working")
-            return Scheduling.ruleInstalled ? Tr.tr("Removing…") : Tr.tr("Installing…");
-        return "";
+        return Plugins.progress(id);
     }
 
-    // Whether installing it can be done right now
+    // Whether installing or removing it can be done right now
     function available(id: string): bool {
-        if (id === "scheduling")
-            return Scheduling.available && !Scheduling.busy;
-        if (id === "wormhole")
-            return !Wormhole.busy;
-        if (id === "loginscreen")
-            return !LoginScreen.busy;
-        return true;
+        return !isFetched(id) || Plugins.isInstalled(id) ? !(Plugins.find(id)?.local ?? false) : Plugins.supported(id);
     }
 
     function setInstalled(id: string, on: bool): void {
-        switch (id) {
-        case "snow":
-            GlobalConfig.plugins.snow.enabled = on;
-            break;
-        case "lights":
-            GlobalConfig.plugins.lights.enabled = on;
-            break;
-        case "dragselect":
-            GlobalConfig.plugins.dragSelect.enabled = on;
-            break;
-        case "supergfxctl":
-            GlobalConfig.plugins.supergfxctl.enabled = on;
-            break;
-        case "scheduling":
+        if (isFetched(id)) {
             if (on)
-                Scheduling.apply();
+                Plugins.install(id);
             else
-                Scheduling.remove();
-            break;
+                Plugins.remove(id);
+            return;
+        }
+
+        switch (id) {
         case "ai":
             GlobalConfig.launcher.enableAiSearch = on;
             GlobalConfig.sidebar.aiChat = on;
@@ -348,18 +251,6 @@ Singleton {
             break;
         case "builds":
             GlobalConfig.plugins.builds.enabled = on;
-            break;
-        case "wormhole":
-            if (on)
-                Wormhole.install();
-            else
-                Wormhole.remove();
-            break;
-        case "loginscreen":
-            if (on)
-                LoginScreen.install();
-            else
-                LoginScreen.remove();
             break;
         case "webcam": {
             GlobalConfig.plugins.webcam.enabled = on;
@@ -399,5 +290,8 @@ Singleton {
             break;
         }
         }
+
+        const plugin = find(id);
+        Toaster.toast(on ? Tr.tr("%1 installed").arg(plugin.name) : Tr.tr("%1 removed").arg(plugin.name), on ? plugin.summary : Tr.tr("Its settings are kept for next time"), plugin.icon, on ? Toast.Success : Toast.Info);
     }
 }

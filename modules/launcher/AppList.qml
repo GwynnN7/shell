@@ -39,6 +39,11 @@ StyledListView {
         return text === prefix || text.startsWith(`${prefix} `);
     }
 
+    function pluginFor(text: string): var {
+        const prefix = GlobalConfig.launcher.actionPrefix;
+        return text.startsWith(prefix) ? Plugins.launcherFor(text.slice(prefix.length).split(" ")[0]) : null;
+    }
+
     function stateForText(text: string): string {
         if (screenState.launcherClipboardMode || root.closingClip || isClipPrefixText(text))
             return "clip";
@@ -51,9 +56,9 @@ StyledListView {
             if (GlobalConfig.launcher.enableAiSearch && (text === `${prefix}ai` || text.startsWith(`${prefix}ai `)))
                 return "ai";
 
-            // GPU switching is an opt-in plugin, so ">gpu" stays an ordinary search until it is on
-            if (GlobalConfig.plugins.supergfxctl.enabled && (text === `${prefix}gpu` || text.startsWith(`${prefix}gpu `)))
-                return "gpu";
+            // NOTE(fork): a command a plugin adds, which stays an ordinary search without the plugin
+            if (pluginFor(text))
+                return "plugin";
 
             if (text === `${prefix}ssh` || text.startsWith(`${prefix}ssh `))
                 return "ssh";
@@ -75,8 +80,8 @@ StyledListView {
             return [0];
         case "ai":
             return [0];
-        case "gpu":
-            return Supergfxctl.modeData;
+        case "plugin":
+            return pluginFor(text)?.results(text.slice(text.indexOf(" ") + 1 || text.length)) ?? [];
         case "ssh":
             return SSH.search(text);
         case "browser":
@@ -98,8 +103,6 @@ StyledListView {
     model: ScriptModel {
         values: {
             SSH.hostRevision;
-            Supergfxctl.modeRevision;
-            Supergfxctl.modeData;
             return root.resultsForText(root.displayText);
         }
         onValuesChanged: root.currentIndex = 0
@@ -131,8 +134,8 @@ StyledListView {
     state: screenState.launcher ? requestedState : displayState
 
     onStateChanged: {
-        if (state === "gpu")
-            Supergfxctl.reload();
+        if (state === "plugin")
+            pluginFor(search.text)?.opened?.();
         else if (state === "ssh")
             SSH.reload();
         else if (state === "clip")
@@ -171,7 +174,7 @@ StyledListView {
             }
         },
         State {
-            name: "gpu"
+            name: "plugin"
 
             PropertyChanges {
                 root.delegate: actionItem

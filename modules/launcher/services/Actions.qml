@@ -13,6 +13,14 @@ import qs.modules.launcher
 Searcher {
     id: root
 
+    readonly property var offered: GlobalConfig.launcher.actions.values.filter(a => (a.enabled ?? true) && (GlobalConfig.launcher.enableDangerousActions || !(a.dangerous ?? false)) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "gpu" || Plugins.launcherFor("gpu")) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "ai" || GlobalConfig.launcher.enableAiSearch) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "clip" || GlobalConfig.launcher.enableClipboard) && (a.command?.[0] !== "qrscan" || GlobalConfig.plugins.qrScan.enabled) && (a.command?.[0] !== "webcam" || GlobalConfig.plugins.webcam.enabled))
+    readonly property var fromPlugins: Object.values(Plugins.launchers).filter(l => !GlobalConfig.launcher.actions.values.some(a => a.command?.[0] === "autocomplete" && a.command?.[1] === l.command)).map(l => ({
+                name: l.name,
+                icon: l.icon,
+                description: l.description,
+                command: ["autocomplete", l.command]
+            }))
+
     function transformSearch(search: string): string {
         return search.slice(GlobalConfig.launcher.actionPrefix.length);
     }
@@ -23,7 +31,9 @@ Searcher {
     Variants {
         id: variants
 
-        model: GlobalConfig.launcher.actions.values.filter(a => (a.enabled ?? true) && (GlobalConfig.launcher.enableDangerousActions || !(a.dangerous ?? false)) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "gpu" || GlobalConfig.plugins.supergfxctl.enabled) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "ai" || GlobalConfig.launcher.enableAiSearch) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "clip" || GlobalConfig.launcher.enableClipboard) && (a.command?.[0] !== "qrscan" || GlobalConfig.plugins.qrScan.enabled) && (a.command?.[0] !== "webcam" || GlobalConfig.plugins.webcam.enabled))
+        // NOTE(fork): the ones that open a command of the launcher's own, less any whose feature is
+        // off, and then the commands plugins add that aren't listed already
+        model: [...root.offered, ...root.fromPlugins]
 
         Action {}
     }

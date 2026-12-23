@@ -6,9 +6,8 @@ import Caelestia.Config
 import Caelestia.Scheme
 import qs.components
 import qs.components.controls
+import qs.components.plugins
 import qs.modules.nexus
-import qs.modules.festive
-import qs.services
 
 Item {
     id: root
@@ -115,63 +114,12 @@ Item {
 
     DisplayConfirm {}
 
-    // NOTE(fork): the Christmas lights plugin strings a set of lights round the window's edges,
-    // hanging inwards. Over everything, but nothing in it takes a click
-    Loader {
+    // NOTE(fork): plugins that decorate this window. Over everything, but what they draw should not
+    // take clicks
+    PluginSlot {
         anchors.fill: parent
-        active: GlobalConfig.plugins.lights.enabled && GlobalConfig.plugins.lights.settings
         z: 10
-
-        sourceComponent: Item {
-            id: frame
-
-            readonly property real inset: 4
-
-            // Top
-            LightString {
-                x: frame.inset
-                y: 0
-                width: frame.width - frame.inset * 2
-                sag: 7
-                bulbSize: 6
-                animate: PowerSaving.animations
-            }
-
-            // Bottom, hanging upwards
-            LightString {
-                x: frame.width - frame.inset
-                y: frame.height
-                width: frame.width - frame.inset * 2
-                rotation: 180
-                transformOrigin: Item.TopLeft
-                sag: 7
-                bulbSize: 6
-                animate: PowerSaving.animations
-            }
-
-            // Left, hanging to the right
-            LightString {
-                x: 0
-                y: frame.height - frame.inset
-                width: frame.height - frame.inset * 2
-                rotation: -90
-                transformOrigin: Item.TopLeft
-                sag: 7
-                bulbSize: 6
-                animate: PowerSaving.animations
-            }
-
-            // Right, hanging to the left
-            LightString {
-                x: frame.width
-                y: frame.inset
-                width: frame.height - frame.inset * 2
-                rotation: 90
-                transformOrigin: Item.TopLeft
-                sag: 7
-                bulbSize: 6
-                animate: PowerSaving.animations
-            }
-        }
+        slot: "settingsWindow"
+        host: QtObject {}
     }
 }

@@ -25,10 +25,10 @@ import qs.services
 import qs.modules.background
 import qs.modules.bottomtext
 import qs.modules.drawers
-import qs.modules.festive
 import qs.modules.forcequit
 import qs.modules.lock
 import qs.modules.mirrorbar
+import qs.modules.plugins
 import qs.modules.webcam
 import qs.daemons
 
@@ -60,9 +60,8 @@ ShellRoot {
         Builds;
         // NOTE(fork): puts a saved charge limit back at startup, before the card is ever opened
         ChargeLimit;
-        // NOTE(fork): reads whether Wormhole is on at startup, so its floating window rule is
-        // ready before the first portal dialog request
-        Wormhole;
+        // NOTE(fork): starts the installed plugins' services, whether or not they draw anything
+        Plugins;
         // NOTE(fork): plays the start sound and keeps the indicators' clock going for a recording
         // started from a keybind as well, before anything showing it has asked for it
         Recording;
@@ -95,8 +94,8 @@ ShellRoot {
     Background {}
     // NOTE(fork): a random line along the bottom of the screen; see modules/bottomtext
     TextOverlay {}
-    // NOTE(fork): the festive plugins' layer above windows; before Drawers so the panels stay over it
-    Festive {}
+    // NOTE(fork): the plugins' layer above windows; before Drawers so the panels stay over it
+    PluginOverlay {}
     Drawers {}
     // NOTE(fork): the shell's own entry points to upstream's region picker, and the preview a
     // screenshot gets afterwards; see modules/areapicker

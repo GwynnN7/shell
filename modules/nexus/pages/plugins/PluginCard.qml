@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
@@ -20,6 +19,7 @@ ConnectedRect {
     readonly property bool installed: PluginCatalog.installed(plugin.id)
     readonly property string progress: PluginCatalog.progress(plugin.id)
     readonly property color tint: plugin.tint
+    readonly property bool failed: installed && !!Plugins.failures[plugin.id]
 
     signal opened
 
@@ -114,6 +114,8 @@ ConnectedRect {
                     spacing: 4
 
                     MaterialIcon {
+                        id: badgeIcon
+
                         text: root.progress ? "progress_activity" : "check"
                         color: root.progress ? Colours.palette.onSecondaryContainer : Colours.palette.onTertiaryContainer
                         fontStyle: Tokens.font.icon.small
@@ -124,7 +126,8 @@ ConnectedRect {
                             from: 0
                             to: 360
                             duration: 1000
-                            onRunningChanged: if (!running) parent.rotation = 0
+                            onRunningChanged: if (!running)
+                                badgeIcon.rotation = 0
                         }
                     }
 
@@ -154,9 +157,28 @@ ConnectedRect {
 
             StyledText {
                 Layout.fillWidth: true
-                text: Tr.tr("Built in")
-                color: Colours.palette.outline
+                text: {
+                    if (root.failed)
+                        return Tr.tr("Did not load");
+                    if (!root.plugin.external)
+                        return Tr.tr("Built in");
+                    if (root.plugin.local)
+                        return Tr.tr("Local copy");
+                    if (!Plugins.supported(root.plugin.id))
+                        return Tr.tr("Needs a newer shell");
+                    // TRANSLATORS: %1 = who made a plugin
+                    return root.plugin.author ? Tr.tr("By %1").arg(root.plugin.author) : "";
+                }
+                color: root.failed ? Colours.palette.error : Colours.palette.outline
                 font: Tokens.font.label.small
+                elide: Text.ElideRight
+            }
+
+            TextButton {
+                visible: root.installed && root.progress === "" && Plugins.hasUpdate(root.plugin.id)
+                text: Tr.tr("Update")
+                type: TextButton.Filled
+                onClicked: Plugins.update(root.plugin.id)
             }
 
             TextButton {
@@ -164,14 +186,10 @@ ConnectedRect {
                 type: root.installed || root.progress ? TextButton.Tonal : TextButton.Filled
                 disabled: root.progress !== "" || (!root.installed && !PluginCatalog.available(root.plugin.id))
                 onClicked: {
-                    if (root.installed) {
+                    if (root.installed)
                         root.opened();
-                    } else {
+                    else
                         PluginCatalog.setInstalled(root.plugin.id, true);
-                        // NOTE(fork): Wormhole builds in the background and says when it finishes
-                        if (root.plugin.id !== "wormhole" && root.plugin.id !== "loginscreen")
-                            Toaster.toast(Tr.tr("%1 installed").arg(root.plugin.name), root.plugin.summary, root.plugin.icon, Toast.Success);
-                    }
                 }
             }
         }

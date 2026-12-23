@@ -103,6 +103,10 @@ class PluginsBuilds : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
 };
 
+// NOTE(fork): supergfxctl, snow, lights and dragSelect are plugins of their own now (novae-dots/plugins)
+// and keep their settings in ~/.config/caelestia/plugins. Nothing reads these four any more; they stay so
+// that a shell.json from before is not reported as having unknown options, and still has its values
+// for scripts/caelestia-plugins.py to carry over
 class PluginsConfig : public settings::ObjectNode {
     CONFIG_NODE(PluginsConfig, settings::ObjectNode)
 

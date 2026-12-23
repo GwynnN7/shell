@@ -12,9 +12,9 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.effects
+import qs.components.plugins
 import qs.services
 import qs.modules.bar
-import qs.modules.festive
 import qs.modules.session as Session
 
 StyledWindow {
@@ -239,20 +239,21 @@ StyledWindow {
         color: Qt.alpha("black", 0.45 * NotchIsland.authProg)
     }
 
-    // NOTE(fork): the lights plugin's string along the top of the screen. Drawn here, under the frame,
-    // rather than in the festive layer: that window is only mapped once the lights are switched on,
-    // which put it over this one and the lights over the notch. Here the frame hides the wire's
-    // ends and the notch and every panel hang in front of the bulbs
-    Loader {
+    // NOTE(fork): plugins that hang something off the frame, inside the bar and the border. Drawn here,
+    // under the frame, rather than in the overlay: that window is only mapped once a plugin wants it,
+    // which would put it over this one and a string of lights over the notch. Here the frame hides
+    // the ends, and the notch and every panel hang in front
+    PluginSlot {
         x: bar.insetLeft
         y: bar.insetTop - 2
         width: root.width - bar.insetLeft - bar.insetRight
+        height: root.height - y
         opacity: root.underMenuOpacity
-        active: GlobalConfig.plugins.lights.enabled && GlobalConfig.plugins.lights.screen && !root.hasFullscreen
-
-        sourceComponent: LightString {
-            sag: 12
-            animate: PowerSaving.animations
+        visible: !root.hasFullscreen
+        slot: "frame"
+        host: QtObject {
+            readonly property ShellScreen screen: root.screen
+            readonly property bool fullscreen: root.hasFullscreen
         }
     }
 
