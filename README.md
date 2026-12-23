@@ -275,6 +275,9 @@ This fork is only worth anything because of the people below.
   [@Mestane](https://github.com/Mestane).
 - **Clipboard history** - from [PR #55](https://github.com/novae-dots/shell/pull/55) by
   [@obedjoshua](https://github.com/obedjoshua).
+- **Emoji picker**, **session menu** and **equalizer** - from
+  [caelestia-equalizer](https://github.com/DevMagician543/caelestia-equalizer), caelestia-emoji-picker and
+  caelestia-powermenu by [@DevMagician543](https://github.com/DevMagician543).
 - **workspace preview** and **proccess list** - based on [caelestia](https://github.com/luca-saggese/caelestia) by [@luca-saggese](https://github.com/luca-saggese)
 - **Widgets Inspiration** - based on [lucid](https://github.com/Sn3akyy1/lucid) by [@Sn3akyy1](https://github.com/Sn3akyy1)
 - **[Wormhole](https://github.com/AstraSuite/Wormhole)** - Material 3 `xdg-desktop-portal` backend by
