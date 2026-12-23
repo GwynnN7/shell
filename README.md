@@ -80,6 +80,7 @@ are grouped by area below.
 | **Workspace window previews** | Hover a window's icon in the taskbar for a live preview | Taskbar | [▶](https://cykler.dev/caelestia/demos/window-previews) |
 | **Customisable control centre** | Choose, order and resize the utilities cards in a live preview, and drag hidden toggles back out of the tray | *Nexus → Panels → Utilities* | [▶](https://cykler.dev/caelestia/demos/control-centre) |
 | **Dashboard grid** | Lay out the dashboard's home page as a grid of resizable cards, quick toggles, sliders and widgets, edited in place, with tiles that reshape to their content | Hold a tile on the dashboard | [▶](https://cykler.dev/caelestia/demos/dashboard-layout) |
+| **Session menu** | A dial that opens out of the power button over a blurred desktop: point, drag or use the keys to lock, log out, sleep, hibernate, reboot or shut down, with the actions and their order up to you | Power button, *Nexus → Panels → Session menu* | - |
 | **Hot corners** | Give each screen corner its own action | *Nexus → Panels → Hot corners* | [▶](https://cykler.dev/caelestia/demos/hot-corners) |
 
 ### Screenshots
@@ -99,7 +100,7 @@ are grouped by area below.
 | **Music player & library** | Play your local music in the shell, with a queue and library browser | *Notif popout → Library* | [▶](https://cykler.dev/caelestia/demos/media-player) |
 | **Per-app volume** | Set each app's volume on its own | *Dashboard → Media*, *Nexus → Audio* | [▶](https://cykler.dev/caelestia/demos/per-app-volume) |
 | **Play on several devices** | Play through several outputs at once, like speakers and a headset | *Nexus → Audio*, bar audio popout | [▶](https://cykler.dev/caelestia/demos/multiple-outputs) |
-| **System-wide equalizer** | A ten-band equalizer with presets for everything you hear | *Nexus → Plugins* | [▶](https://cykler.dev/caelestia/demos/equalizer) |
+| **System-wide equalizer** | A ten-band equalizer with presets for everything you hear, through PipeWire or EasyEffects | *Nexus → Plugins*, *Dashboard → Media* | [▶](https://cykler.dev/caelestia/demos/equalizer) |
 | **Desktop visualiser** | A spectrum along the bottom or top of the screen, with styles, colours and response curves | *Nexus → Panels → Wallpaper* | [▶](https://cykler.dev/caelestia/demos/floor-visualiser) |
 
 ### Notifications
@@ -118,6 +119,7 @@ are grouped by area below.
 | **AI search & chat** | Ask from the launcher or chat in the sidebar, with Gemini, OpenAI, Anthropic, Ollama and more | *Nexus → Plugins*, then launcher `>ai` and *Sidebar* | [▶](https://cykler.dev/caelestia/demos/launcher-ai) |
 | **Timers, stopwatch & alarms** | A countdown, a stopwatch with laps and alarms that ring with the panel shut | *Utilities → Timer* | [▶](https://cykler.dev/caelestia/demos/timer) |
 | **SSH hosts** | Connect to a host from your `~/.ssh/config` | Launcher `>ssh` | [▶](https://cykler.dev/caelestia/demos/launcher-ssh) |
+| **Emoji picker** | Browse or search every emoji by category, with the ones you used last first | Launcher `>emoji` | - |
 | **Clipboard history** | Search recent copies and paste one into the window you came from | Launcher `>clip` (off by default) | [▶](https://cykler.dev/caelestia/demos/clipboard-history) |
 
 ### Devices & connectivity
@@ -164,7 +166,6 @@ its own settings.
 - **Colours**: schemes, colours taken from the playing album art, a light or dark mode pinned to each wallpaper, and wallpaper rotation (*Nexus → Wallpaper & style*, [▶](https://cykler.dev/caelestia/demos/settings-app), [▶](https://cykler.dev/caelestia/demos/wallpaper-cycling))
 - **Weather location picker**: search for a place or drop a pin ([▶](https://cykler.dev/caelestia/demos/weather-location))
 - **Special workspaces switch**: closes them and moves their windows over ([▶](https://cykler.dev/caelestia/demos/special-workspaces))
-- **Session menu customisation**: pick and order the actions (*Nexus → Panels → Session menu*, [▶](https://cykler.dev/caelestia/demos/session-menu))
 - **Settings search**: finds individual options, not just pages
 - **Window rounding, window opacity and animation speed** (*Nexus → Wallpaper & style*)
 - **Game mode**: one toggle that turns off animations, blur, gaps and mouse acceleration, and pauses the shell's effects, visualisers, live wallpaper and frequent polling
@@ -230,7 +231,12 @@ Optional dependencies:
     wireless mirroring. Without it the pairing code is shown as text instead
 -   [`gh`](https://cli.github.com/) (`github-cli` on Arch) - for the build watcher, which follows a GitHub
     repository's deploys in the notch and on the builds card. Sign in once with `gh auth login`. Without
-    it the card and *Nexus → Services* say it is missing instead of waiting on builds that never come
+    it the card and *Nexus → Plugins → Build watcher* say it is missing instead of waiting on builds that never come
+-   [EasyEffects](https://github.com/wwmm/easyeffects) 8.3 or newer (the native package, with the LSP LV2
+    plugins) - only for running the equalizer through EasyEffects. It uses PipeWire on its own otherwise
+-   [`ydotool`](https://github.com/ReimuNotMoe/ydotool) - for pasting straight from the emoji picker with
+    `Shift + Enter`. Without it the emoji is still copied
+-   [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) - for the emoji picker's emoji
 -   [`zbar`](https://github.com/mchehab/zbar) - for the QR & barcode scanner plugin, which reads codes
     with `zbarimg`. Without it the plugin's actions say what is missing instead of doing nothing
 -   [`hyprsunset`](https://github.com/hyprwm/hyprsunset) - for the night light toggle and its temperature
