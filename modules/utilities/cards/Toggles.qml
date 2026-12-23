@@ -49,7 +49,7 @@ StyledRect {
     property bool overTray
 
     // Every toggle the card knows, for the tray of hidden ones
-    readonly property var toggleInfo: ({
+    readonly property var toggleInfo: Object.assign({
             wifi: ["wifi", Tr.tr("Wi-Fi")],
             bluetooth: ["bluetooth", Tr.tr("Bluetooth")],
             mic: ["mic", Tr.tr("Microphone")],
@@ -66,10 +66,11 @@ StyledRect {
             // only be switched on from Nexus
             nightLight: ["bedtime", Tr.tr("Night light")],
             darkMode: ["dark_mode", Tr.tr("Dark mode")],
-            vpn: ["vpn_key", Tr.tr("VPN")],
-            webcam: ["videocam", Tr.tr("Webcam mirror")]
-        })
-    readonly property var hiddenIds: Object.keys(toggleInfo).filter(id => (id !== "webcam" || GlobalConfig.plugins.webcam.enabled) && !configToggles.some(t => t.id === id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0))
+            vpn: ["vpn_key", Tr.tr("VPN")]
+        }, ...Plugins.actionsIn("utilities").map(id => ({
+                    [id]: [Plugins.actions[id].icon, Plugins.actions[id].name]
+                })))
+    readonly property var hiddenIds: Object.keys(toggleInfo).filter(id => !configToggles.some(t => t.id === id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0))
 
     function showToggle(id: string): void {
         const list = GlobalConfig.utilities.quickToggles;
@@ -115,7 +116,8 @@ StyledRect {
             if (item.id === "vpn")
                 return GlobalConfig.utilities.vpn.selectedProvider.length > 0;
 
-            if (item.id === "webcam" && !GlobalConfig.plugins.webcam.enabled)
+            // One a plugin added, whose plugin is not there any more
+            if (!(item.id in root.toggleInfo))
                 return false;
 
             seenIds.add(item.id);
@@ -530,12 +532,10 @@ StyledRect {
                         return nightLightComp;
                     case "darkMode":
                         return darkModeComp;
-                    case "webcam":
-                        return webcamComp;
                     case "vpn":
                         return vpnComp;
                         }
-                        return null;
+                        return cell.toggleId in Plugins.actions ? pluginComp : null;
                     }
                     onLoaded: item.toggleId = cell.toggleId
                 }
@@ -920,13 +920,15 @@ StyledRect {
     }
 
     Component {
-        id: webcamComp
+        id: pluginComp
 
         Toggle {
-            icon: "videocam"
-            checked: Webcam.open
+            readonly property var action: Plugins.actions[toggleId] ?? null
+
+            icon: action?.icon ?? "extension"
+            checked: action?.active ?? false
             inactiveOnColour: Colours.palette.onSurfaceVariant
-            onClicked: Webcam.toggle()
+            onClicked: action?.run("")
         }
     }
 

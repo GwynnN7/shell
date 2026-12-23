@@ -308,18 +308,23 @@ Scope {
         onPressed: ShellState.runRegionTool("ocr", [])
     }
 
-    // qmllint disable unresolved-type
-    CustomShortcut {
-        // qmllint enable unresolved-type
-        // NOTE(fork): the QR & barcode scanner plugin's keybind. The bind itself is only made
-        // while the plugin is on (see services/Hypr.qml), and this refuses a stale one as well
-        name: "qrscan"
-        description: "Scan a QR code or barcode"
-        onPressed: {
-            if (!GlobalConfig.plugins.qrScan.enabled)
-                return;
-            const open = GlobalConfig.plugins.qrScan.action === QrScanAction.Open;
-            ShellState.runRegionTool("qrscan", open ? ["open"] : []);
+    // NOTE(fork): one for each action a plugin adds, for its keybind (see services/Hypr.qml) or for
+    // binding by hand
+    Variants {
+        model: Object.keys(Plugins.actions)
+
+        Scope {
+            id: pluginShortcut
+
+            required property string modelData
+
+            // qmllint disable unresolved-type
+            CustomShortcut {
+                // qmllint enable unresolved-type
+                name: `plugin-${pluginShortcut.modelData}`
+                description: Plugins.actions[pluginShortcut.modelData]?.name ?? ""
+                onPressed: Plugins.actions[pluginShortcut.modelData]?.run("")
+            }
         }
     }
 

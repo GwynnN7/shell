@@ -5,21 +5,24 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia
+import Caelestia.Config
 import Caelestia.I18n
+import qs.utils
 
 // NOTE(fork): the plugins that live outside the shell, in novae-dots/plugins. Each is a folder with a
 // plugin.json saying what it is and which of its files go where; scripts/caelestia-plugins.py fetches,
 // installs and removes them, and this keeps the result and starts what is installed.
 //
-// Nothing in the shell knows a plugin by name. The places one can add to are the slots
-// (components/plugins/PluginSlot.qml draws them) and the launcher's commands; CONTRIBUTING.md in
-// that repository lists both, with what each is handed.
+// Nothing in the shell knows a plugin by name, beyond where to put what it had before it moved out.
+// The places one can add to are slots: some hold an item that is drawn there
+// (components/plugins/PluginSlot.qml), and the ones in objectSlots an object describing what to add.
+// CONTRIBUTING.md in that repository lists them all, with what each is handed or has to have.
 Singleton {
     id: root
 
-    // The version of all that. A plugin asking for a newer one is not started; going up by one means
-    // plugins written for the last one may not work
-    readonly property int api: 1
+    // The version of all that, which goes up when there is more a plugin can do. One asking for a newer
+    // version than this is not started
+    readonly property int api: 2
 
     readonly property string script: Quickshell.shellPath("scripts/caelestia-plugins.py")
 
@@ -27,8 +30,9 @@ Singleton {
     // what the repository offers with `rev`
     property var installed: []
     property var catalog: []
-    // Whether installed and catalog have been read at least once
+    // Whether installed and catalog have been read at least once, and whether that has been tried
     property bool loaded
+    property bool settled
     property string errorText
 
     // The job running now, and the ones after it: [action, id]
@@ -37,9 +41,42 @@ Singleton {
     // Plugins just installed, whose service is still to be asked to set itself up
     property var toSetUp: ({})
 
-    // Each running plugin's service and launcher command, by plugin id
+    // ...and the ones whose buttons and menu entries are still to be put out
+    property var fresh: ({})
+
+    // The slots that hold an object rather than something drawn, and where the objects are kept
+    readonly property var objectSlots: ({
+            launcher: "launchers",
+            action: "actions",
+            activity: "activities",
+            sidebar: "sidebars",
+            widget: "widgets",
+            card: "cards",
+            panel: "panels",
+            page: "pages",
+            mediaPanel: "mediaPanels",
+            audio: "audioRoutes",
+            batteries: "batteries",
+            player: "players"
+        })
+    // What a card was called in the utilities panel's order before it was a plugin's
+    readonly property var formerCards: ({
+            phone: "phoneShare"
+        })
+    // Each running plugin's service and objects, by plugin id
     property var services: ({})
     property var launchers: ({})
+    property var actions: ({})
+    property var activities: ({})
+    property var sidebars: ({})
+    property var widgets: ({})
+    property var cards: ({})
+    property var panels: ({})
+    property var pages: ({})
+    property var mediaPanels: ({})
+    property var audioRoutes: ({})
+    property var batteries: ({})
+    property var players: ({})
     // What went wrong loading one, by plugin id
     property var failures: ({})
 
@@ -101,7 +138,75 @@ Singleton {
 
     // The launcher command a typed word belongs to, if a plugin has it
     function launcherFor(command: string): var {
-        return Object.values(launchers).find(l => l.command === command) ?? null;
+        return command ? Object.values(launchers).find(l => l.command === command) ?? null : null;
+    }
+
+    function actionFor(command: string): var {
+        return command ? Object.values(actions).find(a => a.command === command) ?? null : null;
+    }
+
+    // The ids of the plugins whose action is offered somewhere: "launcher", "menu" or "utilities"
+    function actionsIn(place: string): list<string> {
+        return Object.keys(actions).filter(id => actions[id].places?.includes(place) ?? true);
+    }
+
+    // An action just installed is put where it can be found, without a trip to rearrange either list
+    function placeAction(id: string): void {
+        const lists = {
+            menu: GlobalConfig.background.deskMenu,
+            utilities: GlobalConfig.utilities.quickToggles
+        };
+        for (const place in lists) {
+            if (!actionsIn(place).includes(id))
+                continue;
+            const at = lists[place].values.findIndex(e => e.id === id);
+            if (at >= 0)
+                lists[place].at(at).enabled = true;
+            else
+                lists[place].insert({
+                    id: id,
+                    enabled: true
+                });
+        }
+    }
+
+    // An activity gets an entry in the bar, by the download ring, for when the notch cannot show it.
+    // Only the once: after that taking it out of the bar is a choice
+    function placeActivity(id: string): void {
+        if (placed.ids.includes(id))
+            return;
+        const entries = GlobalConfig.bar.entries;
+        const ids = entries.values.map(e => e.id);
+        if (!ids.includes(id)) {
+            const entry = {
+                id: id,
+                enabled: true
+            };
+            const before = ["downloads", "timer", "tray", "clock", "statusIcons", "power"].map(e => ids.indexOf(e)).find(i => i >= 0);
+            if (before === undefined)
+                entries.insert(entry);
+            else
+                entries.insert(entry, before);
+        }
+        placed.ids = [...placed.ids, id];
+    }
+
+    // A card goes at the end of the utilities panel, or where the one it had while it was part of the
+    // shell was. Taking it out is removing the plugin, so there is nothing to remember
+    function placeCard(id: string): void {
+        const order = GlobalConfig.utilities.cards.order;
+        const ids = order.values.map(e => e.id);
+        if (ids.includes(id))
+            return;
+        const card = {
+            id: id,
+            size: "normal"
+        };
+        const former = ids.indexOf(formerCards[id]);
+        if (former >= 0)
+            order.insert(card, former);
+        else
+            order.insert(card);
     }
 
     function refresh(): void {
@@ -109,8 +214,10 @@ Singleton {
     }
 
     function install(id: string): void {
-        if (!isInstalled(id))
+        if (!isInstalled(id)) {
             toSetUp[id] = true;
+            fresh[id] = true;
+        }
         enqueue("install", id);
     }
 
@@ -172,9 +279,12 @@ Singleton {
             loaded = true;
         }
 
+        settled = true;
+
         const name = text(find(id)?.name ?? id);
         if (errorText) {
             delete toSetUp[id];
+            delete fresh[id];
             console.warn(lc, `${action} ${id}: ${errorText}`);
             if (id)
                 Toaster.toast(action === "remove" ? Tr.tr("%1 not removed").arg(name) : Tr.tr("%1 not installed").arg(name), errorText, "error", Toast.Error);
@@ -211,6 +321,17 @@ Singleton {
         else
             delete next[id];
         root[kind] = next;
+
+        if (!object)
+            return;
+        if (kind === "activities") {
+            placeActivity(id);
+        } else if (kind === "cards") {
+            placeCard(id);
+        } else if (kind === "actions" && fresh[id]) {
+            delete fresh[id];
+            placeAction(id);
+        }
     }
 
     // The first start after plugins moved out of the shell installs the ones that were on, and is a
@@ -252,11 +373,29 @@ Singleton {
     }
 
     Variants {
-        model: root.inSlot("launcher")
+        // Both in the one string, since an object would be a new one each time this is worked out
+        model: [].concat(...Object.keys(root.objectSlots).map(slot => root.inSlot(slot).map(id => `${slot}/${id}`)))
 
         Holder {
-            kind: "launchers"
-            file: root.installedOne(modelData)?.provides.launcher ?? ""
+            readonly property string slot: modelData.split("/")[0]
+
+            pluginId: modelData.split("/")[1]
+            kind: root.objectSlots[slot]
+            file: root.installedOne(pluginId)?.provides[slot] ?? ""
+        }
+    }
+
+    // Which activities have had their entry put in the bar
+    FileView {
+        path: `${Paths.state}/plugins.json`
+        blockLoading: true
+        printErrors: false
+        onAdapterUpdated: writeAdapter()
+
+        JsonAdapter {
+            id: placed
+
+            property list<string> ids: []
         }
     }
 
@@ -265,15 +404,18 @@ Singleton {
 
         required property string modelData
         required property string kind
+        property string pluginId: modelData
         required property string file
-        readonly property string url: root.fileUrl(modelData, file)
+        readonly property string url: root.fileUrl(pluginId, file)
         property var object: null
         property bool ready
 
         function load(): void {
             const old = object;
-            object = url ? root.make(modelData, url, holder) : null;
-            root.register(kind, modelData, object);
+            // Done before the new version starts, where the two would get in each other's way
+            old?.stop?.();
+            object = url ? root.make(pluginId, url, holder) : null;
+            root.register(kind, pluginId, object);
             old?.destroy();
         }
 
@@ -281,7 +423,12 @@ Singleton {
             ready = true;
             load();
         }
-        Component.onDestruction: root.register(kind, modelData, null)
+        // Told to stop when its plugin has been removed, but not when the shell is only closing
+        Component.onDestruction: {
+            if (!root.running.some(p => p.id === pluginId))
+                object?.stop?.();
+            root.register(kind, pluginId, null);
+        }
         onUrlChanged: if (ready)
             load()
     }

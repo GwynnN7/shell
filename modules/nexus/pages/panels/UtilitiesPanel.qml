@@ -12,14 +12,15 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property var cardNames: ({
+    readonly property var cardNames: Object.assign({
             keepAwake: Tr.tr("Keep awake"),
             recorder: Tr.tr("Screen recorder"),
-            phoneShare: Tr.tr("Phone share"),
             quickToggles: Tr.tr("Quick toggles"),
             appVolumes: Tr.tr("App volumes")
-        })
-    readonly property var toggleNames: ({
+        }, ...Object.keys(Plugins.cards).map(plugin => ({
+                    [plugin]: Plugins.cards[plugin].name
+                })))
+    readonly property var toggleNames: Object.assign({
             wifi: Tr.tr("Wi-Fi"),
             bluetooth: Tr.tr("Bluetooth"),
             mic: Tr.tr("Microphone"),
@@ -34,18 +35,21 @@ PageBase {
             dnd: Tr.tr("Do not disturb"),
             nightLight: Tr.tr("Night light"),
             vpn: Tr.tr("VPN")
-        })
-    // NOTE(fork): the phone card belongs to the phone integration plugin, so it is only listed here
-    // while that is installed (which is the card being on). The list's rows are the order entries
-    // left after that, so their indices are turned back into the order list's own for every edit
-    readonly property var cardRows: Config.utilities.cards.order.values.filter(c => c.id !== "phoneShare" || root.isCardOn(c.id))
+        }, ...Plugins.actionsIn("utilities").map(plugin => ({
+                    [plugin]: Plugins.actions[plugin].name
+                })))
+    // NOTE(fork): a card whose plugin is not installed is left out. The list's rows are the order
+    // entries left after that, so their indices are turned back into the order list's own for every edit
+    readonly property var cardRows: Config.utilities.cards.order.values.filter(c => c.id in root.cardNames)
 
     function isCardOn(id: string): bool {
-        return Config.utilities.cards[id] ?? false;
+        return id in Plugins.cards || (Config.utilities.cards[id] ?? false);
     }
 
     function setCardOn(id: string, on: bool): void {
-        GlobalConfig.utilities.cards[id] = on;
+        // A plugin's is on for as long as the plugin is installed
+        if (!(id in Plugins.cards))
+            GlobalConfig.utilities.cards[id] = on;
     }
 
     function cardIndex(row: int): int {
@@ -146,7 +150,7 @@ PageBase {
             acceptLabel: Tr.trCtx("Add", "button")
             visible: model.length > 0
 
-            model: Object.keys(root.cardNames).filter(id => id !== "phoneShare" && !Config.utilities.cards.order.values.some(c => c.id === id)).map(id => ({
+            model: Object.keys(root.cardNames).filter(id => !Config.utilities.cards.order.values.some(c => c.id === id)).map(id => ({
                         id,
                         label: root.cardNames[id]
                     }))
@@ -161,23 +165,6 @@ PageBase {
                 });
                 root.setCardOn(selectedItem, true);
             }
-        }
-
-        // Phone share
-        SectionHeader {
-            visible: root.isCardOn("phoneShare")
-            text: Tr.tr("Phone share")
-        }
-
-        ToggleRow {
-            visible: root.isCardOn("phoneShare")
-            first: true
-            last: true
-            // SEARCH: kde connect phone card hide empty
-            text: Tr.tr("Hide when no phone is connected")
-            subtext: Tr.tr("Only show the phone card while a phone is in reach, including one waiting to be paired")
-            checked: Config.utilities.cards.phoneShareAutoHide
-            onToggled: GlobalConfig.utilities.cards.phoneShareAutoHide = checked
         }
 
         // Quick toggles

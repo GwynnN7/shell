@@ -525,12 +525,6 @@ Item {
                 }
             }
             DelegateChoice {
-                roleValue: "builds"
-                delegate: BuildsCard {
-                    gridHost: root
-                }
-            }
-            DelegateChoice {
                 roleValue: "battery"
                 delegate: BatteryCard {
                     gridHost: root
@@ -658,9 +652,9 @@ Item {
                     gridHost: root
                 }
             }
+            // NOTE(fork): anything else is a plugin's
             DelegateChoice {
-                roleValue: "phone"
-                delegate: PhoneCard {
+                delegate: PluginWidget {
                     gridHost: root
                 }
             }

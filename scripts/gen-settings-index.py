@@ -60,7 +60,6 @@ PAGES: dict[str, list[str]] = {
     "input": ["InputPage"],
     "keybinds": ["KeybindsPage"],
     "power": ["BatteryPage"],
-    "screentime": ["ScreenTimePage"],
     "language": ["LanguageAndRegion", "WeatherLocation"],
     "updates": ["UpdatesPage"],
     "configs": ["ConfigsPage"],

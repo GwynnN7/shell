@@ -2,8 +2,8 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Caelestia.Config
 import Caelestia.I18n
+import qs.services
 
 // What can be put on the desktop and the variants each kind comes in. The heights are in grid cells
 // (utils/widgetgrid.js): a card's footprint, and what its variant is laid out for. A variant may also give
@@ -12,7 +12,7 @@ import Caelestia.I18n
 Singleton {
     id: root
 
-    readonly property list<var> kinds: [
+    readonly property list<var> builtIn: [
         {
             id: "calendar",
             name: Tr.tr("Calendar"),
@@ -654,23 +654,6 @@ Singleton {
             ]
         },
         {
-            id: "builds",
-            name: Tr.tr("Website builds"),
-            icon: "rocket_launch",
-            types: [
-                {
-                    id: "latest",
-                    name: Tr.tr("Latest build"),
-                    height: 4
-                },
-                {
-                    id: "history",
-                    name: Tr.tr("Recent builds"),
-                    height: 6
-                }
-            ]
-        },
-        {
             // NOTE(fork): a countdown to Christmas Day (modules/background/widgets/ChristmasCard.qml)
             id: "christmas",
             name: Tr.tr("Christmas countdown"),
@@ -847,29 +830,16 @@ Singleton {
                     width: 6
                 }
             ]
-        },
-        {
-            id: "phone",
-            name: Tr.tr("Phone"),
-            icon: "smartphone",
-            types: [
-                {
-                    id: "card",
-                    name: Tr.tr("Card"),
-                    height: 4
-                },
-                {
-                    id: "compact",
-                    name: Tr.tr("Compact"),
-                    height: 2,
-                    width: 6
-                }
-            ]
         }
     ]
 
-    // NOTE(fork): the kinds the pickers offer: one that belongs to a plugin only shows while that is on
-    readonly property var offered: kinds.filter(k => k.id !== "builds" || GlobalConfig.plugins.builds.enabled)
+    // NOTE(fork): with the ones plugins add, each under its plugin's id
+    readonly property var kinds: [...builtIn, ...Object.keys(Plugins.widgets).map(id => ({
+                    id: id,
+                    name: Plugins.widgets[id].name,
+                    icon: Plugins.widgets[id].icon,
+                    types: Plugins.widgets[id].types
+                }))]
 
     function kindFor(id: string): var {
         return kinds.find(k => k.id === id) ?? null;

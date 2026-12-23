@@ -42,7 +42,7 @@ WidgetCard {
         return h > 0 ? Tr.tr("%1 h %2 min").arg(h).arg(m) : Tr.tr("%1 min").arg(m);
     }
 
-    // Every battery the devices style lists, laptop first, then the phone, then Bluetooth flattest first.
+    // Every battery the devices style lists, laptop first, then plugins', then Bluetooth flattest first.
     // { name, detail, icon, value, charging }
     readonly property var batteries: {
         if (bat.style !== "devices")
@@ -58,15 +58,9 @@ WidgetCard {
                 charging: bat.charging && !bat.full
             });
 
-        // KDE Connect reports -1 until the phone has sent a reading
-        for (const phone of KdeConnect.devices.filter(d => (d.batteryCharge ?? -1) >= 0))
-            list.push({
-                name: phone.name,
-                detail: phone.batteryCharging ? Tr.tr("Charging") : Tr.tr("Phone"),
-                icon: "smartphone",
-                value: phone.batteryCharge / 100,
-                charging: phone.batteryCharging
-            });
+        // NOTE(fork): and what plugins know of, such as a phone
+        for (const source of Object.values(Plugins.batteries))
+            list.push(...source.devices);
 
         const bluetooth = [...Bluetooth.devices.values].filter(d => d.state === BluetoothDeviceState.Connected && d.batteryAvailable).sort((a, b) => (a.battery - b.battery) || (a.name ?? "").localeCompare(b.name ?? ""));
         for (const device of bluetooth)

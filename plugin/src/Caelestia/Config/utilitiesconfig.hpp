@@ -88,7 +88,7 @@ CONFIG_LIST_TYPE(UtilitiesToggleEntry, UtilitiesToggleList)
 class UtilitiesCardEntry : public settings::ObjectNode {
     CONFIG_NODE(UtilitiesCardEntry, settings::ObjectNode)
 
-    // "keepAwake", "recorder", "phoneShare", "quickToggles" or "appVolumes"
+    // "keepAwake", "recorder", "quickToggles", "appVolumes" or a plugin's id
     CONFIG_PROPERTY(QString, id, {})
     // "normal", "compact", "collapsed" or "vertical", what the others drop or rearrange is up to the card
     CONFIG_PROPERTY(QString, size, u"normal"_s)
@@ -112,9 +112,8 @@ class UtilitiesCards : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, keepAwake, true)
     CONFIG_PROPERTY(bool, recorder, true)
     CONFIG_PROPERTY(bool, quickToggles, true)
+    // NOTE(fork): a plugin's own now (novae-dots/plugins); only here for scripts/caelestia-plugins.py to carry over
     CONFIG_PROPERTY(bool, phoneShare, false)
-    // NOTE(fork): show the phone card only while there is a phone to show, rather than leaving a
-    // card that says there is none
     CONFIG_PROPERTY(bool, phoneShareAutoHide, false)
     CONFIG_PROPERTY(bool, appVolumes, false)
 };

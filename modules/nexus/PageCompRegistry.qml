@@ -6,6 +6,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
+import qs.modules.nexus
 import qs.modules.nexus.common
 import qs.modules.nexus.pages
 import qs.modules.nexus.pages.apps
@@ -20,7 +21,6 @@ import qs.modules.nexus.pages.plugins
 import qs.modules.nexus.pages.services
 import qs.modules.nexus.pages.wallandstyle
 import qs.modules.nexus.pages.panels.taskbar
-import qs.services
 
 QtObject {
     id: root
@@ -325,20 +325,6 @@ QtObject {
                 }
             }
         },
-        Component {
-            // NOTE(fork): Screen time
-            StackPage {
-                Component {
-                    ScreenTimePage {}
-                }
-                Component {
-                    UsageDetailPage {}
-                }
-                Component {
-                    UsageHourPage {}
-                }
-            }
-        },
 
         // System
         Component {
@@ -388,8 +374,18 @@ QtObject {
         }
     ]
 
+    // NOTE(fork): the page of a plugin, whichever it is
+    readonly property Component pluginComp: Component {
+        PluginPage {}
+    }
+
     readonly property Component placeholderComp: Component {
         PlaceholderComp {}
+    }
+
+    // The component for a page by its number in PageRegistry
+    function compFor(idx: int): Component {
+        return pageComps[idx] ?? (PageRegistry.pages[idx]?.plugin ? pluginComp : placeholderComp);
     }
 
     component PlaceholderComp: Item {

@@ -683,6 +683,11 @@ Variants {
             onChosen: entryId => {
                 const shell = ShellState.forScreen(win.modelData);
                 const apps = GlobalConfig.general.apps;
+                const action = Plugins.actions[entryId];
+                if (action) {
+                    action.run(win.modelData.name);
+                    return;
+                }
                 switch (entryId) {
                 // Wallpapers stay with the launcher's switcher, as a press and hold opens it
                 case "wallpaper":
@@ -705,14 +710,6 @@ Variants {
                     return;
                 case "colourPicker":
                     Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/colourpicker.sh`]);
-                    return;
-                case "qrscan": {
-                    const open = GlobalConfig.plugins.qrScan.action === QrScanAction.Open;
-                    ShellState.runRegionTool("qrscan", open ? ["open"] : []);
-                    return;
-                }
-                case "webcam":
-                    Webcam.openOn(win.modelData.name);
                     return;
                 case "terminal":
                     AppLauncher.exec([...apps.terminal], Paths.home);

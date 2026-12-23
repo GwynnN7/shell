@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Services
 import qs.components.misc
+import qs.services
 
 Singleton {
     id: root
@@ -67,6 +68,19 @@ Singleton {
     // A reload drops the gestures, and reloadDynamicConfs can run more than once around
     // one (Hyprland then complains the repeat is shadowed), so register them once per load
     property bool gesturesRegistered
+
+    // NOTE(fork): the key combination each plugin's action asks for, by plugin id. It ends up in a line
+    // Hyprland runs, so anything but plain key names is left out
+    readonly property var pluginBinds: {
+        const binds = {};
+        for (const id in Plugins.actions) {
+            const keys = Plugins.actions[id].keybind ?? "";
+            if (/^\w+( \+ \w+)*$/.test(keys))
+                binds[id] = keys;
+        }
+        return binds;
+    }
+    property var heldBinds: ({})
 
     signal configReloaded
 
@@ -427,11 +441,10 @@ Singleton {
         // NOTE(fork): Super+. opens the launcher's emoji picker (modules/launcher/EmojiPicker.qml),
         // in place of the dotfiles' bind to the CLI's fuzzel one, so it is there without them
         confs.push(`eval pcall(hl.unbind, "SUPER + Period") hl.bind("SUPER + Period", hl.dsp.global("caelestia:emoji"))`);
-        // NOTE(fork): the QR & barcode scanner plugin's keybind. Only made while the plugin is on,
-        // and taken off again when it is switched off (see the Connections below), so the
-        // combination is not held by a plugin nobody uses. The old bind goes first, as above
-        if (GlobalConfig.plugins.qrScan.enabled)
-            confs.push(`eval pcall(hl.unbind, "SUPER + SHIFT + Q") hl.bind("SUPER + SHIFT + Q", hl.dsp.global("caelestia:qrscan"))`);
+        // NOTE(fork): the keybinds plugins ask for. Only there while the plugin is installed (see
+        // onPluginBindsChanged below). The old bind goes first, as above
+        for (const id in pluginBinds)
+            confs.push(`eval pcall(hl.unbind, "${pluginBinds[id]}") hl.bind("${pluginBinds[id]}", hl.dsp.global("caelestia:plugin-${id}"))`);
         if (!gesturesRegistered) {
             gesturesRegistered = true;
 
@@ -455,20 +468,17 @@ Singleton {
             lastSpecialWorkspace = focusedSpecialWorkspace;
     }
     onUntrackedScreenChanged: resyncAttempts = 0
-    Component.onCompleted: reloadDynamicConfs()
-
-    // NOTE(fork): the scanner's keybind follows its plugin switch, so installing or removing the
-    // plugin takes or gives the combination back without a Hyprland reload
-    Connections {
-        function onEnabledChanged(): void {
-            if (GlobalConfig.plugins.qrScan.enabled)
-                root.reloadDynamicConfs();
-            else
-                root.extras.batchMessage([`eval pcall(hl.unbind, "SUPER + SHIFT + Q")`]);
-        }
-
-        target: GlobalConfig.plugins.qrScan
+    // NOTE(fork): installing or removing a plugin takes its combination or gives it back without a
+    // Hyprland reload
+    onPluginBindsChanged: {
+        const gone = Object.values(heldBinds).filter(keys => !Object.values(pluginBinds).includes(keys));
+        if (gone.length > 0)
+            extras.batchMessage(gone.map(keys => `eval pcall(hl.unbind, "${keys}")`));
+        if (Object.keys(pluginBinds).some(id => heldBinds[id] !== pluginBinds[id]))
+            reloadDynamicConfs();
+        heldBinds = pluginBinds;
     }
+    Component.onCompleted: reloadDynamicConfs()
 
     Timer {
         interval: 800

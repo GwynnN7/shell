@@ -21,9 +21,7 @@ VerticalFadeFlickable {
     // order; with a query it is the pages whose own name or description matches, ranked.
     readonly property var pages: {
         if (root.query === "")
-            return PageRegistry.pages.map((page, idx) => Object.assign({}, page, {
-                        pageIdx: idx
-                    })).filter(page => PageRegistry.shown(page));
+            return PageRegistry.ordered;
         return SettingsSearch.queryPages(root.query);
     }
 

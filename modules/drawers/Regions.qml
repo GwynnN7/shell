@@ -113,7 +113,7 @@ Region {
     }
 
     N {
-        item: root.panels.notch.buildBubble
+        item: root.panels.notch.pluginBubbles
     }
 
     // Something inside the notch, placed in the notch's own coordinates. Nothing at all while it is

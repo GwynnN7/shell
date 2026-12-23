@@ -196,36 +196,117 @@ def remove(plugin_id: str) -> None:
         shutil.rmtree(STORE / plugin_id)
 
 
+def first_move(config: dict) -> list[str]:
+    """Snow, lights, drag select, GPU modes, the priority fix, Wormhole and the login screen."""
+    wanted = [i for i, paths in FORMER_FILES.items() if any(os.path.exists(p) for p in paths)]
+    for plugin_id, key in FORMER.items():
+        settings = section(config, "plugins", key)
+        if settings.pop("enabled", False) is True:
+            wanted.append(plugin_id)
+        keep_settings(plugin_id, settings)
+    return wanted
+
+
+def second_move(config: dict) -> list[str]:
+    """The scanner, the webcam mirror, the build watcher and the AI."""
+    wanted = []
+
+    scanner = section(config, "plugins", "qrScan")
+    if scanner.pop("enabled", False) is True:
+        wanted.append("qrscan")
+    if "action" in scanner:
+        keep_settings("qrscan", {"action": "open" if str(scanner["action"]).lower() == "open" else "copy"})
+
+    webcam = section(config, "plugins", "webcam")
+    if webcam.pop("enabled", False) is True:
+        wanted.append("webcam")
+    keep_settings("webcam", webcam)
+
+    # which repositories it follows are in the state folder, where they were
+    if section(config, "plugins", "builds").get("enabled") is True:
+        wanted.append("builds")
+
+    launcher, sidebar = section(config, "launcher"), section(config, "sidebar")
+    names = {"aiProvider": "provider", "aiApiKey": "apiKey", "aiBaseUrl": "baseUrl", "aiModel": "model"}
+    settings = {new: launcher[old] for old, new in names.items() if isinstance(launcher.get(old), str)}
+    search, chat = launcher.get("enableAiSearch") is True, sidebar.get("aiChat") is True
+    if search or chat:
+        wanted.append("ai")
+        settings |= {"search": search, "chat": chat}
+    keep_settings("ai", settings)
+    return wanted
+
+
+def third_move(config: dict) -> list[str]:
+    """Screen time, the equalizer, the phone and the music player, which was the last of them."""
+    wanted = []
+
+    tracker = section(config, "general", "screenTime")
+    if tracker.pop("enabled", False) is True:
+        wanted.append("screentime")
+    keep_settings("screentime", tracker)
+
+    services = section(config, "services")
+    if services.get("equalizer") is True:
+        wanted.append("equalizer")
+    if str(services.get("equalizerBackend", "")).lower() == "easyeffects":
+        keep_settings("equalizer", {"easyEffects": True})
+
+    cards = section(config, "utilities", "cards")
+    if cards.get("phoneShare") is True:
+        wanted.append("phone")
+    if "phoneShareAutoHide" in cards:
+        keep_settings("phone", {"autoHide": cards["phoneShareAutoHide"] is True})
+
+    # on unless it was switched off, but only for someone who already had the shell: one with no
+    # settings yet starts with no plugins at all
+    if config and section(config, "sidebar").get("music") is not False:
+        wanted.append("music")
+    return wanted
+
+
+# What left the shell each time, in order. The marker says how many of these have been done, and an
+# empty one is from when there was only the first
+MOVES = (first_move, second_move, third_move)
+
+
+def section(config: dict, *path: str) -> dict:
+    for key in path:
+        config = config.get(key) if isinstance(config, dict) else None
+    return dict(config) if isinstance(config, dict) else {}
+
+
+def keep_settings(plugin_id: str, settings: dict) -> None:
+    target = SETTINGS / f"{plugin_id}.json"
+    if settings and not target.exists():
+        target.write_text(json.dumps(settings, indent=4) + "\n")
+
+
 def migrate() -> None:
-    if MIGRATED.exists():
+    try:
+        done = int(MIGRATED.read_text().strip() or 1)
+    except FileNotFoundError:
+        done = 0
+    except ValueError:
+        done = len(MOVES)
+    if done >= len(MOVES):
         return
     try:
-        old = json.loads((CONFIG / "shell.json").read_text()).get("plugins", {})
+        config = json.loads((CONFIG / "shell.json").read_text())
     except FileNotFoundError:
-        old = {}
-    except (OSError, ValueError, AttributeError) as e:
+        config = {}
+    except (OSError, ValueError) as e:
         # not marked as done: it is tried again once the file can be read
         raise PluginError(f"Could not read shell.json: {e}") from None
 
-    wanted = [i for i, paths in FORMER_FILES.items() if any(os.path.exists(p) for p in paths)]
-    for plugin_id, key in FORMER.items():
-        settings = old.get(key) if isinstance(old, dict) else None
-        if not isinstance(settings, dict):
-            continue
-        settings = dict(settings)
-        if settings.pop("enabled", False) is True:
-            wanted.append(plugin_id)
-        target = SETTINGS / f"{plugin_id}.json"
-        if settings and not target.exists():
-            target.write_text(json.dumps(settings, indent=4) + "\n")
-
+    wanted = [plugin_id for move in MOVES[done:] for plugin_id in move(config)]
     have = {p["id"] for p in installed()}
     wanted = [i for i in wanted if i not in have]
     if wanted:
         fetch()
         for plugin_id in wanted:
             install(plugin_id)
-    MIGRATED.touch()
+    MIGRATED.write_text(f"{len(MOVES)}\n")
 
 
 def main() -> int:
@@ -237,6 +318,8 @@ def main() -> int:
 
     STORE.mkdir(parents=True, exist_ok=True)
     SETTINGS.mkdir(parents=True, exist_ok=True)
+    # some of them hold keys to other services
+    SETTINGS.chmod(0o700)
     error = ""
     # one at a time, whichever shell or installer asks
     with open(STORE / ".lock", "w") as lock:

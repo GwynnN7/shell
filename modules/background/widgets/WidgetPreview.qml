@@ -92,8 +92,6 @@ Item {
                 return claudeCard;
             case "shelf":
                 return shelfCard;
-            case "builds":
-                return buildsCard;
             case "bluetooth":
                 return bluetoothCard;
             case "fetch":
@@ -134,10 +132,8 @@ Item {
                 return gamesCard;
             case "thermal":
                 return thermalCard;
-            case "phone":
-                return phoneCard;
             default:
-                return null;
+                return root.kind ? pluginCard : null;
             }
         }
     }
@@ -264,9 +260,9 @@ Item {
     }
 
     Component {
-        id: buildsCard
+        id: pluginCard
 
-        BuildsCard {
+        PluginWidget {
             variant: root.variant
             widgetId: root.kind
             entryIndex: -1
@@ -487,16 +483,6 @@ Item {
         id: thermalCard
 
         ThermalCard {
-            variant: root.variant
-            widgetId: root.kind
-            entryIndex: -1
-        }
-    }
-
-    Component {
-        id: phoneCard
-
-        PhoneCard {
             variant: root.variant
             widgetId: root.kind
             entryIndex: -1

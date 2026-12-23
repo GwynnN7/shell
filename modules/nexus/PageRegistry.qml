@@ -1,8 +1,8 @@
 pragma Singleton
 
 import QtQuick
-import Caelestia.Config
 import Caelestia.I18n
+import qs.services
 
 // The settings sidebar. The order here is the order shown, and it has to match PageCompRegistry.pageComps entry for
 // entry. Pages are also given a `key`, so anything that needs to open a particular page asks for it by name with
@@ -10,21 +10,31 @@ import Caelestia.I18n
 QtObject {
     id: root
 
-    function indexOfKey(key: string): int {
-        return pages.findIndex(p => p.key === key);
-    }
-
-    // NOTE(fork): whether a page is listed. One that belongs to a plugin (`requires`) is left out
-    // of the sidebar and the search while that plugin is not installed
-    function shown(page: var): bool {
-        switch (page.requires ?? "") {
-        case "screentime":
-            return GlobalConfig.general.screenTime.enabled;
+    // NOTE(fork): with the ones plugins add after them, each under its plugin's id, so that none of the
+    // shell's own ever changes number. `ordered` is what the sidebar shows
+    readonly property var pages: [...builtIn, ...Object.keys(Plugins.pages).map(id => ({
+                    key: id,
+                    label: Plugins.pages[id].name,
+                    icon: Plugins.pages[id].icon,
+                    description: Plugins.pages[id].description,
+                    category: Plugins.pages[id].category ?? "system",
+                    keywords: Plugins.pages[id].keywords ?? "",
+                    plugin: true
+                }))]
+    // Every page with its number, a plugin's last in the group it belongs to
+    readonly property var ordered: {
+        const numbered = pages.map((page, idx) => Object.assign({}, page, {
+                    pageIdx: idx
+                }));
+        const out = numbered.slice(0, builtIn.length);
+        for (const page of numbered.slice(builtIn.length)) {
+            const last = out.map(p => p.category).lastIndexOf(page.category);
+            out.splice(last < 0 ? out.length : last + 1, 0, page);
         }
-        return true;
+        return out;
     }
 
-    readonly property list<var> pages: [
+    readonly property list<var> builtIn: [
         // Look & feel
         {
             key: "wallpaper",
@@ -130,15 +140,6 @@ QtObject {
             description: Tr.tr("Power profiles, thresholds, power saving"),
             category: "devices"
         },
-        {
-            // NOTE(fork): screen time and battery use per app
-            key: "screentime",
-            requires: "screentime",
-            label: Tr.tr("Screen time"),
-            icon: "hourglass",
-            description: Tr.tr("Time on screen and battery use by app"),
-            category: "devices"
-        },
 
         // System
         {
@@ -179,4 +180,8 @@ QtObject {
             category: "about"
         },
     ]
+
+    function indexOfKey(key: string): int {
+        return pages.findIndex(p => p.key === key);
+    }
 }

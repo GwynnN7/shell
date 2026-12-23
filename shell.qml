@@ -27,9 +27,7 @@ import qs.modules.bottomtext
 import qs.modules.drawers
 import qs.modules.forcequit
 import qs.modules.lock
-import qs.modules.mirrorbar
 import qs.modules.plugins
-import qs.modules.webcam
 import qs.daemons
 
 ShellRoot {
@@ -55,9 +53,6 @@ ShellRoot {
         // NOTE(fork): the shell's colours follow the playing album's art when switched on, which
         // has to be watching from the start rather than from whenever its switch is first looked at
         AlbumColours;
-        // NOTE(fork): the website's builds are watched from the start, so a run is caught whether
-        // or not its card is on the desktop
-        Builds;
         // NOTE(fork): puts a saved charge limit back at startup, before the card is ever opened
         ChargeLimit;
         // NOTE(fork): starts the installed plugins' services, whether or not they draw anything
@@ -102,10 +97,6 @@ ShellRoot {
     AreaPicker {}
     // NOTE(fork): click a window to force quit it; see modules/forcequit
     ForceQuit {}
-    // NOTE(fork): the strip over a mirrored phone's window; see modules/mirrorbar
-    MirrorBar {}
-    // NOTE(fork): the webcam mirror's window; see modules/webcam
-    WebcamMirror {}
     NotifPopout {}
     Overview {}
     // NOTE(fork): Alt+Tab, a row of live window pictures; see modules/switcher
@@ -132,7 +123,6 @@ ShellRoot {
     IdleMonitors {}
     WallpaperRotator {}
     LoginScreenSync {}
-    UsageTracker {}
     OffscreenRescue {}
     NotchDemo {}
     MonitorIdentifier {

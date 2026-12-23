@@ -889,15 +889,6 @@ QtObject {
             page: "panels",
             path: [5],
             title: Tr.tr("Utilities"),
-            section: Tr.tr("Phone share"),
-            label: Tr.tr("Hide when no phone is connected"),
-            subtext: Tr.tr("Only show the phone card while a phone is in reach, including one waiting to be paired"),
-            keywords: "kde connect phone card hide empty"
-        },
-        {
-            page: "panels",
-            path: [5],
-            title: Tr.tr("Utilities"),
             section: Tr.tr("Quick toggles"),
             label: Tr.tr("Columns"),
             subtext: Tr.tr("How many toggles fit side by side in a row")
@@ -2926,16 +2917,6 @@ QtObject {
             label: Tr.tr("Keep awake"),
             subtext: Tr.tr("Hold off all three for now, the same as the toggle in the utilities panel"),
             keywords: "caffeine idle inhibit stay awake"
-        },
-
-        {
-            page: "screentime",
-            path: [],
-            title: Tr.tr("Screen time"),
-            section: Tr.tr("Tracking"),
-            label: Tr.tr("Record websites"),
-            subtext: Tr.tr("Also note which website a Firefox-based browser is on, by domain only (github.com, not the page)"),
-            keywords: "websites sites domains browser firefox history"
         },
 
         {

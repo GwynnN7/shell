@@ -1,10 +1,12 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
+import qs.services
 import qs.modules.nexus.common
 
 // The bar's own entries (Config.bar.entries), same list-editor pattern BarStatusIcons.qml
@@ -15,12 +17,11 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property var builtinEntries: ({
+    readonly property var entryNames: Object.assign({
             logo: Tr.tr("Logo"),
             workspaces: Tr.tr("Workspaces"),
             activeWindow: Tr.tr("Active window"),
             recording: Tr.tr("Screen recording"),
-            builds: Tr.tr("Builds"),
             downloads: Tr.tr("Downloads"),
             timer: Tr.tr("Timer"),
             tray: Tr.tr("Tray"),
@@ -28,7 +29,9 @@ PageBase {
             statusIcons: Tr.tr("Status icons"),
             power: Tr.tr("Power button"),
             spacer: Tr.trCtx("Spacer", "bar layout entry - pushes the next entries away from the previous ones")
-        })
+        }, ...Object.keys(Plugins.activities).map(plugin => ({
+                    [plugin]: Plugins.activities[plugin].name
+                })))
 
     title: Tr.tr("Layout")
     isSubPage: true
@@ -55,7 +58,7 @@ PageBase {
 
         ListEditor {
             function labelFor(item: var): string {
-                return root.builtinEntries[item.id] ?? item.id;
+                return root.entryNames[item.id] ?? item.id;
             }
 
             function toggledFor(item: var): bool {
@@ -79,9 +82,9 @@ PageBase {
             header: Tr.tr("Add new entry")
             acceptLabel: Tr.trCtx("Add", "button")
 
-            model: Object.keys(root.builtinEntries).map(k => ({
+            model: Object.keys(root.entryNames).map(k => ({
                         id: k,
-                        label: root.builtinEntries[k]
+                        label: root.entryNames[k]
                     }))
 
             onAccepted: {

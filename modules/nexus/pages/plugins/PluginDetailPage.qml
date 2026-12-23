@@ -20,21 +20,6 @@ PageBase {
     readonly property string progress: PluginCatalog.progress(plugin.id)
     readonly property color tint: plugin.tint
 
-    readonly property Component aiComp: Component {
-        AiSettings {}
-    }
-    readonly property Component equalizerComp: Component {
-        EqualizerSettings {}
-    }
-    readonly property Component qrComp: Component {
-        QrSettings {}
-    }
-    readonly property Component webcamComp: Component {
-        WebcamSettings {}
-    }
-    readonly property Component buildsComp: Component {
-        BuildsSettings {}
-    }
 
     title: plugin.name
     isSubPage: true
@@ -111,8 +96,6 @@ PageBase {
                             Layout.fillWidth: true
                             text: {
                                 const category = PluginCatalog.categoryName(root.plugin.category);
-                                if (!root.plugin.external)
-                                    return Tr.tr("%1 · Built into novae").arg(category);
                                 // TRANSLATORS: %1 = a category of plugins, %2 = who made this one
                                 return root.plugin.author ? Tr.tr("%1 · By %2").arg(category).arg(root.plugin.author) : category;
                             }
@@ -243,34 +226,13 @@ PageBase {
 
         // Then Status, Settings, Actions and Output, in that order, from the plugin's own page
         Loader {
-            readonly property string url: root.installed && root.plugin.external ? Plugins.fileUrl(root.plugin.id, Plugins.find(root.plugin.id).settings ?? "") : ""
+            readonly property string url: root.installed ? Plugins.fileUrl(root.plugin.id, Plugins.find(root.plugin.id).settings ?? "") : ""
 
             Layout.fillWidth: true
             visible: url !== ""
             source: url
             onStatusChanged: if (status === Loader.Error)
                 Plugins.fail(root.plugin.id, Qt.createComponent(url).errorString())
-        }
-
-        Loader {
-            Layout.fillWidth: true
-            active: root.installed && !root.plugin.external
-
-            sourceComponent: {
-                switch (root.plugin.id) {
-                case "ai":
-                    return root.aiComp;
-                case "equalizer":
-                    return root.equalizerComp;
-                case "qrscan":
-                    return root.qrComp;
-                case "webcam":
-                    return root.webcamComp;
-                case "builds":
-                    return root.buildsComp;
-                }
-                return null;
-            }
         }
     }
 }

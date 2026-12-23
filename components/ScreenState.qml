@@ -18,7 +18,8 @@ PersistentProperties {
     // The phone whose storage the sidebar is browsing, empty while its tabs are showing. The file
     // explorer takes the card over rather than having a panel of its own (see
     // modules/notifpopout/Content.qml), and only for as long as the sidebar stays open
-    property string phoneBrowseDevice
+    property string pluginPanel
+    property string pluginPanelArgument
     // The timer panel is showing in the sidebar in place of its tabs, opened from the timer button in the
     // utilities panel (see modules/notifpopout/Content.qml). Cleared as the sidebar closes, so it does not
     // greet the next open

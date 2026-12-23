@@ -101,7 +101,7 @@ QtObject {
 
     function toggleShuffle(): void {
         if (root.local)
-            Music.shuffle = !Music.shuffle;
+            Music.toggleShuffle();
         else if (root.mpris)
             root.mpris.shuffle = !root.mpris.shuffle;
     }

@@ -27,9 +27,15 @@ Singleton {
     property list<PwNode> streams: []
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
-    // The output device actually in use. While the equalizer is on the default sink is its filter chain, which is
-    // not offered as a device, so this is the real one the chain hands the sound on to
-    readonly property PwNode outputDevice: Equalizer.isInternalNode(sink) ? Equalizer.sinkByName(Equalizer.previousSink) : sink
+    // NOTE(fork): plugins the sound goes through on its way out, such as the equalizer: the default sink is
+    // then one of their own nodes rather than a device
+    readonly property var routes: Object.values(Plugins.audioRoutes)
+    // The output device actually in use: while the sound goes through a plugin, the one it hands it on to
+    readonly property PwNode outputDevice: {
+        const route = routes.find(r => r.isInternal(sink));
+        return route ? route.device : sink;
+    }
+    readonly property bool routesReady: Plugins.settled && !routes.some(r => r.waiting)
     readonly property PwNode source: Pipewire.defaultAudioSource
 
     readonly property bool muted: !!sink?.audio?.muted
@@ -117,9 +123,9 @@ Singleton {
         setSourceVolume(sourceVolume - (amount || GlobalConfig.services.audioIncrement));
     }
 
-    // Makes a device the output: through the equalizer when it is on, otherwise as the default sink itself
+    // Makes a device the output: through a plugin the sound goes through, if there is one, otherwise as the default sink itself
     function applyOutput(node: PwNode): void {
-        if (Equalizer.chooseOutput(node))
+        if (routes.some(r => r.choose(node)))
             return;
 
         Pipewire.preferredDefaultAudioSink = node;
@@ -144,14 +150,21 @@ Singleton {
         applyOutput(newSink);
     }
 
-    // Puts the output the user last picked back once the device is there (and the equalizer, if it is on, is ready).
+    // Whether it is something a plugin puts the sound through rather than a device. The equalizer's are known by
+    // name as well, since PipeWire goes on loading them after the plugin has been removed
+    function isInternalNode(node: PwNode): bool {
+        return routes.some(r => r.isInternal(node)) || (node?.name ?? "").startsWith("caelestia_eq.");
+    }
+
+    // Puts the output the user last picked back once the device is there (and any plugin the sound goes through is
+    // ready).
     // Only once per start, so a device chosen afterwards by other means is not overridden
     function restoreOutput(): void {
         if (outputRestored || !outputStateLoaded)
             return;
 
         const node = sinks.find(s => s.name === lastOutput);
-        if (!node || (Equalizer.enabled && !Equalizer.available))
+        if (!node || !routesReady)
             return;
 
         outputRestored = true;
@@ -211,7 +224,7 @@ Singleton {
                     // The equalizer's virtual sink is not an output device: offering it would
                     // route audio into something with no hardware behind it, and the shell
                     // remembers the pick, so it would stay routed there
-                    if (Equalizer.isInternalNode(node))
+                    if (root.isInternalNode(node))
                         continue;
 
                     newSinks.push(node);
@@ -230,6 +243,7 @@ Singleton {
         root.streams = newStreams;
     }
 
+    onRoutesReadyChanged: restoreOutput()
     onSinksChanged: restoreOutput()
 
     onSinkChanged: {
@@ -270,14 +284,6 @@ Singleton {
         }
 
         target: Pipewire.nodes
-    }
-
-    Connections {
-        function onAvailableChanged(): void {
-            root.restoreOutput();
-        }
-
-        target: Equalizer
     }
 
     FileView {

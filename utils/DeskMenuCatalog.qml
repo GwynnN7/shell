@@ -2,8 +2,8 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Caelestia.Config
 import Caelestia.I18n
+import qs.services
 
 // NOTE(fork): every entry the desktop's right-click menu (modules/background/DeskMenu.qml) can show,
 // by the id it is listed under in background.deskMenu. The menu builds itself from that list, and
@@ -12,7 +12,7 @@ import Caelestia.I18n
 Singleton {
     id: root
 
-    readonly property var entries: ({
+    readonly property var builtIn: ({
             editDesktop: {
                 icon: "edit",
                 label: Tr.tr("Edit desktop"),
@@ -78,16 +78,6 @@ Singleton {
                 label: Tr.tr("Pick a colour"),
                 group: Tr.tr("Screen tools")
             },
-            qrscan: {
-                icon: "qr_code_scanner",
-                label: Tr.tr("Scan QR code or barcode"),
-                group: Tr.tr("Screen tools")
-            },
-            webcam: {
-                icon: "videocam",
-                label: Tr.tr("Webcam mirror"),
-                group: Tr.tr("Screen tools")
-            },
             terminal: {
                 icon: "terminal",
                 label: Tr.tr("Open terminal"),
@@ -140,15 +130,17 @@ Singleton {
             }
         })
 
-    // Whether the entry is offered at all: the scanner and the webcam mirror are plugins, so they
-    // are only there while their plugin is switched on (the same switch adds the launcher action
-    // and, for the webcam, the utilities button)
-    function available(id: string): bool {
-        if (id === "qrscan")
-            return GlobalConfig.plugins.qrScan.enabled;
-        if (id === "webcam")
-            return GlobalConfig.plugins.webcam.enabled;
-        return true;
+    // The actions plugins offer, each under its plugin's id, so an entry is only there while its
+    // plugin is installed
+    readonly property var entries: {
+        const all = Object.assign({}, builtIn);
+        for (const id of Plugins.actionsIn("menu"))
+            all[id] = {
+                icon: Plugins.actions[id].icon,
+                label: Plugins.actions[id].name,
+                group: Tr.tr("Plugins")
+            };
+        return all;
     }
 
     function labelFor(id: string): string {
@@ -161,7 +153,7 @@ Singleton {
 
     // Whether the entry takes a picture of the screen as it starts, so has to wait for the menu to go
     function capturesScreen(id: string): bool {
-        return ["screenshot", "ocr", "lens", "colourPicker", "qrscan"].includes(id);
+        return ["screenshot", "ocr", "lens", "colourPicker"].includes(id) || (Plugins.actions[id]?.capturesScreen ?? false);
     }
 
     // The enabled entries of a background.deskMenu list as the menu shows them: unknown ids left out,
@@ -169,7 +161,7 @@ Singleton {
     function shown(values: var): list<string> {
         const out = [];
         for (const e of values ?? []) {
-            if (!e?.enabled || !(e.id in entries) || !available(e.id))
+            if (!e?.enabled || !(e.id in entries))
                 continue;
             if (e.id === "divider" && (out.length === 0 || out[out.length - 1] === "divider"))
                 continue;

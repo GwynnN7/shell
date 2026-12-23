@@ -31,8 +31,6 @@ ColumnLayout {
     readonly property bool downloadsHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsDownloads ?? false
     // NOTE(fork): and the recording dot, on the same terms
     readonly property bool recordingHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsRecording ?? false
-    // NOTE(fork): and the build watcher's ring
-    readonly property bool buildHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsBuild ?? false
 
     // Extent of the empty stretch between the first and last spacer, so the drawers can cut it out of the
     // frame on an empty workspace (y coordinates along the bar)
@@ -120,9 +118,9 @@ ColumnLayout {
             popouts.currentName = "downloads";
             popouts.currentCenter = (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y ?? 0;
             popouts.hasCurrent = true;
-        } else if (id === "builds") {
-            // Which commit it is, and the step it is on or how it went
-            popouts.currentName = "builds";
+        } else if (Plugins.activities[id]?.details) {
+            // Whatever a plugin's own mark has no room to say
+            popouts.currentName = `plugin-${id}`;
             popouts.currentCenter = (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y ?? 0;
             popouts.hasCurrent = true;
         } else if (id === "timer") {
@@ -237,18 +235,6 @@ ColumnLayout {
                 }
             }
             DelegateChoice {
-                roleValue: "builds"
-                delegate: EntryWrapper {
-                    // NOTE(fork): the notch's build bubble, in the bar for whenever the notch cannot
-                    // show it - the same trade the download ring below makes
-                    shown: Builds.enabled && Builds.notchWanted && !root.buildHidden
-
-                    BuildRing {
-                        objectName: "taskbarBuilds"
-                    }
-                }
-            }
-            DelegateChoice {
                 roleValue: "downloads"
                 delegate: EntryWrapper {
                     // NOTE(fork): the notch's download ring, in the bar for whenever the notch cannot
@@ -295,6 +281,23 @@ ColumnLayout {
                     Power {
                         objectName: "taskbarPowerButton"
                         screenState: root.screenState
+                    }
+                }
+            }
+            // NOTE(fork): anything else is a plugin's activity, in the bar for whenever the notch cannot
+            // show it - the same trade the download ring makes
+            DelegateChoice {
+                delegate: EntryWrapper {
+                    id: pluginEntry
+
+                    readonly property var activity: Plugins.activities[entryId] ?? null
+
+                    shown: (activity?.shown ?? false) && !(ShellState.componentsFor(root.screen)?.panels?.notch?.showsActivity(entryId) ?? false)
+
+                    Loader {
+                        source: pluginEntry.activity?.bar ?? ""
+                        onStatusChanged: if (status === Loader.Error)
+                            Plugins.fail(pluginEntry.entryId, Qt.createComponent(source).errorString())
                     }
                 }
             }

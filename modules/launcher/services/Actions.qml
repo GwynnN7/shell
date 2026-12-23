@@ -13,13 +13,36 @@ import qs.modules.launcher
 Searcher {
     id: root
 
-    readonly property var offered: GlobalConfig.launcher.actions.values.filter(a => (a.enabled ?? true) && (GlobalConfig.launcher.enableDangerousActions || !(a.dangerous ?? false)) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "gpu" || Plugins.launcherFor("gpu")) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "ai" || GlobalConfig.launcher.enableAiSearch) && (a.command?.[0] !== "autocomplete" || a.command?.[1] !== "clip" || GlobalConfig.launcher.enableClipboard) && (a.command?.[0] !== "qrscan" || GlobalConfig.plugins.qrScan.enabled) && (a.command?.[0] !== "webcam" || GlobalConfig.plugins.webcam.enabled))
-    readonly property var fromPlugins: Object.values(Plugins.launchers).filter(l => !GlobalConfig.launcher.actions.values.some(a => a.command?.[0] === "autocomplete" && a.command?.[1] === l.command)).map(l => ({
-                name: l.name,
-                icon: l.icon,
-                description: l.description,
-                command: ["autocomplete", l.command]
-            }))
+    // The commands in the default list of actions that plugins took with them when they left the shell:
+    // each is only offered while a plugin has it
+    readonly property list<string> pluginCommands: ["gpu", "ai", "qrscan", "webcam"]
+    readonly property var offered: GlobalConfig.launcher.actions.values.filter(a => isOffered(a))
+    // What plugins add that isn't in that list already
+    readonly property var fromPlugins: {
+        const listed = GlobalConfig.launcher.actions.values.map(a => a.command?.[0] === "autocomplete" ? a.command[1] : a.command?.[0]);
+        const found = Object.values(Plugins.launchers).map(l => [l, ["autocomplete", l.command]]);
+        for (const id of Plugins.actionsIn("launcher"))
+            found.push([Plugins.actions[id], [Plugins.actions[id].command]]);
+        return found.filter(([, command]) => command[command.length - 1] && !listed.includes(command[command.length - 1])).map(([from, command]) => ({
+                    name: from.name,
+                    icon: from.icon,
+                    description: from.description,
+                    command: command
+                }));
+    }
+
+    function isOffered(action: var): bool {
+        if (!(action.enabled ?? true) || ((action.dangerous ?? false) && !GlobalConfig.launcher.enableDangerousActions))
+            return false;
+
+        const completes = action.command?.[0] === "autocomplete";
+        const word = completes ? action.command[1] : action.command?.[0];
+        if (completes && word === "clip")
+            return GlobalConfig.launcher.enableClipboard;
+        if (pluginCommands.includes(word))
+            return (completes ? Plugins.launcherFor(word) : Plugins.actionFor(word)) !== null;
+        return true;
+    }
 
     function transformSearch(search: string): string {
         return search.slice(GlobalConfig.launcher.actionPrefix.length);
@@ -59,22 +82,17 @@ Searcher {
                 list.screenState.launcher = false;
                 list.screenState.deskEditPage = "widgets";
                 list.screenState.deskEdit = true;
-            } else if (command[0] === "webcam") {
+            } else if (Plugins.actionFor(command[0])) {
                 list.screenState.launcher = false;
-                Webcam.toggle();
+                Plugins.actionFor(command[0]).run("");
             } else if (command[0] === "colourpicker") {
                 list.screenState.launcher = false;
                 Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/colourpicker.sh`]);
-            } else if (["ocr", "lens", "qrscan"].includes(command[0])) {
+            } else if (["ocr", "lens"].includes(command[0])) {
                 list.screenState.launcher = false;
                 // Lens ends in a browser, so it is handed the one picked in Nexus → Apps (nothing,
-                // when none is, leaves it to xdg-open). The scanner is told to open the code when
-                // that is its setting; otherwise it copies it
-                let extra = [];
-                if (command[0] === "lens")
-                    extra = GlobalConfig.general.apps.browser;
-                else if (command[0] === "qrscan" && GlobalConfig.plugins.qrScan.action === QrScanAction.Open)
-                    extra = ["open"];
+                // when none is, leaves it to xdg-open)
+                const extra = command[0] === "lens" ? GlobalConfig.general.apps.browser : [];
                 // NOTE(fork): the region is picked with the shell's own region picker, which hands
                 // the script a capture of it (see modules/areapicker/AreaPicker.qml)
                 ShellState.runRegionTool(command[0], extra);

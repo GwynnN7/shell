@@ -21,19 +21,19 @@ Item {
 
     Component.onCompleted: {
         if (!root.screenState.sidebar)
-            root.screenState.phoneBrowseDevice = "";
+            root.screenState.pluginPanel = "";
     }
 
     Behavior on offsetScale {
         Anim {}
     }
 
-    // The file browser only takes the card over while the sidebar is up, so closing it puts the
-    // tabs back for next time. Also drops a device left over from before a reload
+    // A plugin's panel only takes the card over while the sidebar is up, so closing it puts the
+    // tabs back for next time. Also drops one left over from before a reload
     Connections {
         function onSidebarChanged(): void {
             if (!root.screenState.sidebar)
-                root.screenState.phoneBrowseDevice = "";
+                root.screenState.pluginPanel = "";
         }
 
         target: root.screenState

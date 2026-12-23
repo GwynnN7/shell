@@ -143,10 +143,22 @@ Item {
             sourceComponent: DownloadDetails {}
         }
 
-        Popout {
-            // NOTE(fork): and the same for the build ring
-            name: "builds"
-            sourceComponent: BuildDetails {}
+        // NOTE(fork): and what plugins have to say about the marks they put in the bar
+        Repeater {
+            model: ScriptModel {
+                values: Object.keys(Plugins.activities).filter(id => Plugins.activities[id].details)
+            }
+
+            Popout {
+                id: pluginPopout
+
+                required property string modelData
+
+                name: `plugin-${modelData}`
+                sourceComponent: Loader {
+                    source: Plugins.activities[pluginPopout.modelData]?.details ?? ""
+                }
+            }
         }
 
         Repeater {

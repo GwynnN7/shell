@@ -23,9 +23,9 @@ Item {
 
     // Whether the tab is controlling the in-shell player instead of an MPRIS player
     property bool useLocal
-    // Whether the user switched the tab over to the equalizer. Only until the dashboard closes: it
-    // always opens on the player
-    property bool eqToggled
+    // The plugin whose panel the user switched the tab over to, such as the equalizer. Only until the
+    // dashboard closes: it always opens on the player
+    property string panelToggled
     // Whether the user opened the per-app volume drawer under the player
     property bool appVolumesToggled
 
@@ -39,9 +39,8 @@ Item {
     readonly property bool localActive: root.useLocal || !Players.active
     readonly property MediaSource source: root.localActive ? root.localSource : root.mprisSource
 
-    // The equalizer takes the whole tab over from the player. It is an opt-in plugin, so it is only
-    // offered - and only stays up - while that is installed
-    readonly property bool eqOpen: root.eqToggled && Equalizer.installed
+    // It takes the whole tab over from the player, and only stays up while its plugin is installed
+    readonly property bool panelOpen: root.panelToggled in Plugins.mediaPanels
 
     // Per-app volumes need no switch of their own: there is always something to list once an app
     // is playing
@@ -70,11 +69,12 @@ Item {
                 player: player,
                 label: Players.getIdentity(player)
             });
-        options.push({
-            kind: "local",
-            player: null,
-            label: Tr.tr("Novae player")
-        });
+        if (Music.available)
+            options.push({
+                kind: "local",
+                player: null,
+                label: Tr.tr("Novae player")
+            });
         return options;
     }
 
@@ -91,14 +91,17 @@ Item {
     // The player and the drawer both grow the tab rather than eating into each other, so the
     // controls keep the height they have while the drawer is closed and the drawer stays below
     // whatever the player is showing
-    implicitHeight: root.eqOpen ? Math.max(Tokens.sizes.dashboard.mediaTabHeight, equalizer.implicitHeight) : Tokens.sizes.dashboard.mediaTabHeight + (root.drawerOpen ? root.drawerHeight + root.drawerGap : 0) + Math.max(0, root.playerHeight - root.playerRoom)
+    implicitHeight: root.panelOpen ? Math.max(Tokens.sizes.dashboard.mediaTabHeight, pluginPanel.implicitHeight) : Tokens.sizes.dashboard.mediaTabHeight + (root.drawerOpen ? root.drawerHeight + root.drawerGap : 0) + Math.max(0, root.playerHeight - root.playerRoom)
 
-    // The dashboard is unloaded as it closes, which forgets the equalizer, but not if it is opened again
+    onPanelToggledChanged: if (panelToggled)
+        pluginPanel.lastPanel = panelToggled
+
+    // The dashboard is unloaded as it closes, which forgets the panel, but not if it is opened again
     // before it has finished closing
     Connections {
         function onDashboardChanged(): void {
             if (root.screenState.dashboard)
-                root.eqToggled = false;
+                root.panelToggled = "";
         }
 
         target: root.screenState
@@ -127,6 +130,15 @@ Item {
         target: Music
     }
 
+    Connections {
+        function onClosed(): void {
+            root.panelToggled = "";
+        }
+
+        target: pluginPanel.item
+        ignoreUnknownSignals: true
+    }
+
     BackgroundShapes {
         anchors.fill: parent
         opacity: player.opacity
@@ -137,18 +149,23 @@ Item {
     // In place of the player while it is toggled on. Its own button sits where the player's does, so
     // the same spot switches back and forth
     Loader {
-        id: equalizer
+        id: pluginPanel
+
+        // The one on show, or the one fading out. Whatever the plugin made it from, it has the
+        // properties the guide asks for
+        property string lastPanel
+        readonly property var panel: item
 
         anchors.fill: parent
-        active: root.eqOpen || opacity > 0
+        active: root.panelOpen || opacity > 0
         visible: opacity > 0
-        enabled: root.eqOpen
-        opacity: root.eqOpen ? 1 : 0
+        enabled: root.panelOpen
+        opacity: root.panelOpen ? 1 : 0
 
-        sourceComponent: EqualizerTab {
-            controlsActive: root.current && root.eqOpen
-            onClosed: root.eqToggled = false
-        }
+        source: Plugins.mediaPanels[lastPanel]?.source ?? ""
+        onLoaded: panel.controlsActive = Qt.binding(() => root.current && root.panelOpen)
+        onStatusChanged: if (status === Loader.Error)
+            Plugins.fail(lastPanel, Qt.createComponent(source).errorString())
 
         Behavior on opacity {
             Anim {
@@ -173,9 +190,9 @@ Item {
         anchors.margins: Tokens.padding.large
         height: parent.height - anchors.topMargin - anchors.bottomMargin
         spacing: Tokens.spacing.small
-        opacity: root.eqOpen ? 0 : 1
+        opacity: root.panelOpen ? 0 : 1
         visible: opacity > 0
-        enabled: !root.eqOpen
+        enabled: !root.panelOpen
 
         Behavior on opacity {
             Anim {
@@ -206,13 +223,20 @@ Item {
                     Layout.fillWidth: true
                     spacing: Tokens.spacing.extraSmall
 
-                    IconButton {
-                        visible: Equalizer.installed
-                        icon: "equalizer"
-                        type: IconButton.Tonal
-                        isToggle: true
-                        checked: root.eqOpen
-                        onClicked: root.eqToggled = true
+                    Repeater {
+                        model: ScriptModel {
+                            values: Object.keys(Plugins.mediaPanels)
+                        }
+
+                        IconButton {
+                            required property string modelData
+
+                            icon: Plugins.mediaPanels[modelData]?.icon ?? "extension"
+                            type: IconButton.Tonal
+                            isToggle: true
+                            checked: root.panelToggled === modelData
+                            onClicked: root.panelToggled = modelData
+                        }
                     }
 
                     IconButton {

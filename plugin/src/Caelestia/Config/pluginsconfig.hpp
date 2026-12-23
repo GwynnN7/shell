@@ -74,7 +74,7 @@ class PluginsDragSelect : public settings::ObjectNode {
 
 // NOTE(fork): reads a QR code or barcode out of a part of the screen. Off unless it is switched on,
 // since it needs zbarimg (the zbar package) and the launcher action, right-click menu entry, hot
-// corner and keybind are all offered by this switch; see assets/qrscan.sh
+// corner and keybind are all offered by this switch
 class PluginsQrScan : public settings::ObjectNode {
     CONFIG_NODE(PluginsQrScan, settings::ObjectNode)
 
@@ -85,7 +85,7 @@ class PluginsQrScan : public settings::ObjectNode {
 
 // NOTE(fork): a live picture from the webcam in a small window over the desktop. Off unless it is
 // switched on; the launcher action, right-click menu entry and utilities button all follow that
-// switch; see modules/webcam/WebcamWindow.qml
+// switch
 class PluginsWebcam : public settings::ObjectNode {
     CONFIG_NODE(PluginsWebcam, settings::ObjectNode)
 
@@ -96,15 +96,15 @@ class PluginsWebcam : public settings::ObjectNode {
 
 // NOTE(fork): follows a GitHub repository's builds in the notch and on the builds card. Off unless it
 // is switched on, since it polls GitHub through the gh command; the repositories it follows are in the
-// state folder. See services/Builds.qml
+// state folder
 class PluginsBuilds : public settings::ObjectNode {
     CONFIG_NODE(PluginsBuilds, settings::ObjectNode)
 
     CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
 };
 
-// NOTE(fork): supergfxctl, snow, lights and dragSelect are plugins of their own now (novae-dots/plugins)
-// and keep their settings in ~/.config/caelestia/plugins. Nothing reads these four any more; they stay so
+// NOTE(fork): all of these are plugins of their own now (novae-dots/plugins) and keep their settings in
+// ~/.config/caelestia/plugins. Nothing reads any of this any more; it stays so
 // that a shell.json from before is not reported as having unknown options, and still has its values
 // for scripts/caelestia-plugins.py to carry over
 class PluginsConfig : public settings::ObjectNode {

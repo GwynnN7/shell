@@ -160,8 +160,6 @@ ConnectedRect {
                 text: {
                     if (root.failed)
                         return Tr.tr("Did not load");
-                    if (!root.plugin.external)
-                        return Tr.tr("Built in");
                     if (root.plugin.local)
                         return Tr.tr("Local copy");
                     if (!Plugins.supported(root.plugin.id))

@@ -350,7 +350,7 @@ StyledWindow {
             }
             readonly property real rightExt: {
                 const n = panels.notch;
-                return Math.max(0, ...[n.timerBubble, n.stopwatchBubble, n.buildBubble].map(b => b.visible ? (b.x + b.width - n.width) * b.prog : 0));
+                return Math.max(0, ...[n.timerBubble, n.stopwatchBubble, n.pluginBubbles].map(b => b.visible ? (b.x + b.width - n.width) * b.prog : 0));
             }
 
             panel: panels.notch

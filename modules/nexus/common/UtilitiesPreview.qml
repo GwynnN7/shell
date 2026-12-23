@@ -40,13 +40,14 @@ Item {
             nightLight: "bedtime",
             vpn: "vpn_key"
         })
-    readonly property var cardIcons: ({
+    readonly property var cardIcons: Object.assign({
             keepAwake: "coffee",
             recorder: "screen_record",
-            phoneShare: "smartphone",
             quickToggles: "toggle_on",
             appVolumes: "tune"
-        })
+        }, ...Object.keys(Plugins.cards).map(plugin => ({
+                    [plugin]: Plugins.cards[plugin].icon
+                })))
     // Toggles drawn as switched on, so the drawing shows both looks
     readonly property var drawnOn: ["wifi", "bluetooth"]
     // The sizes each card offers, in the order its size button steps through them
@@ -70,7 +71,7 @@ Item {
     readonly property var cardsCfg: Config.utilities.cards.order.values.map(c => ({
                 id: c.id,
                 size: c.size,
-                enabled: Config.utilities.cards[c.id] ?? false
+                enabled: c.id in Plugins.cards ? (Plugins.cards[c.id].shown ?? true) : (Config.utilities.cards[c.id] ?? false)
             }))
     readonly property var togglesCfg: Config.utilities.quickToggles.values.map(t => ({
                 id: t.id,
@@ -132,10 +133,10 @@ Item {
         };
     }
 
-    // The phone card is the phone integration plugin's, added by installing that rather than here.
+    // A plugin's card is added by installing it rather than here.
     // Hidden toggles are only offered while the quick toggles card is out to put them in
     readonly property bool togglesShown: cardWork.some(c => c.id === "quickToggles" && c.enabled)
-    readonly property var hiddenItems: [...cardWork.filter(c => !c.enabled && c.id !== "phoneShare").map(c => ({
+    readonly property var hiddenItems: [...cardWork.filter(c => !c.enabled && c.id in root.cardNames && !(c.id in Plugins.cards)).map(c => ({
                     kind: "card",
                     id: c.id
                 })), ...toggleWork.filter(t => root.togglesShown && !t.enabled && root.toggleNames[t.id] !== undefined).map(t => ({
@@ -523,14 +524,12 @@ Item {
                     return keepAwakeDrawing;
                 case "recorder":
                     return recorderDrawing;
-                case "phoneShare":
-                    return phoneDrawing;
                 case "quickToggles":
                     return togglesDrawing;
                 case "appVolumes":
                     return appVolumesDrawing;
                 }
-                return null;
+                return cardId in Plugins.cards ? pluginDrawing : null;
             }
         }
 
@@ -888,9 +887,13 @@ Item {
         }
 
         Component {
-            id: phoneDrawing
+            id: pluginDrawing
 
             Item {
+                id: pluginCard
+
+                readonly property string cardId: (parent as Loader)?.cardId ?? ""
+
                 StyledRect {
                     id: icon
 
@@ -903,7 +906,7 @@ Item {
 
                     MaterialIcon {
                         anchors.centerIn: parent
-                        text: "smartphone"
+                        text: root.cardIcons[pluginCard.cardId] ?? "extension"
                         color: Colours.palette.onSecondaryContainer
                         fontStyle: Tokens.font.icon.large
                     }
@@ -915,12 +918,12 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
 
                     StyledText {
-                        text: root.cardNames.phoneShare
+                        text: root.cardNames[pluginCard.cardId] ?? ""
                         font: Tokens.font.body.medium
                     }
 
                     StyledText {
-                        text: Tr.tr("Send files to your phone")
+                        text: Plugins.cards[pluginCard.cardId]?.description ?? ""
                         color: Colours.palette.onSurfaceVariant
                         font: Tokens.font.body.small
                     }

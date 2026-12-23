@@ -24,7 +24,7 @@ Singleton {
     // things that are not the screenshot keybinds themselves (the hot corners)
     signal screenshotRequested(bool freeze)
     // NOTE(fork): asks modules/areapicker/AreaPicker.qml to have a region of the screen picked and
-    // hand a capture of it to one of the region tools in assets/ (ocr, lens, qrscan)
+    // hand a capture of it to one of the region tools in assets/ (ocr, lens), or to a plugin's script, by its full path
     signal regionToolRequested(string tool, list<string> args)
     // NOTE(fork): a screenshot taken through the lib IPC (daemons/IpcReceiver.qml), for
     // modules/areapicker/AreaPicker.qml to copy and preview like one of its own

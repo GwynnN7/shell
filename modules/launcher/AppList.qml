@@ -26,6 +26,9 @@ StyledListView {
     readonly property string requestedState: stateForText(search.text)
     readonly property string displayState: stateForText(displayText)
 
+    // The plugin whose command is in the list now, which may draw its results itself
+    readonly property var shownPlugin: pluginFor(displayText)
+
     function syncDisplayText(): void {
         if (screenState.launcher && requestedState === displayState)
             displayText = search.text;
@@ -53,9 +56,6 @@ StyledListView {
             if (text.startsWith(`${prefix}calc `))
                 return "calc";
 
-            if (GlobalConfig.launcher.enableAiSearch && (text === `${prefix}ai` || text.startsWith(`${prefix}ai `)))
-                return "ai";
-
             // NOTE(fork): a command a plugin adds, which stays an ordinary search without the plugin
             if (pluginFor(text))
                 return "plugin";
@@ -77,8 +77,6 @@ StyledListView {
         case "actions":
             return Actions.query(text);
         case "calc":
-            return [0];
-        case "ai":
             return [0];
         case "plugin":
             return pluginFor(text)?.results(text.slice(text.indexOf(" ") + 1 || text.length)) ?? [];
@@ -110,7 +108,7 @@ StyledListView {
 
     spacing: Tokens.spacing.small
     orientation: Qt.Vertical
-    implicitHeight: state === "ai" ? contentHeight : state === "clip" ? Math.min(contentHeight, (Tokens.sizes.launcher.itemHeight + spacing) * maxVisibleRows - spacing) : (Tokens.sizes.launcher.itemHeight + spacing) * Math.min(maxVisibleRows, count) - spacing
+    implicitHeight: state === "plugin" && shownPlugin?.item ? contentHeight : state === "clip" ? Math.min(contentHeight, (Tokens.sizes.launcher.itemHeight + spacing) * maxVisibleRows - spacing) : (Tokens.sizes.launcher.itemHeight + spacing) * Math.min(maxVisibleRows, count) - spacing
 
     preferredHighlightBegin: 0
     preferredHighlightEnd: height
@@ -167,17 +165,10 @@ StyledListView {
             }
         },
         State {
-            name: "ai"
-
-            PropertyChanges {
-                root.delegate: aiItem
-            }
-        },
-        State {
             name: "plugin"
 
             PropertyChanges {
-                root.delegate: actionItem
+                root.delegate: root.shownPlugin?.item ?? actionItem
             }
         },
         State {
@@ -345,14 +336,6 @@ StyledListView {
         id: calcItem
 
         CalcItem {
-            list: root
-        }
-    }
-
-    Component {
-        id: aiItem
-
-        AiItem {
             list: root
         }
     }

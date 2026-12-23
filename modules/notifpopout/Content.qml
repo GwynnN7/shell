@@ -1,24 +1,23 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
-import qs.modules.aichatpopout as AiChatPopout
 import qs.modules.notepadpopout as NotepadPopout
 import qs.modules.sidebar as Sidebar
 import qs.modules.todopopout as TodoPopout
-import qs.modules.utilities as Utilities
-import qs.modules.dashboard.media
 
 // Sits on the drawers window's frame (see Wrapper.qml), so there is no background of its own: the panel's
 // morphing blob is the surface, and the content rests on it in the same containers the sidebar uses.
 //
-// Up to five tabs, moved between with the same swipe that opens the popout: the notification dock,
-// the local music library, the to-do list, the notepad and, when turned on in the settings, the AI
-// chat, so they all sit in the one panel that swipe already reaches rather than each needing a
+// Its tabs are moved between with the same swipe that opens the popout: the notification dock,
+// the to-do list, the notepad and whatever plugins add, so they all sit in the one panel that swipe already reaches rather than each needing a
 // window of its own. The dock is always the first tab; each of the others can be turned off in the
 // settings. The dino game is not a tab: with nothing to read, the notification dock turns into it
 // on space, and turns back when it is closed.
@@ -38,12 +37,6 @@ Item {
     // off doesn't leave the remembered position pointing at its neighbour, and so closing the
     // popout doesn't send it back to the first tab
     readonly property int tab: Math.max(0, root.tabs.indexOf(root.screenState.notifPopoutTabKey))
-    // The AI chat is optional, so the tab only exists while it is turned on
-    readonly property bool aiChatEnabled: root.tabs.indexOf("aiChat") !== -1
-    // The library walks the music folder, so it is only built the first time the tab is
-    // actually opened, and kept afterwards rather than rebuilt on every switch back.
-    // Seeded from the tab so a config reload on the library tab doesn't sit empty
-    property bool libraryLoaded: root.screenState.notifPopoutTabKey === "music"
     // Where the tab switch is, in tabs: follows the tab through an animation, and is what
     // everything that moves between the panes below reads
     property real tabPos: root.tab
@@ -54,14 +47,10 @@ Item {
     // away again by its close button. On the screen state so the drawer knows to take the keys
     readonly property bool dinoShown: root.screenState.dinoGame && Config.sidebar.dinoGame
 
-    // The phone whose storage is being browsed, if any. The file explorer takes the card over
-    // rather than sitting in the utilities panel (see modules/utilities/cards/PhoneShare.qml),
-    // so closing it returns to the tab that was on show
-    readonly property string browsingDevice: root.screenState.phoneBrowseDevice
-    readonly property bool browsing: root.browsingDevice !== ""
-    // Empty until the mount state for that phone is known, so the browser is not built for a
-    // storage root that does not exist yet
-    readonly property string browsingRoot: KdeConnect.storageRoot(root.browsingDevice)
+    // A plugin's panel that has taken the card over, such as the phone's storage, so closing it returns
+    // to the tab that was on show
+    readonly property string pluginPanel: root.screenState.pluginPanel
+    readonly property bool panelShown: root.pluginPanel in Plugins.panels
 
     // The timer, reached from the timer button in the utilities panel: it takes the card over rather than being
     // another tab, since it is not one of the things the tab bar is for
@@ -123,8 +112,6 @@ Item {
     }
 
     onTabChanged: {
-        if (root.screenState.notifPopoutTabKey === "music")
-            root.libraryLoaded = true;
         if (root.tab !== 0)
             root.screenState.dinoGame = false;
     }
@@ -142,16 +129,6 @@ Item {
         Anim {
             type: Anim.DefaultSpatial
         }
-    }
-
-    Connections {
-        // Unmounting or unplugging leaves nothing to browse, so fall back to the tabs
-        function onMountsChanged(): void {
-            if (root.browsing && !KdeConnect.isMounted(root.browsingDevice))
-                root.screenState.phoneBrowseDevice = "";
-        }
-
-        target: KdeConnect
     }
 
     Connections {
@@ -175,24 +152,24 @@ Item {
 
     StyledRect {
         anchors.fill: parent
-        visible: root.browsing
+        visible: root.panelShown
 
         radius: Tokens.rounding.large
         color: Colours.tPalette.surfaceContainerLow
 
         Loader {
+            // Whatever the plugin made it from, it has the properties the guide asks for
+            readonly property var panel: item
+
             anchors.fill: parent
             anchors.margins: Tokens.padding.medium
-            active: root.browsing && root.browsingRoot !== ""
-
-            sourceComponent: Utilities.PhoneBrowser {
-                deviceId: root.browsingDevice
-                deviceName: KdeConnect.devices.find(d => d.id === root.browsingDevice)?.name ?? ""
-                rootPath: root.browsingRoot
-                open: root.browsing
-
-                onCloseRequested: root.screenState.phoneBrowseDevice = ""
+            source: Plugins.panels[root.pluginPanel]?.source ?? ""
+            onLoaded: {
+                panel.screenState = root.screenState;
+                panel.argument = root.screenState.pluginPanelArgument;
             }
+            onStatusChanged: if (status === Loader.Error)
+                Plugins.fail(root.pluginPanel, Qt.createComponent(source).errorString())
         }
     }
 
@@ -213,8 +190,8 @@ Item {
         anchors.fill: parent
         spacing: Tokens.spacing.medium
 
-        visible: !root.browsing && !root.timerShown
-        enabled: !root.browsing && !root.timerShown
+        visible: !root.panelShown && !root.timerShown
+        enabled: !root.panelShown && !root.timerShown
 
         SegmentedBar {
             Layout.fillWidth: true
@@ -224,11 +201,6 @@ Item {
 
             model: root.tabs.map(key => {
                 switch (key) {
-                case "music":
-                    return {
-                        icon: "library_music",
-                        text: Tr.tr("Music")
-                    };
                 case "todo":
                     return {
                         icon: "checklist",
@@ -239,15 +211,15 @@ Item {
                         icon: "edit_note",
                         text: Tr.tr("Notepad")
                     };
-                case "aiChat":
-                    return {
-                        icon: "forum",
-                        text: Tr.tr("AI chat")
-                    };
-                default:
+                case "notifications":
                     return {
                         icon: "notifications",
                         text: Tr.tr("Notifications")
+                    };
+                default:
+                    return {
+                        icon: Plugins.sidebars[key]?.icon ?? "extension",
+                        text: Plugins.sidebars[key]?.name ?? ""
                     };
                 }
             })
@@ -303,30 +275,6 @@ Item {
             }
 
             StyledRect {
-                id: libraryPane
-
-                readonly property real offset: root.tabs.indexOf("music") - root.tabPos
-
-                x: offset * panes.width * 0.6
-                width: panes.width
-                height: panes.height
-                opacity: 1 - Math.min(1, Math.abs(offset))
-                visible: opacity > 0
-                radius: Tokens.rounding.large
-                color: Colours.tPalette.surfaceContainerLow
-
-                Loader {
-                    anchors.fill: parent
-                    active: root.libraryLoaded
-
-                    sourceComponent: LibraryBrowser {
-                        // Sits straight on the container, like the notification cards do
-                        color: "transparent"
-                    }
-                }
-            }
-
-            StyledRect {
                 id: todoPane
 
                 readonly property real offset: root.tabs.indexOf("todo") - root.tabPos
@@ -368,54 +316,54 @@ Item {
                 }
             }
 
-            StyledRect {
-                id: aiChatPane
+            // One for each tab a plugin adds
+            Repeater {
+                model: ScriptModel {
+                    values: root.tabs.filter(key => key in Plugins.sidebars)
+                }
 
-                readonly property real offset: root.tabs.indexOf("aiChat") - root.tabPos
+                PluginTab {
+                    required property string modelData
+                    readonly property real offset: root.tabs.indexOf(modelData) - root.tabPos
 
-                x: offset * panes.width * 0.6
-                width: panes.width
-                height: panes.height
-                opacity: 1 - Math.min(1, Math.abs(offset))
-                visible: opacity > 0
-                radius: Tokens.rounding.large
-                color: Colours.tPalette.surfaceContainerLow
-
-                // Optional, so none of the chat is built while the tab is off
-                Loader {
-                    anchors.fill: parent
-                    active: root.aiChatEnabled
-
-                    sourceComponent: AiChatPopout.Content {
-                        open: root.screenState.notifPopoutTabKey === "aiChat"
-                        screenState: root.screenState
-                    }
+                    pluginId: modelData
+                    screenState: root.screenState
+                    x: offset * panes.width * 0.6
+                    width: panes.width
+                    height: panes.height
+                    opacity: 1 - Math.min(1, Math.abs(offset))
+                    visible: opacity > 0
                 }
             }
         }
 
-        // Controls for the in-shell player alone, under the library. The media tab's own
-        // controls follow whichever MPRIS player is active; these keep driving the local
-        // queue while you are picking from it, and while anything else is playing. They grow in
-        // and out with the tab rather than popping the panes' height about, and shrink away again
-        // moving on to the to-do or notepad tab.
-        Loader {
-            id: localControls
+        // What a plugin's tab keeps under the panes, such as the controls under the music library. They
+        // grow in and out with their tab rather than popping the panes' height about
+        Repeater {
+            model: ScriptModel {
+                values: root.tabs.filter(key => Plugins.sidebars[key]?.footer)
+            }
 
-            readonly property int musicIndex: root.tabs.indexOf("music")
-            // Right on the music tab, fading out towards either neighbour
-            readonly property real nearMusic: Math.max(0, 1 - Math.abs(root.tabPos - musicIndex))
+            Loader {
+                id: footer
 
-            Layout.fillWidth: true
-            Layout.leftMargin: Tokens.padding.medium
-            Layout.rightMargin: Tokens.padding.medium
-            Layout.preferredHeight: (item ? item.implicitHeight : 64) * nearMusic
-            visible: nearMusic > 0.01
-            opacity: nearMusic
-            clip: true
-            active: root.shown && (root.tab === musicIndex || nearMusic > 0.01)
+                required property string modelData
+                readonly property int tabIndex: root.tabs.indexOf(modelData)
+                // Right on its tab, fading out towards either neighbour
+                readonly property real near: Math.max(0, 1 - Math.abs(root.tabPos - tabIndex))
 
-            sourceComponent: LocalControls {}
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.padding.medium
+                Layout.rightMargin: Tokens.padding.medium
+                Layout.preferredHeight: (implicitHeight || 64) * near
+                visible: near > 0.01
+                opacity: near
+                clip: true
+                active: root.shown && (root.tab === tabIndex || near > 0.01)
+                source: Plugins.sidebars[modelData]?.footer ?? ""
+                onStatusChanged: if (status === Loader.Error)
+                    Plugins.fail(modelData, Qt.createComponent(source).errorString())
+            }
         }
     }
 }

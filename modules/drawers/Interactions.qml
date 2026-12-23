@@ -83,8 +83,8 @@ CustomMouseArea {
             return HotCornerAction.None;
         if (action === HotCornerAction.Sidebar && !Config.sidebar.enabled)
             return HotCornerAction.None;
-        // NOTE(fork): the scanner is a plugin, so its corner only acts while the plugin is on
-        if (action === HotCornerAction.Qr && !GlobalConfig.plugins.qrScan.enabled)
+        // NOTE(fork): the scanner is a plugin, so its corner only acts while that is installed
+        if (action === HotCornerAction.Qr && !Plugins.actions.qrscan)
             return HotCornerAction.None;
 
         return action;
@@ -585,16 +585,14 @@ CustomMouseArea {
             case HotCornerAction.ColourPicker:
                 Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/colourpicker.sh`]);
                 break;
-            case HotCornerAction.Qr: {
-                const open = GlobalConfig.plugins.qrScan.action === QrScanAction.Open;
-                ShellState.runRegionTool("qrscan", open ? ["open"] : []);
+            case HotCornerAction.Qr:
+                Plugins.actions.qrscan?.run("");
                 break;
-            }
             }
         }
     }
 
-    // Open utilities while files are dragged over it, so they can be dropped on the phone share card.
+    // Open utilities while files are dragged over it, so they can be dropped on a card that takes them.
     // NOTE(fork): and call the drop shelf out of the notch while they are dragged towards the top
     // middle of the screen, where letting go shelves them (see services/Shelf.qml)
     DropArea {
@@ -603,7 +601,7 @@ CustomMouseArea {
         property point lastPosition
 
         function updateUtilities(x: real, y: real): void {
-            if (!Config.utilities.enabled || !Config.utilities.cards.phoneShare)
+            if (!Config.utilities.enabled || !Object.values(Plugins.cards).some(c => c.takesFiles && (c.shown ?? true)))
                 return;
 
             const showUtilities = root.inBottomPanel(root.panels.utilities, x, y, true) && !(Config.sidebar.fullHeight && root.screenState.sidebar);

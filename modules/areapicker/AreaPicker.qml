@@ -17,12 +17,13 @@ import qs.services
 // then sits in the preview in the bottom left corner for a moment, from which it can be annotated
 // or saved. Screenshots taken through the lib IPC get the same treatment (see IpcReceiver).
 //
-// The region tools (OCR, Google Lens, the QR scanner) pick their region with the same picker,
+// The region tools (OCR, Google Lens, a plugin's) pick their region with the same picker,
 // and are handed a capture of it.
 Scope {
     id: root
 
-    // The region tool (assets/<tool>.sh) the open picker is for, empty for a screenshot.
+    // The region tool (assets/<tool>.sh, or a plugin's own script by its path) the open picker is
+    // for, empty for a screenshot.
     property string tool
     property list<string> toolArgs
 
@@ -73,7 +74,7 @@ Scope {
 
         onSaved: path => {
             if (root.tool)
-                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/${root.tool}.sh`, path, ...root.toolArgs]);
+                Quickshell.execDetached(["bash", root.tool.startsWith("/") ? root.tool : `${Quickshell.shellDir}/assets/${root.tool}.sh`, path, ...root.toolArgs]);
             else
                 root.finishScreenshot(path);
         }
