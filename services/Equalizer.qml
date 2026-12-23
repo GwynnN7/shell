@@ -15,7 +15,11 @@ import qs.utils
 // already tracks, writes the band gains into it with pw-cli, points the default output at it while
 // the feature is switched on, and keeps the curve across restarts.
 //
-// The whole feature is opt-in: GlobalConfig.services.equalizer (Settings > Audio) is off by
+// The dashboard's equalizer (EqualizerTab.qml) draws this through the properties and functions from bandModel down,
+// which services/EasyEffects.qml has as well: that is what the tab uses instead when EasyEffects is
+// picked as the backend, and then nothing here runs either.
+//
+// The whole feature is opt-in: GlobalConfig.services.equalizer (Settings > Plugins) is off by
 // default, and while it is off nothing here runs at all - no pw-cli, and no touching of the
 // default output. That is deliberate, so that updating the shell cannot change what anybody's
 // audio is doing.
@@ -30,13 +34,17 @@ Singleton {
     readonly property var bandFreqs: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     readonly property real maxGain: 12
 
-    // Band gains in dB, and the preset they came from ("custom" once a band is moved by hand)
+    // Band gains in dB
     property var gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    property string preset: "flat"
+    // Switched off in the tab: the chain stays the output and its bands are held flat, so comparing
+    // the two never moves the sound to another device
+    property bool bypass: false
 
     // The switch in Settings, off by default, and the single switch for the feature: nothing is
     // applied and nothing is routed while it is off (see syncRouting)
-    readonly property bool enabled: GlobalConfig.services.equalizer
+    readonly property bool enabled: root.installed && !root.usesEasyEffects
+    readonly property bool installed: GlobalConfig.services.equalizer
+    readonly property bool usesEasyEffects: GlobalConfig.services.equalizerBackend === EqualizerBackend.EasyEffects
 
     // The running sink node, taken from the graph the shell already tracks rather than looked up
     // by hand, and null until PipeWire has loaded the config
@@ -53,58 +61,135 @@ Singleton {
     // node that needs saving, just a handoff between the two
     property PwNode pinUnityTarget: null
 
+    // The presets, for either backend: the gain at each of bandFreqs. By DevMagician543, from
+    // caelestia-equalizer
     readonly property var presets: [
         {
-            key: "flat",
-            label: Tr.tr("Flat"),
+            name: Tr.tr("Flat"),
             gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         },
         {
-            key: "rock",
-            label: Tr.tr("Rock"),
-            gains: [4.5, 3.5, 1, -2, -3, -1, 2, 4, 5, 5]
+            name: Tr.tr("Bass Boost"),
+            gains: [5, 5, 4, 3, 1, 0, 0, 0, 0, 0]
         },
         {
-            key: "pop",
-            label: Tr.tr("Pop"),
-            gains: [-1.5, -0.5, 2, 4, 4.5, 2, 0, -1, -1, -2]
+            name: Tr.tr("Deep Bass"),
+            gains: [8, 7, 6, 4, 2, 0, -1, -1, -2, -2]
         },
         {
-            key: "jazz",
-            label: Tr.tr("Jazz"),
-            gains: [3, 2, 1, 2, -1, -1, 0, 1.5, 2.5, 3]
+            name: Tr.tr("Treble Boost"),
+            gains: [-1, -1, -1, 0, 0, 1, 2, 3, 4, 5]
         },
         {
-            key: "classical",
-            label: Tr.tr("Classical"),
-            gains: [4, 3, 2, 0, 0, 0, -1, -2, -3, -4]
+            name: Tr.tr("Vocal"),
+            gains: [-3, -2, -1, 0, 2, 3, 3, 2, 0, -1]
         },
         {
-            key: "electronic",
-            label: Tr.tr("Electronic"),
-            gains: [5, 4, 2, 0, -2, 0, 2, 4, 4, 3]
+            name: Tr.tr("Podcast"),
+            gains: [-4, -3, -2, 0, 2, 4, 3, 1, -1, -2]
         },
         {
-            key: "hiphop",
-            label: Tr.tr("Hip hop"),
-            gains: [6, 5, 2, 1, -2, -2, 0, 2, 3, 3]
+            name: Tr.tr("Electronic"),
+            gains: [5, 4, 2, 0, -1, 0, 2, 3, 3, 2]
         },
         {
-            key: "bass",
-            label: Tr.tr("Bass boost"),
-            gains: [8, 7, 4, 1, 0, 0, 0, 0, 0, 0]
+            name: Tr.tr("Rock"),
+            gains: [4, 3, 1, -1, 0, 2, 3, 2, 1, 0]
         },
         {
-            key: "vocal",
-            label: Tr.tr("Vocal"),
-            gains: [-2, -3, -1, 2, 4, 4, 3, 1, 0, -1]
+            name: Tr.tr("Classical"),
+            gains: [0, 0, -0.5, -0.5, 0, 0.5, 0.5, 0.5, 0, 0]
         },
         {
-            key: "loudness",
-            label: Tr.tr("Loudness"),
-            gains: [6, 4, 0, -1, -2, -1, 0, 2, 4, 6]
+            name: Tr.tr("Gaming"),
+            gains: [4, 3, 1, -1, 0, 2, 3, 2, 1, 1]
+        },
+        {
+            name: Tr.tr("Night Listening"),
+            gains: [-5, -4, -3, -2, -1, 0, 0, -1, -2, -3]
         }
     ]
+    readonly property var presetNames: root.presets.map(p => p.name)
+
+    // What EqualizerTab.qml reads, the same as in services/EasyEffects.qml
+    readonly property ListModel bandModel: ListModel {}
+    readonly property string backendName: "PipeWire"
+    readonly property bool ready: root.available
+    readonly property bool busy: applyTimer.running
+    readonly property bool globalBypass: false
+    readonly property bool audible: root.ready && !root.bypass
+    readonly property string status: root.ready ? "" : Tr.tr("Not loaded by PipeWire")
+    readonly property string hint: root.ready ? "" : Tr.tr("The PipeWire equalizer isn't loaded — install assets/pipewire/caelestia-eq.conf and restart PipeWire")
+    readonly property string activePreset: root.presetFor(root.gains.map((gain, i) => ({
+                    frequency: root.bandFreqs[i],
+                    gain: gain
+                })))
+    property int dragging: 0
+
+    // The chain's playback node, whose output has to be pointed at a real device (see routeOutput)
+    readonly property PwNode outputNode: Pipewire.nodes.values.find(n => n.name === root.outputName) ?? null
+    // The device the user last picked, while it is plugged in
+    readonly property PwNode routeTarget: root.sinkByName(root.previousSink)
+
+    // A preset's gains at other frequencies than ours, read off its curve (EasyEffects can have any
+    // number of bands, anywhere)
+    function gainsFor(index: int, frequencies: var): var {
+        const shape = root.presets[index].gains;
+        const at = root.bandFreqs;
+        return frequencies.map(f => {
+            const frequency = Math.max(at[0], Math.min(at[at.length - 1], f));
+            let j = 0;
+            while (j < at.length - 2 && frequency > at[j + 1])
+                j++;
+            const t = Math.log(frequency / at[j]) / Math.log(at[j + 1] / at[j]);
+            return Math.round((shape[j] + (shape[j + 1] - shape[j]) * t) * 10) / 10;
+        });
+    }
+
+    // The name of the preset these bands ({ frequency, gain }) are set to, if any
+    function presetFor(bands: var): string {
+        const frequencies = bands.map(b => b.frequency);
+        const match = root.presets.findIndex((p, i) => root.gainsFor(i, frequencies).every((gain, b) => Math.abs(gain - bands[b].gain) < 0.06));
+        return match < 0 || bands.length === 0 ? Tr.trCtx("Custom", "equalizer preset") : root.presets[match].name;
+    }
+
+    function preview(index: int, gain: real): void {
+        const next = root.gains.slice();
+        next[index] = Math.round(Math.max(-root.maxGain, Math.min(root.maxGain, gain)) * 10) / 10;
+        root.gains = next;
+        applyTimer.restart();
+    }
+
+    function save(): void {
+        applyTimer.restart();
+    }
+
+    function selectPreset(index: int): void {
+        root.gains = root.presets[index].gains.slice();
+        applyTimer.restart();
+    }
+
+    function setEnabled(on: bool): void {
+        root.bypass = !on;
+        applyTimer.restart();
+    }
+
+    // Nothing to read back: PipeWire has what was written to it, so this only writes it again
+    function refresh(): void {
+        applyTimer.restart();
+    }
+
+    function syncBands(): void {
+        for (let i = 0; i < root.bandFreqs.length; i++) {
+            if (i < root.bandModel.count)
+                root.bandModel.setProperty(i, "gain", root.gains[i]);
+            else
+                root.bandModel.append({
+                    frequency: root.bandFreqs[i],
+                    gain: root.gains[i]
+                });
+        }
+    }
 
     // The chain's own two nodes are plumbing rather than output devices: the sink is where audio
     // goes in and the output is where the chain passes it on. Pointing a default at one of those
@@ -117,34 +202,6 @@ Singleton {
         return node.name === root.sinkName || node.name === root.outputName;
     }
 
-    // Used by the panel's power button; the value itself lives in the config so it survives a
-    // restart without any state of our own
-    function setEnabled(value: bool): void {
-        GlobalConfig.services.equalizer = value;
-    }
-
-    function toggle(): void {
-        root.setEnabled(!root.enabled);
-    }
-
-    function setBand(index: int, gain: real): void {
-        const next = root.gains.slice();
-        next[index] = Math.max(-root.maxGain, Math.min(root.maxGain, gain));
-        root.gains = next;
-        root.preset = "custom";
-        applyTimer.restart();
-    }
-
-    function setPreset(key: string): void {
-        const preset = root.presets.find(p => p.key === key);
-        if (!preset)
-            return;
-
-        root.gains = preset.gains.slice();
-        root.preset = key;
-        applyTimer.restart();
-    }
-
     // An output the equalizer can hand the default back to: a real sink, by name
     function sinkByName(name: string): PwNode {
         if (!name)
@@ -152,12 +209,6 @@ Singleton {
 
         return Pipewire.nodes.values.find(node => !node.isStream && node.isSink && node.name === name) ?? null;
     }
-
-    // The chain's playback node, whose output has to be pointed at a real device (see routeOutput)
-    readonly property PwNode outputNode: Pipewire.nodes.values.find(n => n.name === root.outputName) ?? null
-    // The device the user last picked, while it is plugged in
-
-    readonly property PwNode routeTarget: root.sinkByName(root.previousSink)
 
     // Sends the chain's output to the device the user picked. PipeWire would otherwise hand it to whichever real
     // output ranks highest, which is not necessarily the one chosen. Only ever writes the target of the chain's own
@@ -269,7 +320,7 @@ Singleton {
 
         const bands = [];
         for (let i = 0; i < root.bandFreqs.length; i++)
-            bands.push(`"b${i}:Gain" ${root.gains[i].toFixed(2)}`);
+            bands.push(`"b${i}:Gain" ${(root.bypass ? 0 : root.gains[i]).toFixed(2)}`);
 
         applyProc.exec(["pw-cli", "set-param", `${root.nodeId}`, "Props", `{ params = [ ${bands.join(" ")} ] }`]);
     }
@@ -290,15 +341,21 @@ Singleton {
 
     // Node lookups come up empty until the shell has finished its first sync with PipeWire, in
     // which case this does nothing and the connection below settles the routing instead
-    Component.onCompleted: root.syncRouting(false)
+    Component.onCompleted: {
+        root.syncBands();
+        root.syncRouting(false);
+    }
 
     onPreviousSinkChanged: saveTimer.restart()
 
     onOutputNodeChanged: root.routeOutput()
     onRouteTargetChanged: root.routeOutput()
 
-    onGainsChanged: saveTimer.restart()
-    onPresetChanged: saveTimer.restart()
+    onGainsChanged: {
+        root.syncBands();
+        saveTimer.restart();
+    }
+    onBypassChanged: saveTimer.restart()
 
     // Once the graph and the metadata the default output lives in are known, the routing is
     // settled for real - which is what gives back an output a previous session left pointing at
@@ -321,10 +378,11 @@ Singleton {
                 const data = JSON.parse(text());
                 if (Array.isArray(data.gains) && data.gains.length === root.bandFreqs.length)
                     root.gains = data.gains.map(g => Number(g) || 0);
-                if (typeof data.preset === "string")
-                    root.preset = data.preset;
+                root.bypass = data.bypass === true;
                 if (typeof data.previousSink === "string")
                     root.previousSink = data.previousSink;
+
+                applyTimer.restart();
 
                 // The device to hand the output back to is only known now, so a restore that
                 // happened before this loaded can be corrected
@@ -373,7 +431,7 @@ Singleton {
         interval: 1000
         onTriggered: state.setText(JSON.stringify({
             gains: root.gains,
-            preset: root.preset,
+            bypass: root.bypass,
             previousSink: root.previousSink
         }))
     }

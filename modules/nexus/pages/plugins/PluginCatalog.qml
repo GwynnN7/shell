@@ -182,9 +182,9 @@ Singleton {
             category: "media",
             tint: "#b39ddb",
             summary: Tr.tr("A ten band equalizer for everything you hear"),
-            description: Tr.tr("Routes all audio through a PipeWire filter chain with ten bands and presets, tuned from the media tab of the dashboard. Off until installed, since it changes how all your sound is played."),
-            features: [Tr.tr("Ten bands and presets"), Tr.tr("Tuned in the dashboard"), Tr.tr("Needs the PipeWire filter chain")],
-            usage: Tr.tr("Tune the bands and pick a preset in the dashboard's media tab. It runs as a PipeWire filter chain.")
+            description: Tr.tr("Routes all audio through a PipeWire filter chain with ten bands and presets, tuned from the dashboard's media tab. It can drive the equalizer in EasyEffects instead, if you have that. Off until installed, since it changes how all your sound is played."),
+            features: [Tr.tr("Ten bands and presets"), Tr.tr("Tuned in the dashboard"), Tr.tr("PipeWire or EasyEffects")],
+            usage: Tr.tr("Tune the bands and pick a preset from the equalizer button in the dashboard's media tab. It runs as a PipeWire filter chain, or in EasyEffects.")
         },
         {
             id: "wormhole",
@@ -271,7 +271,7 @@ Singleton {
     // Whether it has anything to set once installed, rather than only a page saying what it does.
     // The card's button says Settings for these and Info for the rest
     function hasSettings(id: string): bool {
-        return ["snow", "lights", "ai", "qrscan", "webcam", "builds", "wormhole", "loginscreen"].includes(id);
+        return ["snow", "lights", "ai", "equalizer", "qrscan", "webcam", "builds", "wormhole", "loginscreen"].includes(id);
     }
 
     // What a plugin that installs in the background is doing right now, as the label to show in

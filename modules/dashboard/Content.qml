@@ -322,6 +322,8 @@ Item {
 
                 Media {
                     screenState: root.screenState
+                    // Every pane is loaded at once (see above); its equalizer only polls while it is up
+                    current: root.screenState.dashboard && root.dashboardTabs[view.currentIndex]?.component === mediaComponent
                 }
             }
 

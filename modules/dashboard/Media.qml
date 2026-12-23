@@ -18,10 +18,13 @@ Item {
     id: root
 
     required property ScreenState screenState
+    // Whether this is the dashboard tab on show
+    property bool current: true
 
     // Whether the tab is controlling the in-shell player instead of an MPRIS player
     property bool useLocal
-    // Whether the user opened the equalizer drawer under the player
+    // Whether the user switched the tab over to the equalizer. Only until the dashboard closes: it
+    // always opens on the player
     property bool eqToggled
     // Whether the user opened the per-app volume drawer under the player
     property bool appVolumesToggled
@@ -36,24 +39,19 @@ Item {
     readonly property bool localActive: root.useLocal || !Players.active
     readonly property MediaSource source: root.localActive ? root.localSource : root.mprisSource
 
-    // The equalizer is an opt-in service (Settings > Audio), so the tab only offers it - and only
-    // keeps it open - while that option is on
-    readonly property bool eqOpen: root.eqToggled && Equalizer.enabled
+    // The equalizer takes the whole tab over from the player. It is an opt-in plugin, so it is only
+    // offered - and only stays up - while that is installed
+    readonly property bool eqOpen: root.eqToggled && Equalizer.installed
+
     // Per-app volumes need no switch of their own: there is always something to list once an app
     // is playing
     readonly property bool appVolumesOpen: root.appVolumesToggled
-    // The drawers stack rather than replacing one another, so opening one while the other is
-    // open leaves both in place
-    readonly property int openDrawers: (root.eqOpen ? 1 : 0) + (root.appVolumesOpen ? 1 : 0)
     // The tab grows by the drawer, rather than the drawer eating into the player
-    readonly property bool drawerOpen: root.openDrawers > 0
-    // Height of one drawer
-    readonly property real drawerPanelHeight: 320
+    readonly property bool drawerOpen: root.appVolumesOpen
     // How much the drawer adds to the tab (and so to the dashboard) while it is open
-    readonly property real drawerHeight: root.openDrawers * root.drawerPanelHeight + Math.max(0, root.openDrawers - 1) * root.drawerGap
-    // Breathing room between the player and the drawer, and between the drawers themselves, on
-    // top of the layout's own spacing, so the drawer opens clear of the controls instead of on
-    // top of them
+    readonly property real drawerHeight: root.drawerOpen ? 320 : 0
+    // Breathing room between the player and the drawer, on top of the layout's own spacing, so the
+    // drawer opens clear of the controls instead of on top of them
     readonly property real drawerGap: Tokens.spacing.large
     // Room the fixed tab height leaves for the player, and the height the player actually needs.
     // A track with a volume row, or the placeholder, is taller than that room; the tab grows to
@@ -80,6 +78,32 @@ Item {
         return options;
     }
 
+    function selectSource(option): void {
+        if (option.kind === "local") {
+            root.useLocal = true;
+            return;
+        }
+        root.useLocal = false;
+        Players.pick(option.player);
+    }
+
+    implicitWidth: Tokens.sizes.dashboard.mediaTabWidth
+    // The player and the drawer both grow the tab rather than eating into each other, so the
+    // controls keep the height they have while the drawer is closed and the drawer stays below
+    // whatever the player is showing
+    implicitHeight: root.eqOpen ? Math.max(Tokens.sizes.dashboard.mediaTabHeight, equalizer.implicitHeight) : Tokens.sizes.dashboard.mediaTabHeight + (root.drawerOpen ? root.drawerHeight + root.drawerGap : 0) + Math.max(0, root.playerHeight - root.playerRoom)
+
+    // The dashboard is unloaded as it closes, which forgets the equalizer, but not if it is opened again
+    // before it has finished closing
+    Connections {
+        function onDashboardChanged(): void {
+            if (root.screenState.dashboard)
+                root.eqToggled = false;
+        }
+
+        target: root.screenState
+    }
+
     // The tab follows the audio: when the active player switches on its own, leave the local player
     Connections {
         function onAutoSwitched(): void {
@@ -103,28 +127,39 @@ Item {
         target: Music
     }
 
-    function selectSource(option): void {
-        if (option.kind === "local") {
-            root.useLocal = true;
-            return;
-        }
-        root.useLocal = false;
-        Players.pick(option.player);
-    }
-
-    implicitWidth: Tokens.sizes.dashboard.mediaTabWidth
-    // The player and the drawer both grow the tab rather than eating into each other, so the
-    // controls keep the height they have while the drawer is closed and the drawer stays below
-    // whatever the player is showing
-
-    implicitHeight: Tokens.sizes.dashboard.mediaTabHeight + (root.drawerOpen ? root.drawerHeight + root.drawerGap : 0) + Math.max(0, root.playerHeight - root.playerRoom)
-
     BackgroundShapes {
         anchors.fill: parent
+        opacity: player.opacity
+        visible: opacity > 0
         playing: root.source.isPlaying
     }
 
+    // In place of the player while it is toggled on. Its own button sits where the player's does, so
+    // the same spot switches back and forth
+    Loader {
+        id: equalizer
+
+        anchors.fill: parent
+        active: root.eqOpen || opacity > 0
+        visible: opacity > 0
+        enabled: root.eqOpen
+        opacity: root.eqOpen ? 1 : 0
+
+        sourceComponent: EqualizerTab {
+            controlsActive: root.current && root.eqOpen
+            onClosed: root.eqToggled = false
+        }
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+    }
+
     ColumnLayout {
+        id: player
+
         // Grown into, rather than filled outright. The tab's own height goes to its new size the
         // moment a drawer is toggled, so a column that filled it would hand the whole drawer's
         // worth of room to the player for as long as the drawer took to open, and pull it back
@@ -138,6 +173,15 @@ Item {
         anchors.margins: Tokens.padding.large
         height: parent.height - anchors.topMargin - anchors.bottomMargin
         spacing: Tokens.spacing.small
+        opacity: root.eqOpen ? 0 : 1
+        visible: opacity > 0
+        enabled: !root.eqOpen
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
 
         Behavior on height {
             Anim {}
@@ -163,12 +207,12 @@ Item {
                     spacing: Tokens.spacing.extraSmall
 
                     IconButton {
-                        visible: Equalizer.enabled
+                        visible: Equalizer.installed
                         icon: "equalizer"
-                        type: root.eqOpen ? IconButton.Filled : IconButton.Tonal
+                        type: IconButton.Tonal
                         isToggle: true
                         checked: root.eqOpen
-                        onClicked: root.eqToggled = !root.eqToggled
+                        onClicked: root.eqToggled = true
                     }
 
                     IconButton {
@@ -360,56 +404,14 @@ Item {
                 Anim {}
             }
 
-            ColumnLayout {
+            AppVolumesPanel {
                 anchors.fill: parent
-                spacing: 0
+                opacity: root.appVolumesOpen ? 1 : 0
+                enabled: root.appVolumesOpen
 
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: root.eqOpen ? root.drawerPanelHeight : 0
-                    clip: true
-
-                    Behavior on Layout.preferredHeight {
-                        Anim {}
-                    }
-
-                    EqualizerPanel {
-                        anchors.fill: parent
-                        opacity: root.eqOpen ? 1 : 0
-                        enabled: root.eqOpen
-
-                        Behavior on opacity {
-                            Anim {
-                                type: Anim.DefaultEffects
-                            }
-                        }
-                    }
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                    Layout.topMargin: root.eqOpen && root.appVolumesOpen ? root.drawerGap : 0
-                    Layout.preferredHeight: root.appVolumesOpen ? root.drawerPanelHeight : 0
-                    clip: true
-
-                    Behavior on Layout.topMargin {
-                        Anim {}
-                    }
-
-                    Behavior on Layout.preferredHeight {
-                        Anim {}
-                    }
-
-                    AppVolumesPanel {
-                        anchors.fill: parent
-                        opacity: root.appVolumesOpen ? 1 : 0
-                        enabled: root.appVolumesOpen
-
-                        Behavior on opacity {
-                            Anim {
-                                type: Anim.DefaultEffects
-                            }
-                        }
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
                     }
                 }
             }
