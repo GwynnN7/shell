@@ -22,7 +22,7 @@ StyledWindow {
     required property ShellScreen modelData
 
     readonly property bool shown: Webcam.open && Webcam.screenName === root.modelData.name
-    readonly property bool hasCamera: MediaDevices.defaultVideoInput !== null
+    readonly property bool hasCamera: devices.videoInputs.length > 0
     readonly property string statusText: !root.hasCamera ? Tr.tr("No camera found") : camera.errorString
 
     screen: root.modelData
@@ -47,11 +47,15 @@ StyledWindow {
         Keys.onEscapePressed: Webcam.close()
     }
 
+    MediaDevices {
+        id: devices
+    }
+
     Camera {
         id: camera
 
         active: root.shown
-        cameraDevice: MediaDevices.defaultVideoInput
+        cameraDevice: devices.defaultVideoInput
     }
 
     CaptureSession {

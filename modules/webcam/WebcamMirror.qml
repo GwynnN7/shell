@@ -11,9 +11,5 @@ Variants {
 
     model: GlobalConfig.plugins.webcam.enabled ? Screens.screens : []
 
-    WebcamWindow {
-        required property ShellScreen modelData
-
-        screen: modelData
-    }
+    WebcamWindow {}
 }
