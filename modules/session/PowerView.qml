@@ -493,6 +493,9 @@ Item {
         id: pointer
 
         property bool entering: false
+        // NOTE(fork): pressed on the power button and not moved off it yet. Letting go closes the menu,
+        // so the button that opened it closes it too; dragging out and back still only cancels
+        property bool tapping: false
 
         function onButton(x: real, y: real): bool {
             return Math.hypot(x - root.centerX, y - root.centerY) < 64 * root.unit;
@@ -529,11 +532,14 @@ Item {
                 return;
             }
             root.updatePointer(mouse.x, mouse.y);
-            root.dragging = root.selected >= 0 || onButton(mouse.x, mouse.y);
+            tapping = onButton(mouse.x, mouse.y);
+            root.dragging = root.selected >= 0 || tapping;
             if (!root.dragging)
                 root.dismissed();
         }
         onPositionChanged: mouse => {
+            if (!onButton(mouse.x, mouse.y))
+                tapping = false;
             if (!entering)
                 root.updatePointer(mouse.x, mouse.y);
         }
@@ -546,9 +552,13 @@ Item {
                 return;
             root.updatePointer(mouse.x, mouse.y);
             root.dragging = false;
-            root.activate();
+            if (tapping && onButton(mouse.x, mouse.y))
+                root.dismissed();
+            else
+                root.activate();
         }
         onCanceled: {
+            tapping = false;
             root.dragging = false;
             if (root.acceptingInput)
                 root.selected = -1;
