@@ -66,7 +66,7 @@ are grouped by area below.
 | **Drop shelf** | A shelf for files: drag them in from any window and back out where you want them | Notch / desktop widgets | [▶](https://cykler.dev/caelestia/demos/drop-shelf) |
 | **Live wallpapers** | Video wallpapers with play, pause and speed, a matching login frame, and a pause while nothing can see them | *Nexus → Wallpaper & style* | [▶](https://cykler.dev/caelestia/demos/live-wallpapers) |
 | **Per-screen wallpapers** | Give each monitor its own wallpaper, picked from the launcher or the wallpaper page | *Nexus → Wallpaper & style* | - |
-| **Website builds** | A repository's current build and the step it is on, in the notch and as a desktop widget | *Nexus → Plugins → Build watcher* | [▶](https://cykler.dev/caelestia/demos/website-builds) |
+| **Website builds** | A repository's current build and the step it is on, in the notch, or in the taskbar when the notch is hidden, and as a desktop widget | *Nexus → Plugins → Build watcher* | [▶](https://cykler.dev/caelestia/demos/website-builds) |
 | **Calendar events** | Your GNOME Calendar events on the dashboard, desktop widgets and lock screen | *Nexus → Panels → Dashboard* | [▶](https://cykler.dev/caelestia/demos/calendar-events) |
 | **Notch** | A dynamic island for the clock, music, timers, notifications, dropped files and password prompts, and for mic or camera use | *Nexus → Panels → Notch* | [▶](https://cykler.dev/caelestia/demos/notch) |
 | **Download progress** | Browser and Steam downloads as a filling ring in the bar or notch | Bar / notch | [▶](https://cykler.dev/caelestia/demos/download-progress) |
@@ -144,8 +144,9 @@ are grouped by area below.
 
 ### Plugins
 
-Every plugin ships with the shell and is switched on and off in *Nexus → Plugins*, where each one also has
-its own settings.
+Plugins are installed and removed in *Nexus → Plugins*, where each one also has its own settings. Most live in
+[novae-dots/plugins](https://github.com/novae-dots/plugins), which also has a template and a guide for
+[making your own](https://github.com/novae-dots/plugins/blob/main/CONTRIBUTING.md).
 
 | Feature | What it does | Where | Demo |
 |---|---|---|---|
