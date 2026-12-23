@@ -1,23 +1,57 @@
 name: Check PR title
 
+# GitHub blocks pull_request_target on public repositories, so this runs on pull_request with a
+# read-only token: it passes or fails, and says why, but cannot label or comment on the PR.
+
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] This workflow does not checkout PR code.
+  pull_request:
     types:
       - opened
       - reopened
       - edited
       - synchronize
 
-permissions: {}
+permissions:
+  contents: read
+
+concurrency:
+  group: check-pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   check-pr-title:
-    uses: caelestia-dots/.github/.github/workflows/check-pr-title.yml@main
-    concurrency:
-      group: check-pr-title-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    permissions:
-      contents: read
-      pull-requests: write # Needed to modify PR labels and CRUD for comments
-    with:
-      scope_file: .github/scopes.txt
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout scopes
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scopes.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Validate PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          fail() {
+            echo "::error::$1 Use a title such as 'feat(scope): add a capability'."
+            exit 1
+          }
+
+          types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+          pattern="^($types)(\(([^()]+)\))?!?: (.+)$"
+          [[ "$TITLE" =~ $pattern ]] || fail "The title must start with a type ($types), then a colon and a space."
+
+          scopes="${BASH_REMATCH[3]}"
+          subject="${BASH_REMATCH[4]}"
+          [[ ! "$subject" =~ ^[[:upper:]] ]] || fail "The subject must not start with an uppercase character."
+
+          IFS=',' read -ra list <<< "$scopes"
+          for scope in "${list[@]}"; do
+            scope="${scope//[[:space:]]/}"
+            grep -qxF -- "$scope" .github/scopes.txt || fail "Unknown scope '$scope'; see .github/scopes.txt."
+          done
+
+          echo "The pull request title is valid."

@@ -6,10 +6,13 @@ name: Check PR approvals
 # request only once. One approval is the bar instead, so the check can actually
 # pass while still insisting somebody other than the author looked at it.
 #
+# It runs on pull_request because GitHub blocks pull_request_target on public repositories; it only
+# ever reads, so it needs nothing more.
+#
 # Kept as close to upstream as possible, so re-syncing it stays a small diff.
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened

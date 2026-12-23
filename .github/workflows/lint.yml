@@ -86,12 +86,33 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
+    env:
+      CCACHE_SLOPPINESS: pch_defines,time_macros
+      CCACHE_COMPILERCHECK: "%compiler% --version"
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
         with:
           # Full history so the base commit of a PR is available to diff against
           fetch-depth: 0
+
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: build-cpp-gcc
+          install: binary
+          save: false
+
+      # lexim has to know the Caelestia types, or everything that uses one is reported
+      - name: Build the QML modules
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_CXX_FLAGS=-Werror \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DVERSION= -DGIT_REVISION=
+          cmake --build build
 
       - name: Lint changed QML files
         run: |
@@ -100,39 +121,19 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           lexim version
 
-          # Same diff as the changed-files job: the PR base for a pull request,
-          # the pushed range for a push
+          # The PR base for a pull request, the commit before for a push
           if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
-            base="${{ github.event.pull_request.base.sha }}"
-            git diff --name-only --diff-filter=d "$base...HEAD" > changed.txt
+            base="$(git merge-base "${{ github.event.pull_request.base.sha }}" HEAD)"
           else
-            before="${{ github.event.before }}"
-            after="${{ github.sha }}"
+            base="${{ github.event.before }}"
             # A new branch (all-zero before) or a force-push leaves nothing to
             # diff against, so fall back to the pushed commit
-            if [[ "$before" =~ ^0+$ ]] || ! git merge-base --is-ancestor "$before" "$after" 2>/dev/null; then
-              git diff --name-only --diff-filter=d "$after^" "$after" > changed.txt 2>/dev/null || : > changed.txt
-            else
-              git diff --name-only --diff-filter=d "$before" "$after" > changed.txt
+            if [[ "$base" =~ ^0+$ ]] || ! git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
+              base="HEAD^"
             fi
           fi
 
-          # Only files still on disk: a deleted file has nothing to lint
-          mapfile -t files < <(grep -E '\.qml$' changed.txt | while read -r f; do
-            [[ -f "$f" ]] && echo "$f"
-          done)
-
-          if (( ! ${#files[@]} )); then
-            echo "No changed QML files to lint."
-            exit 0
-          fi
-
-          echo "Linting ${#files[@]} changed file(s):"
-          printf '  %s\n' "${files[@]}"
-
-          # lexim runs qmllint over each file as part of the check, so one that
-          # does not parse fails here as well
-          lexim check "${files[@]}"
+          QML2_IMPORT_PATH="$PWD/build/qml:${QML2_IMPORT_PATH:-}" python3 scripts/qml-lint.py "$base"
 
   translations:
     name: Translation catalogs (msgfmt)
