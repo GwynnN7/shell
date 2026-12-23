@@ -8,11 +8,9 @@ Item {
     required property bool fullscreen
     required property Item sidebarPanel
     property alias osdPanel: content.osdPanel
-    property alias sessionPanel: content.sessionPanel
     property alias utilitiesPanel: content.utilitiesPanel
     // Whether each of those panels is on the same side as the popups (only then do they limit how tall they can be)
     property alias osdSame: content.osdSame
-    property alias sessionSame: content.sessionSame
     property alias utilitiesSame: content.utilitiesSame
     property alias atLeft: content.atLeft
     property alias atBottom: content.atBottom

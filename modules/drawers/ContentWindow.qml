@@ -9,13 +9,13 @@ import Quickshell.Wayland
 import Caelestia.Blobs
 import Caelestia.Config
 import Caelestia.Scheme
-import Caelestia.Services
 import qs.components
 import qs.components.containers
 import qs.components.effects
 import qs.services
 import qs.modules.bar
 import qs.modules.festive
+import qs.modules.session as Session
 
 StyledWindow {
     id: root
@@ -111,22 +111,22 @@ StyledWindow {
 
     onHasFullscreenChanged: {
         screenState.launcher = false;
-        screenState.session = false;
         screenState.dashboard = false;
         panels.popouts.close();
     }
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    // The session menu goes over everything, a fullscreen window included
+    WlrLayershell.layer: sessionMenu.opened || sessionMenu.visible || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     // The sidebar's library tab has a search field, its to-do tab has add-task and scheduling
     // fields, its notepad tab is a text editor and its AI chat tab has a composer, so it takes
     // the keyboard while any is up. So
     // does the timer panel, which has a field whether or not a tab is up behind it, and an empty
     // notification dock, where space starts the dino game
-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session || (screenState.dashboard && screenState.processList) || (screenState.sidebar && (screenState.notifPopoutTabKey !== "notifications" || screenState.timerPane || screenState.dinoGame || Notifs.list.length === 0)) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: sessionMenu.opened ? WlrKeyboardFocus.Exclusive : screenState.launcher || (screenState.dashboard && screenState.processList) || (screenState.sidebar && (screenState.notifPopoutTabKey !== "notifications" || screenState.timerPane || screenState.dinoGame || Notifs.list.length === 0)) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    mask: hasFullscreen ? emptyRegion : regions
+    mask: sessionMenu.opened ? null : hasFullscreen ? emptyRegion : regions
 
     anchors.top: true
     anchors.bottom: true
@@ -195,7 +195,10 @@ StyledWindow {
             // (DeskEditor.qml); clicking in its drawer must not put them away
             if (s.deskEdit)
                 return false;
-            if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled))
+            // The session menu takes the keyboard outright and covers the screen
+            if (sessionMenu.opened)
+                return false;
+            if ((s.launcher && conf.launcher.enabled) || (s.sidebar && conf.sidebar.enabled))
                 return true;
             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
                 return true;
@@ -206,7 +209,6 @@ StyledWindow {
         windows: [root]
         onCleared: {
             root.screenState.launcher = false;
-            root.screenState.session = false;
             root.screenState.sidebar = false;
             root.screenState.dashboard = false;
             panels.popouts.hasCurrent = false;
@@ -216,7 +218,7 @@ StyledWindow {
 
     StyledRect {
         anchors.fill: parent
-        opacity: (root.screenState.session && Config.session.enabled) || panels.popouts.detachedMode !== "" ? 0.5 : 0
+        opacity: panels.popouts.detachedMode !== "" ? 0.5 : 0
         color: "black"
 
         Behavior on opacity {
@@ -378,12 +380,14 @@ StyledWindow {
         PanelBg {
             id: sessionBg
 
-            panel: panels.sessionWrapper
-            deformAmount: 0.2
-            x: panels.sessionWrapper.x + panels.session.x + bar.insetLeft
-            // Closed panels hide under the frame; with the bar's middle cut away that can be uncovered, so a
-            // closed panel gets no size at all (the blob renderer skips empty shapes)
-            implicitWidth: panels.session.offsetScale < 0.999 ? panels.session.width : 0
+            // Tucked further under the edge it opens from, like the bar's popouts
+            readonly property real extraWidth: panel.width * 0.2
+
+            panel: sessionMenu.popoutPanel
+            deformAmount: 0.15
+            x: panel.x - (sessionMenu.flipDialX ? 0 : extraWidth)
+            y: panel.y
+            implicitWidth: panel.width + extraWidth
         }
 
         PanelBg {
@@ -497,9 +501,6 @@ StyledWindow {
             notch.transform: Translate {
                 y: root.notchShift
             }
-            session.transform: Matrix4x4 {
-                matrix: sessionBg.deformMatrix
-            }
             sidebar.transform: Matrix4x4 {
                 matrix: sidebarBg.deformMatrix
             }
@@ -530,6 +531,7 @@ StyledWindow {
             fullscreen: root.hasFullscreen
             borderThickness: root.borderThickness
             middleHidden: root.middleHidden
+            held: sessionMenu.opened || sessionMenu.visible
         }
     }
 
@@ -545,6 +547,16 @@ StyledWindow {
         visible: root.badgeProg > 0.01
         scale: root.badgeProg
         color: Colours.palette.primary
+    }
+
+    Session.Menu {
+        id: sessionMenu
+
+        anchors.fill: parent
+        screen: root.screen
+        screenState: root.screenState
+        bar: bar
+        deformMatrix: sessionBg.deformMatrix
     }
 
     // Screen rounding: black inverted corners drawn over the frame's edges

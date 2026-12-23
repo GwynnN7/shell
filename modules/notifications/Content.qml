@@ -19,10 +19,8 @@ Item {
     required property ScreenState screenState
     required property bool fullscreen
     required property Item osdPanel
-    required property Item sessionPanel
     required property Item utilitiesPanel
     property bool osdSame: true
-    property bool sessionSame: true
     property bool utilitiesSame: true
     // Which corner it sits in: the thin margin (the one against the screen frame) goes on that side
     property bool atLeft
@@ -39,12 +37,6 @@ Item {
 
         if (screenState.osd && osdSame && !atBottom) {
             const h = osdPanel.y - clampedPadding;
-            if (height > h)
-                height = h;
-        }
-
-        if (screenState.session && sessionSame && !atBottom) {
-            const h = sessionPanel.y - clampedPadding;
             if (height > h)
                 height = h;
         }
