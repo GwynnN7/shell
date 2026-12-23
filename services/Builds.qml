@@ -30,7 +30,7 @@ import qs.utils
 Singleton {
     id: root
 
-    readonly property bool enabled: true
+    readonly property bool enabled: GlobalConfig.plugins.builds.enabled
 
     // Watched repositories, in the order they were added. An empty list stops polling
     property var repos: []

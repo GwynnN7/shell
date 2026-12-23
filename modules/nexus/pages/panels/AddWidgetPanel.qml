@@ -80,7 +80,7 @@ PageBase {
             visible: !root.kind
 
             Repeater {
-                model: root.kind ? [] : WidgetCatalog.kinds
+                model: root.kind ? [] : WidgetCatalog.offered
 
                 Tile {
                     required property var modelData

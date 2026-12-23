@@ -51,7 +51,7 @@ Item {
     readonly property var sections: {
         const needle = root.filter.trim().toLowerCase();
         const out = [];
-        for (const kind of WidgetCatalog.kinds) {
+        for (const kind of WidgetCatalog.offered) {
             if (root.switching && kind.id !== root.entryKind)
                 continue;
 

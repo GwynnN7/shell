@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Caelestia.Config
 import Caelestia.I18n
 
 // What can be put on the desktop and the variants each kind comes in. The heights are in grid cells
@@ -866,6 +867,9 @@ Singleton {
             ]
         }
     ]
+
+    // NOTE(fork): the kinds the pickers offer: one that belongs to a plugin only shows while that is on
+    readonly property var offered: kinds.filter(k => k.id !== "builds" || GlobalConfig.plugins.builds.enabled)
 
     function kindFor(id: string): var {
         return kinds.find(k => k.id === id) ?? null;

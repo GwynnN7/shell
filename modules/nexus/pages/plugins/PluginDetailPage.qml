@@ -48,6 +48,9 @@ PageBase {
     readonly property Component loginScreenComp: Component {
         LoginScreenSettings {}
     }
+    readonly property Component buildsComp: Component {
+        BuildsSettings {}
+    }
 
     title: plugin.name
     isSubPage: true
@@ -268,6 +271,8 @@ PageBase {
                     return root.wormholeComp;
                 case "loginscreen":
                     return root.loginScreenComp;
+                case "builds":
+                    return root.buildsComp;
                 }
                 return null;
             }

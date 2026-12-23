@@ -94,6 +94,15 @@ class PluginsWebcam : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, mirror, true)
 };
 
+// NOTE(fork): follows a GitHub repository's builds in the notch and on the builds card. Off unless it
+// is switched on, since it polls GitHub through the gh command; the repositories it follows are in the
+// state folder. See services/Builds.qml
+class PluginsBuilds : public settings::ObjectNode {
+    CONFIG_NODE(PluginsBuilds, settings::ObjectNode)
+
+    CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
+};
+
 class PluginsConfig : public settings::ObjectNode {
     CONFIG_NODE(PluginsConfig, settings::ObjectNode)
 
@@ -103,6 +112,7 @@ class PluginsConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_SUBOBJECT(PluginsDragSelect, dragSelect)
     CONFIG_GLOBAL_SUBOBJECT(PluginsQrScan, qrScan)
     CONFIG_GLOBAL_SUBOBJECT(PluginsWebcam, webcam)
+    CONFIG_GLOBAL_SUBOBJECT(PluginsBuilds, builds)
 };
 
 } // namespace caelestia::shell::config

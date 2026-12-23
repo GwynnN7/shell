@@ -142,6 +142,18 @@ Singleton {
             usage: Tr.tr("Open it from the launcher, the right-click menu or the utilities panel. It uses the default camera and only turns it on while the mirror is open.")
         },
         {
+            // NOTE(fork): the build watcher ran for everyone; most people have no builds to follow
+            id: "builds",
+            name: Tr.tr("Build watcher"),
+            icon: "rocket_launch",
+            category: "tools",
+            tint: "#ffab91",
+            summary: Tr.tr("Follow a GitHub repository's builds in the notch"),
+            description: Tr.tr("Shows a build in the notch while it runs, with the step it is on, and says whether it passed once every check on the commit is done. Follows GitHub Actions, and hosts like Cloudflare Pages, Vercel and Netlify through the checks they report. Adds a builds card to the desktop widgets too."),
+            features: [Tr.tr("Notch bubble"), Tr.tr("Desktop widget"), Tr.tr("Needs the GitHub CLI")],
+            usage: Tr.tr("Sign in once with gh auth login, then add the repositories to follow below. Their builds show in the notch, and on the builds card if you add it to the desktop.")
+        },
+        {
             id: "phone",
             name: Tr.tr("Phone integration"),
             icon: "smartphone",
@@ -246,6 +258,8 @@ Singleton {
             return GlobalConfig.plugins.qrScan.enabled;
         case "webcam":
             return GlobalConfig.plugins.webcam.enabled;
+        case "builds":
+            return GlobalConfig.plugins.builds.enabled;
         case "wormhole":
             return Wormhole.installed;
         case "loginscreen":
@@ -257,7 +271,7 @@ Singleton {
     // Whether it has anything to set once installed, rather than only a page saying what it does.
     // The card's button says Settings for these and Info for the rest
     function hasSettings(id: string): bool {
-        return ["snow", "lights", "ai", "qrscan", "webcam", "wormhole", "loginscreen"].includes(id);
+        return ["snow", "lights", "ai", "qrscan", "webcam", "builds", "wormhole", "loginscreen"].includes(id);
     }
 
     // What a plugin that installs in the background is doing right now, as the label to show in
@@ -331,6 +345,9 @@ Singleton {
             break;
         case "qrscan":
             GlobalConfig.plugins.qrScan.enabled = on;
+            break;
+        case "builds":
+            GlobalConfig.plugins.builds.enabled = on;
             break;
         case "wormhole":
             if (on)

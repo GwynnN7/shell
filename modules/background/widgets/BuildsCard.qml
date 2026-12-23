@@ -21,6 +21,8 @@ WidgetCard {
     readonly property var latest: Builds.latest
 
     readonly property string note: {
+        if (!Builds.enabled)
+            return Tr.tr("Install the build watcher in Settings → Plugins");
         if (Builds.repos.length === 0)
             return Tr.tr("No repositories tracked");
         if (Builds.error === "missing")
