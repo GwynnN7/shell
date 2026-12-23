@@ -129,6 +129,8 @@ WidgetCard {
                     if (Builds.running && Builds.currentStep)
                         parts.push(Builds.currentStep);
                     parts.push(Builds.running ? Builds.durationLabel(root.latest) : Builds.agoLabel(root.latest));
+                    if (root.latest?.failedIn)
+                        parts.unshift(root.latest.failedIn);
                     if (root.latest?.branch)
                         parts.push(root.latest.branch);
                     return parts.filter(p => p).join(" · ");

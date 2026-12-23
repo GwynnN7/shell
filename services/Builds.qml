@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia.Config
 import Caelestia.I18n
 import qs.services
 import qs.utils
@@ -19,12 +20,20 @@ import qs.utils
 // A site built somewhere other than GitHub Actions (Cloudflare Pages, Vercel, Netlify and the like)
 // has no runs to list: those hosts report each build back as a check on the commit instead. So a
 // repository with no Actions runs is read through its commits' checks - the latest commits on the
-// default branch, each with the first check run on it - and shown the same way (see applyChecks)
+// default branch, each with the check runs on it - and shown the same way (see applyChecks)
+//
+// One push can start several workflows (or be built by several hosts), and each is a run of its own
+// to GitHub. They are put together into one build per commit, which is only done once all of them
+// are and has only passed if none of them failed (see combine)
+//
+// All of it is the build watcher plugin (Nexus -> Plugins), and nothing here runs while that is off
 Singleton {
     id: root
 
+    readonly property bool enabled: true
+
     // Watched repositories, in the order they were added. An empty list stops polling
-    property var repos: ["cykler01/rootweb.cykler"]
+    property var repos: []
     // Kept for anything that still asks for "the" repository: the first one tracked
     readonly property string repo: root.repos.length > 0 ? root.repos[0] : ""
 
@@ -226,6 +235,8 @@ Singleton {
     }
 
     function refresh(): void {
+        if (!root.enabled)
+            return;
         if (listProc.running || checksProc.running) {
             root.refreshPending = true;
             return;
@@ -248,6 +259,8 @@ Singleton {
     }
 
     function fetchRepo(repo: string): void {
+        if (!root.enabled)
+            return;
         if (!root.repos.includes(repo)) {
             root.advanceRefresh();
             return;
@@ -258,7 +271,7 @@ Singleton {
         }
         listProc.forRepo = repo;
         listProc.forMode = root.mode;
-        listProc.command = root.gh(["run", "list", "-R", repo, "-L", "8", "--json", "databaseId,number,status,conclusion,displayTitle,headBranch,event,workflowName,createdAt,startedAt,updatedAt,url"]);
+        listProc.command = root.gh(["run", "list", "-R", repo, "-L", "30", "--json", "databaseId,headSha,number,status,conclusion,displayTitle,headBranch,event,workflowName,createdAt,startedAt,updatedAt,url"]);
         listProc.running = true;
     }
 
@@ -270,7 +283,7 @@ Singleton {
         checksProc.forRepo = repo;
         checksProc.forMode = mode;
         const [owner, name] = repo.split("/");
-        checksProc.command = root.gh(["api", "graphql", "-F", `owner=${owner}`, "-F", `name=${name}`, "-f", "query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){defaultBranchRef{name target{... on Commit{history(first:8){nodes{oid messageHeadline committedDate checkSuites(first:5){nodes{app{slug} checkRuns(first:3){nodes{databaseId name status conclusion startedAt completedAt detailsUrl}}}}}}}}}}}"]);
+        checksProc.command = root.gh(["api", "graphql", "-F", `owner=${owner}`, "-F", `name=${name}`, "-f", "query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){defaultBranchRef{name target{... on Commit{history(first:8){nodes{oid messageHeadline committedDate checkSuites(first:20){nodes{app{slug} checkRuns(first:20){nodes{databaseId name status conclusion startedAt completedAt detailsUrl}}}}}}}}}}}"]);
         checksProc.running = true;
     }
 
@@ -404,6 +417,7 @@ Singleton {
         case "success":
             return Tr.tr("Passed");
         case "failure":
+        case "startup_failure":
             return Tr.tr("Failed");
         case "cancelled":
             return Tr.tr("Cancelled");
@@ -425,6 +439,7 @@ Singleton {
         case "success":
             return "check_circle";
         case "failure":
+        case "startup_failure":
         case "timed_out":
             return "cancel";
         case "cancelled":
@@ -435,7 +450,7 @@ Singleton {
     }
 
     function failed(run: var): bool {
-        return !!run && run.status === "completed" && (run.conclusion === "failure" || run.conclusion === "timed_out");
+        return !!run && run.status === "completed" && ["failure", "startup_failure", "timed_out"].includes(run.conclusion);
     }
 
     // "4 min 12 s", "38 s": how long a run took, or has been going
@@ -473,49 +488,91 @@ Singleton {
         return isNaN(d.getTime()) ? null : d;
     }
 
-    // NOTE(fork): a commit's check run as a run: the commit's headline for its title, the host's check
-    // for its workflow. The first check on each commit is taken, leaving out GitHub Actions' own
-    // (a repository with any of those is read through its runs instead). A host that only says when it
-    // finished gives the same start and end, so a finished build has no length to go on
+    // NOTE(fork): the check runs on each commit as runs: the commit's headline for the title, the
+    // host's check for the workflow. GitHub Actions' own are left out (a repository with any of those
+    // is read through its runs instead). A host that only says when it finished gives the same start
+    // and end, so a finished build has no length to go on
     function applyChecks(data: var, repo: string): void {
         const ref = data?.data?.repository?.defaultBranchRef;
         const runs = [];
         for (const commit of ref?.target?.history?.nodes ?? []) {
-            const suite = (commit.checkSuites?.nodes ?? []).find(s => s.app?.slug !== "github-actions" && (s.checkRuns?.nodes ?? []).length > 0);
-            const check = suite?.checkRuns.nodes[0];
-            if (!check)
-                continue;
-            const started = root.parseDate(check.startedAt);
-            const completed = root.parseDate(check.completedAt);
-            const status = (check.status ?? "").toLowerCase();
-            runs.push({
-                databaseId: check.databaseId,
-                number: runs.length + 1,
-                displayTitle: commit.messageHeadline ?? "",
-                headBranch: ref.name ?? "",
-                event: "push",
-                workflowName: check.name ?? "",
-                status: status === "completed" ? "completed" : status === "in_progress" ? "in_progress" : "queued",
-                conclusion: (check.conclusion ?? "").toLowerCase(),
-                url: check.detailsUrl ?? "",
-                createdAt: commit.committedDate,
-                startedAt: started && completed && started.getTime() === completed.getTime() ? null : check.startedAt,
-                updatedAt: check.completedAt ?? check.startedAt
-            });
+            for (const suite of commit.checkSuites?.nodes ?? []) {
+                if (suite.app?.slug === "github-actions")
+                    continue;
+                for (const check of suite.checkRuns?.nodes ?? []) {
+                    const started = root.parseDate(check.startedAt);
+                    const completed = root.parseDate(check.completedAt);
+                    const status = (check.status ?? "").toLowerCase();
+                    runs.push({
+                        databaseId: check.databaseId,
+                        headSha: commit.oid,
+                        number: runs.length + 1,
+                        displayTitle: commit.messageHeadline ?? "",
+                        headBranch: ref.name ?? "",
+                        event: "push",
+                        workflowName: check.name ?? "",
+                        status: status === "completed" ? "completed" : status === "in_progress" ? "in_progress" : "queued",
+                        conclusion: (check.conclusion ?? "").toLowerCase(),
+                        url: check.detailsUrl ?? "",
+                        createdAt: commit.committedDate,
+                        startedAt: started && completed && started.getTime() === completed.getTime() ? null : check.startedAt,
+                        updatedAt: check.completedAt ?? check.startedAt
+                    });
+                }
+            }
         }
         root.apply(repo, "checks", runs);
     }
 
+    // NOTE(fork): every run one push started, as the one build shown for it. It goes on until the last
+    // of them is done, and then has the worst of their results, the way GitHub marks the commit: a
+    // lint that failed early is not forgotten because the build after it passed. A workflow run more
+    // than once on the same commit counts by its newest run
+    function combine(repo: string, all: var): var {
+        const byWorkflow = {};
+        for (const run of all) {
+            const other = byWorkflow[run.workflow];
+            if (!other || (run.createdAt ?? 0) > (other.createdAt ?? 0) || (+run.createdAt === +other.createdAt && (run.startedAt ?? 0) > (other.startedAt ?? 0)))
+                byWorkflow[run.workflow] = run;
+        }
+        const runs = Object.values(byWorkflow);
+        const going = runs.filter(r => r.status !== "completed");
+        const active = going.find(r => r.status === "in_progress") ?? going[0];
+        const order = ["failure", "startup_failure", "timed_out", "action_required", "cancelled", "stale", "success", "neutral", "skipped"];
+        const rank = r => {
+            const at = order.indexOf(r.conclusion);
+            return at < 0 ? order.length : at;
+        };
+        const worst = runs.reduce((a, b) => rank(b) < rank(a) ? b : a);
+        const shown = active ?? worst;
+        const starts = runs.map(r => r.startedAt).filter(Boolean);
+        const ends = runs.map(r => r.updatedAt).filter(Boolean);
+        const started = starts.length > 0 ? new Date(Math.min(...starts)) : null;
+
+        return Object.assign({}, shown, {
+            key: `${repo}:${shown.sha}:${shown.event}`,
+            // What went wrong, when only some of it did
+            failedIn: active || runs.length < 2 ? "" : runs.filter(r => root.failed(r)).map(r => r.workflow).join(", "),
+            // Queued only while none of it has begun: between two of its runs it is still going
+            status: active ? (runs.some(r => r.status === "in_progress" || r.status === "completed") ? "in_progress" : active.status) : "completed",
+            conclusion: active ? "" : worst.conclusion,
+            startedAt: started,
+            updatedAt: ends.length > 0 ? new Date(Math.max(...ends)) : null
+        });
+    }
+
     function apply(repo: string, source: string, list: var): void {
-        if (!root.repos.includes(repo))
+        if (!root.enabled || !root.repos.includes(repo))
             return;
 
-        const runs = list.map(r => {
+        // Grouped by the push they came from, in the order they came in (newest first)
+        const groups = new Map();
+        for (const r of list) {
             const started = root.parseDate(r.startedAt);
             const created = root.parseDate(r.createdAt);
-            return {
+            const run = {
                 id: r.databaseId,
-                key: `${repo}:${r.databaseId}`,
+                sha: r.headSha || String(r.databaseId),
                 repo: repo,
                 number: r.number,
                 title: r.displayTitle ?? "",
@@ -530,7 +587,12 @@ Singleton {
                 startedAt: source === "checks" ? started : started ?? created,
                 updatedAt: root.parseDate(r.updatedAt)
             };
-        });
+            const group = `${run.sha}:${run.event}`;
+            if (!groups.has(group))
+                groups.set(group, []);
+            groups.get(group).push(run);
+        }
+        const runs = [...groups.values()].slice(0, 8).map(g => root.combine(repo, g));
 
         const old = root.stateFor(repo);
         const next = runs[0] ?? null;
@@ -619,6 +681,19 @@ Singleton {
             Time.secondsUsers += root.anyRunning ? 1 : -1;
             root.holdsSeconds = root.anyRunning;
         }
+    }
+
+    // Switched off: nothing is left showing in the notch or on the card
+    onEnabledChanged: {
+        if (root.enabled) {
+            root.refresh();
+            return;
+        }
+        root.refreshQueue = [];
+        root.refreshPending = false;
+        root.repoStates = {};
+        root.notices = [];
+        root.scheduleNoticeTimer();
     }
 
     Component.onCompleted: root.refresh()
@@ -722,7 +797,7 @@ Singleton {
     }
 
     Timer {
-        running: true
+        running: root.enabled && root.repos.length > 0
         repeat: true
         interval: root.anyRunning ? 10000 : 60000
         onTriggered: root.refresh()
@@ -769,7 +844,7 @@ Singleton {
                     root.refresh();
                 }
             } catch (e) {
-                // Nothing saved: the default repositories it is
+                // Nothing saved: no repositories yet
             }
         }
     }

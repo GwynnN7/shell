@@ -33,6 +33,8 @@ Item {
         const parts = [Builds.statusLabel(root.run)];
         if (root.running && Builds.currentStep)
             parts.push(Builds.currentStep);
+        if (root.run?.failedIn)
+            parts.push(root.run.failedIn);
         const took = Builds.durationLabel(root.run);
         if (took)
             parts.push(took);
