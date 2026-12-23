@@ -118,7 +118,7 @@ are grouped by area below.
 | **AI search & chat** | Ask from the launcher or chat in the sidebar, with Gemini, OpenAI, Anthropic, Ollama and more | *Nexus → Plugins*, then launcher `>ai` and *Sidebar* | [▶](https://cykler.dev/caelestia/demos/launcher-ai) |
 | **Timers, stopwatch & alarms** | A countdown, a stopwatch with laps and alarms that ring with the panel shut | *Utilities → Timer* | [▶](https://cykler.dev/caelestia/demos/timer) |
 | **SSH hosts** | Connect to a host from your `~/.ssh/config` | Launcher `>ssh` | [▶](https://cykler.dev/caelestia/demos/launcher-ssh) |
-| **Emoji picker** | Browse or search every emoji by category, with the ones you used last first | Launcher `>emoji` | - |
+| **Emoji picker** | Browse or search every emoji by category, with the ones you used last first | Launcher `>emoji` | [▶](https://cykler.dev/caelestia/demos/emoji-picker) |
 | **Clipboard history** | Search recent copies and paste one into the window you came from | Launcher `>clip` (off by default) | [▶](https://cykler.dev/caelestia/demos/clipboard-history) |
 
 ### Devices & connectivity
