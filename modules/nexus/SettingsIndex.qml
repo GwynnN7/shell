@@ -1431,8 +1431,16 @@ QtObject {
             path: [16],
             title: Tr.tr("Session menu"),
             section: Tr.tr("Behaviour"),
+            label: Tr.tr("Drag open from"),
+            subtext: Tr.tr("The edge of the screen it can be pulled out from. It always opens in the power button's corner")
+        },
+        {
+            page: "panels",
+            path: [16],
+            title: Tr.tr("Session menu"),
+            section: Tr.tr("Behaviour"),
             label: Tr.tr("Vim keybinds"),
-            subtext: Tr.tr("Move between the actions with Ctrl+J/K or Ctrl+N/P")
+            subtext: Tr.tr("Move between the actions with Ctrl+N/P as well as the arrows and H/J/K/L")
         },
         {
             page: "panels",
@@ -2034,22 +2042,6 @@ QtObject {
             title: Tr.tr("Services"),
             section: Tr.tr("Service tuning"),
             label: Tr.tr("GPU")
-        },
-        {
-            page: "services",
-            path: [],
-            title: Tr.tr("Services"),
-            section: Tr.tr("Website builds"),
-            label: Tr.tr("Repository"),
-            keywords: "github actions cloudflare pages vercel netlify deploy repository build watcher"
-        },
-        {
-            page: "services",
-            path: [],
-            title: Tr.tr("Services"),
-            section: Tr.tr("Website builds"),
-            label: Tr.tr("Builds from"),
-            subtext: Tr.tr("Auto reads GitHub Actions, and for a site built elsewhere (Cloudflare Pages, Vercel, Netlify) the checks those report on each commit")
         },
         {
             page: "services",
