@@ -90,6 +90,9 @@ class ServiceConfig : public settings::ObjectNode {
     // through a PipeWire filter chain, so leaving it enabled by default would change the audio
     // setup of anyone who merely updates the shell
     CONFIG_GLOBAL_PROPERTY(bool, equalizer, false)
+    // EasyEffects has to be installed and have an equalizer in its output chain; see
+    // services/EasyEffects.qml
+    CONFIG_GLOBAL_ENUM_PROPERTY(EqualizerBackend, equalizerBackend, EqualizerBackend::PipeWire)
     CONFIG_GLOBAL_PROPERTY(QString, defaultPlayer, u"Spotify"_s)
     CONFIG_GLOBAL_LIST(PlayerAliasList, playerAliases,
         DEFAULT_ARG({

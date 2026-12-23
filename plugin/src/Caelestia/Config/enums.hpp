@@ -37,6 +37,8 @@ ENUM(BarWorkspaceCapitalisation, Preserve, Upper, Lower)
 // other sources still answer when it has nothing for a track. Appended so the existing values keep
 // their numbers in the config file.
 ENUM(LyricsBackend, Auto, Local, LRCLIB, NetEase, SpicyLyrics)
+// What applies the system-wide equalizer: the shell's own PipeWire filter chain, or EasyEffects
+ENUM(EqualizerBackend, PipeWire, EasyEffects)
 ENUM(GpuType, Auto, Nvidia, Generic, None)
 ENUM(NotifsFullscreen, On, Off)
 // What a notification source rule does with the notifications it matches
