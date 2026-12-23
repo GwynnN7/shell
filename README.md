@@ -64,7 +64,7 @@ are grouped by area below.
 | **Desktop widgets** | Over 30 widget cards in four surface styles, arranged by dragging, plus app shortcuts | *Nexus → Panels → Desktop* | [▶](https://cykler.dev/caelestia/demos/desktop) |
 | **Desktop lyrics** | Synced lyrics on the wallpaper, the sung word lit and each line scrolling as it plays | *Nexus → Panels → Wallpaper* | [▶](https://cykler.dev/caelestia/demos/desktop-lyrics) |
 | **Drop shelf** | A shelf for files: drag them in from any window and back out where you want them | Notch / desktop widgets | [▶](https://cykler.dev/caelestia/demos/drop-shelf) |
-| **Live wallpapers** | Video wallpapers with play, pause and speed, a matching login frame, and a pause while nothing can see them | *Nexus → Wallpaper & style* | - |
+| **Live wallpapers** | Video wallpapers with play, pause and speed, a matching login frame, and a pause while nothing can see them | *Nexus → Wallpaper & style* | [▶](https://cykler.dev/caelestia/demos/live-wallpapers) |
 | **Per-screen wallpapers** | Give each monitor its own wallpaper, picked from the launcher or the wallpaper page | *Nexus → Wallpaper & style* | - |
 | **Website builds** | A repository's current build and the step it is on, in the notch and as a desktop widget | *Nexus → Plugins → Build watcher* | [▶](https://cykler.dev/caelestia/demos/website-builds) |
 | **Calendar events** | Your GNOME Calendar events on the dashboard, desktop widgets and lock screen | *Nexus → Panels → Dashboard* | [▶](https://cykler.dev/caelestia/demos/calendar-events) |
@@ -80,7 +80,7 @@ are grouped by area below.
 | **Workspace window previews** | Hover a window's icon in the taskbar for a live preview | Taskbar | [▶](https://cykler.dev/caelestia/demos/window-previews) |
 | **Customisable control centre** | Choose, order and resize the utilities cards in a live preview, and drag hidden toggles back out of the tray | *Nexus → Panels → Utilities* | [▶](https://cykler.dev/caelestia/demos/control-centre) |
 | **Dashboard grid** | Lay out the dashboard's home page as a grid of resizable cards, quick toggles, sliders and widgets, edited in place, with tiles that reshape to their content | Hold a tile on the dashboard | [▶](https://cykler.dev/caelestia/demos/dashboard-layout) |
-| **Session menu** | A dial that opens out of the power button over a blurred desktop: point, drag or use the keys to lock, log out, sleep, hibernate, reboot or shut down, with the actions and their order up to you | Power button, *Nexus → Panels → Session menu* | - |
+| **Session menu** | A dial that opens out of the power button over a blurred desktop: point, drag or use the keys to lock, log out, sleep, hibernate, reboot or shut down, with the actions and their order up to you | Power button, *Nexus → Panels → Session menu* | [▶](https://cykler.dev/caelestia/demos/session-menu) |
 | **Hot corners** | Give each screen corner its own action | *Nexus → Panels → Hot corners* | [▶](https://cykler.dev/caelestia/demos/hot-corners) |
 
 ### Screenshots
@@ -89,8 +89,8 @@ are grouped by area below.
 |---|---|---|---|
 | **Screenshot preview** | Captures go to the clipboard with a thumbnail you can click to edit or save | After a screenshot | [▶](https://cykler.dev/caelestia/demos/screenshot) |
 | **OCR & Google Lens** | Copy the text from a screen region, or look it up in Google Lens | Launcher `>ocr` / `>lens` | [▶](https://cykler.dev/caelestia/demos/launcher-ocr-lens) |
-| **QR & barcode scanner** | Copy or open the QR code or barcode in a screen region | Launcher `>qrscan`, right-click menu, hot corner, `Super + Shift + Q` (a plugin) | - |
-| **Webcam mirror** | A live picture from the camera in a small floating window | Launcher `>webcam`, right-click menu, utilities button (a plugin) | - |
+| **QR & barcode scanner** | Copy or open the QR code or barcode in a screen region | Launcher `>qrscan`, right-click menu, hot corner, `Super + Shift + Q` (a plugin) | [▶](https://cykler.dev/caelestia/demos/qr-scanner) |
+| **Webcam mirror** | A live picture from the camera in a small floating window | Launcher `>webcam`, right-click menu, utilities button (a plugin) | [▶](https://cykler.dev/caelestia/demos/webcam-mirror) |
 
 ### Audio & media
 
@@ -136,11 +136,11 @@ are grouped by area below.
 | Feature | What it does | Where | Demo |
 |---|---|---|---|
 | **Updates page** | Update the shell and your system packages on pacman or dnf, with Snapper restore points | *Nexus → Updates* | [▶](https://cykler.dev/caelestia/demos/updates) |
-| **Screen time** | App and site usage by hour, day and week, and what each app costs the battery, on a page of its own | *Nexus → Screen time* (a plugin) | - |
+| **Screen time** | App and site usage by hour, day and week, and what each app costs the battery, on a page of its own | *Nexus → Screen time* (a plugin) | [▶](https://cykler.dev/caelestia/demos/screen-time) |
 | **Graphical installer** | Install the shell, its add-ons, the login theme and a few everyday apps from a window | `./install.sh --gui` in [dotfiles](https://github.com/novae-dots/dotfiles) | [▶](https://cykler.dev/caelestia/demos/installer) |
 | **Keybinds page** | Every keybind, grouped and searchable, and editable in place | *Nexus → Keybinds* | [▶](https://cykler.dev/caelestia/demos/keybinds) |
 | **Shell assets page** | Change the logo, gifs, placeholder images and profile picture | *Nexus → Shell assets* | [▶](https://cykler.dev/caelestia/demos/shell-assets) |
-| **Dashboard performance** | One combined resource graph, plus a sortable process list | *Dashboard → Performance* | [▶](https://cykler.dev/caelestia/demos/dashboard) [▶](https://cykler.dev/caelestia/demos/process-list) |
+| **Dashboard performance** | One combined resource graph, plus a sortable process list | *Dashboard → Performance* | [▶](https://cykler.dev/caelestia/demos/dashboard) |
 
 ### Plugins
 
@@ -154,7 +154,7 @@ its own settings.
 | **Let it snow** | Snowfall over the wallpaper that settles on the widgets and piles up along the bottom, with wind, speed and amount to pick from | Desktop | - |
 | **Christmas lights** | A string of lights along the top of the screen and around the settings window, twinkling, chasing or steady | Screen and *Nexus* | [▶](https://cykler.dev/caelestia/demos/christmas-lights) |
 | **Drag select** | A selection box you can draw across the bare wallpaper, for fun | Desktop | [▶](https://cykler.dev/caelestia/demos/drag-select) |
-| **QR & barcode scanner** | Reads a QR code or barcode out of a screen region, copying it or opening it, from the launcher, the right-click menu, a hot corner or `Super + Shift + Q` | Launcher, desktop menu, hot corners and keybind | - |
+| **QR & barcode scanner** | Reads a QR code or barcode out of a screen region, copying it or opening it, from the launcher, the right-click menu, a hot corner or `Super + Shift + Q` | Launcher, desktop menu, hot corners and keybind | [▶](https://cykler.dev/caelestia/demos/qr-scanner) |
 
 ### Smaller additions
 
