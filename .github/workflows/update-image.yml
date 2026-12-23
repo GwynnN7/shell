@@ -20,7 +20,7 @@ env:
   # Not shell-arch-env, upstream's name: that package here predates this workflow, so its
   # token cannot write to it and every push was refused. A package this workflow creates
   # itself is linked to the repo and stays writable.
-  IMAGE: ghcr.io/${{ github.repository_owner }}/cykler-caelestia-ci
+  IMAGE: ghcr.io/${{ github.repository_owner }}/novae-ci
 
 jobs:
   build-image:
@@ -54,7 +54,7 @@ jobs:
               pacman -Rns --noconfirm yay-bin && \
               sed -i '/builder ALL=(ALL) NOPASSWD:ALL/d' /etc/sudoers && \
               userdel -r builder && \
-              cd / && git clone --quiet https://github.com/cykler-caelestia/lib.git /tmp/caelestia-lib && \
+              cd / && git clone --quiet https://github.com/novae-dots/lib.git /tmp/caelestia-lib && \
               cmake -S /tmp/caelestia-lib -B /tmp/caelestia-lib/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr && \
               cmake --build /tmp/caelestia-lib/build && \
               cmake --install /tmp/caelestia-lib/build && \
