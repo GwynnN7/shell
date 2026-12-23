@@ -50,12 +50,6 @@ PageBase {
             kind: "side"
         },
         {
-            id: "session",
-            label: Tr.tr("Session menu"),
-            icon: "power_settings_new",
-            kind: "side"
-        },
-        {
             id: "sidebar",
             label: Tr.tr("Sidebar & utilities"),
             icon: "notifications",
@@ -93,7 +87,6 @@ PageBase {
             dashboard: "top-center",
             notch: "top-center",
             osd: "right",
-            session: "right",
             sidebar: "right",
             popout: "right",
             notifs: "top-right",
@@ -106,10 +99,6 @@ PageBase {
     // Only that layer's tiles are solid and draggable; the other fades back so the two never fight over a grab.
     property string editLayer: "shell"
 
-    function inActiveLayer(kind: string): bool {
-        return kind === "bar" || (editLayer === "desktop" ? kind === "desktop" : kind !== "desktop");
-    }
-
     // Which element is being dragged, and where its centre is (preview coordinates)
     property string dragId
 
@@ -119,7 +108,6 @@ PageBase {
 
     readonly property real barThickness: preview.height * 0.075
     // The part of the screen the bar doesn't cover
-
     readonly property var inner: {
         const t = barThickness;
         const w = preview.width;
@@ -132,6 +120,10 @@ PageBase {
             w: w - left - (barSlot === "right" ? t : 0),
             h: h - top - (barSlot === "bottom" ? t : 0)
         };
+    }
+
+    function inActiveLayer(kind: string): bool {
+        return kind === "bar" || (editLayer === "desktop" ? kind === "desktop" : kind !== "desktop");
     }
 
     function slotsFor(id: string): var {
@@ -167,8 +159,6 @@ PageBase {
             return `top-${aligns[Config.notch.align] ?? "center"}`;
         case "osd":
             return ["left", "right"][Config.osd.side] ?? "right";
-        case "session":
-            return ["left", "right"][Config.session.side] ?? "right";
         case "sidebar":
             return ["left", "right"][Config.sidebar.side] ?? "right";
         case "notifs":
@@ -205,9 +195,6 @@ PageBase {
             break;
         case "osd":
             GlobalConfig.osd.side = sides.indexOf(slot);
-            break;
-        case "session":
-            GlobalConfig.session.side = sides.indexOf(slot);
             break;
         case "sidebar":
             GlobalConfig.sidebar.side = sides.indexOf(slot);
@@ -248,8 +235,6 @@ PageBase {
             return Qt.size(w * 0.14, h * 0.07);
         case "osd":
             return Qt.size(w * 0.045, h * 0.26);
-        case "session":
-            return Qt.size(w * 0.05, h * 0.30);
         case "sidebar":
             return Qt.size(w * 0.15, r.h - 12);
         case "notifs":
@@ -292,7 +277,7 @@ PageBase {
         if (parts.length === 1) {
             // Side panels: left or right, centred vertically (the tall ones fill the height). Ones sharing an
             // edge sit in columns, nearest the edge first, so none hides another.
-            const order = ["sidebar", "session", "osd"];
+            const order = ["sidebar", "osd"];
             let inset = m;
             for (const other of order) {
                 if (other === id)
@@ -352,8 +337,9 @@ PageBase {
     // Hold the page still while a tile is being dragged
     Item {
         Binding {
-            target: root.flickable
             property: "interactive"
+
+            target: root.flickable
             value: root.dragId === ""
         }
     }
@@ -452,12 +438,6 @@ PageBase {
                     opacity: active ? 1 : 0.18
                     enabled: modelData.kind === "bar" ? root.editLayer === "shell" : active
 
-                    Behavior on opacity {
-                        Anim {
-                            type: Anim.DefaultEffects
-                        }
-                    }
-
                     x: rest.x + (dragging ? dragDX : 0)
 
                     y: rest.y + (dragging ? dragDY : 0)
@@ -467,6 +447,12 @@ PageBase {
                     height: rest.height
 
                     z: dragging ? 100 : (active ? 20 + index + (elementId === "notch" ? 40 : elementId === "notifs" || elementId === "toasts" ? 15 : 0) : modelData.kind === "desktop" ? 2 : 5 + index + (elementId === "notch" ? 40 : 0))
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
 
                     Behavior on x {
                         enabled: !tile.dragging

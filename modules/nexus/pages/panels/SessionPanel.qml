@@ -6,10 +6,11 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
+import qs.components.controls
 import qs.modules.nexus.common
 
-// What the session menu (the panel that slides in with the session keybind) offers. The animation in
-// the middle of it isn't an action, so it stays put and is set under Shell assets instead.
+// What the session menu (the dial that opens from the bar's power button, or with the session keybind)
+// offers. The animation beside it is set under Shell assets instead.
 PageBase {
     id: root
 
@@ -18,8 +19,20 @@ PageBase {
             logout: Tr.tr("Log out"),
             shutdown: Tr.tr("Shut down"),
             sleep: Tr.tr("Sleep"),
+            hibernate: Tr.tr("Hibernate"),
             reboot: Tr.tr("Reboot")
         })
+
+    readonly property list<MenuItem> sideItems: [
+        MenuItem {
+            text: Tr.tr("Left")
+            icon: "align_horizontal_left"
+        },
+        MenuItem {
+            text: Tr.tr("Right")
+            icon: "align_horizontal_right"
+        }
+    ]
 
     title: Tr.tr("Session menu")
     isSubPage: true
@@ -38,7 +51,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.bottomMargin: Tokens.spacing.small
-            text: Tr.tr("What the menu offers, top to bottom, and in what order. Switch one off to keep it from showing.")
+            text: Tr.tr("What is on the dial, from the top down. Switch one off to keep it from showing. Hibernating needs swap set up for it.")
             color: Colours.palette.outline
             font: Tokens.font.label.small
             wrapMode: Text.WordWrap
@@ -90,10 +103,18 @@ PageBase {
             text: Tr.tr("Behaviour")
         }
 
-        ToggleRow {
+        SelectRow {
             first: true
+            label: Tr.tr("Drag open from")
+            subtext: Tr.tr("The edge of the screen it can be pulled out from. It always opens in the power button's corner")
+            menuItems: root.sideItems
+            active: root.sideItems[Config.session.side]
+            onSelected: item => GlobalConfig.session.side = root.sideItems.indexOf(item)
+        }
+
+        ToggleRow {
             text: Tr.tr("Vim keybinds")
-            subtext: Tr.tr("Move between the actions with Ctrl+J/K or Ctrl+N/P")
+            subtext: Tr.tr("Move between the actions with Ctrl+N/P as well as the arrows and H/J/K/L")
             checked: Config.session.vimKeybinds
             onToggled: GlobalConfig.session.vimKeybinds = checked
         }
