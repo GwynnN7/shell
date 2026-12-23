@@ -14,8 +14,13 @@ Item {
     required property var bar
     required property Brightness.Monitor monitor
     property color colour: Colours.palette.primary
+    // What to say instead of the window, for the session menu
+    property string titleOverride
+    property string iconOverride
 
     readonly property string windowTitle: {
+        if (root.titleOverride)
+            return root.titleOverride;
         const title = Hypr.activeToplevel?.title;
         if (!title)
             return Tr.trCtx("Desktop", "shown when no window is focused");
@@ -119,7 +124,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
 
         animate: true
-        text: Icons.getAppCategoryIcon(Hypr.activeToplevel?.lastIpcObject.class, "desktop_windows")
+        text: root.iconOverride || Icons.getAppCategoryIcon(Hypr.activeToplevel?.lastIpcObject.class, "desktop_windows")
         color: root.colour
     }
 

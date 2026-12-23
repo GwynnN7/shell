@@ -8,6 +8,8 @@ Item {
     id: root
 
     required property ScreenState screenState
+    // The session menu turns this into its own badge where it stands
+    readonly property alias glyph: icon
 
     implicitWidth: icon.implicitHeight + Tokens.padding.small
     implicitHeight: icon.implicitHeight

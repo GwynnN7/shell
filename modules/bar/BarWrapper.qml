@@ -37,8 +37,11 @@ Item {
     readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
     readonly property int contentThickness: Tokens.sizes.bar.innerWidth + padding * 2
     readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentThickness : Config.border.thickness
-    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
+    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered || held)
     property bool isHovered
+    // NOTE(fork): kept out while the session menu is up, which opens from its power button
+    property bool held
+    readonly property Item barContent: content.item as Item
 
     // Space taken from each screen edge, used to position everything that lives inside the frame
     readonly property real insetLeft: onLeft ? thickness : borderThickness
