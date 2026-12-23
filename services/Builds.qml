@@ -32,6 +32,10 @@ Singleton {
 
     readonly property bool enabled: GlobalConfig.plugins.builds.enabled
 
+    // Whether the saved state below has been read, and whether the bar has been given its entry
+    property bool storeRead
+    property bool placedInBar
+
     // Watched repositories, in the order they were added. An empty list stops polling
     property var repos: []
     // Kept for anything that still asks for "the" repository: the first one tracked
@@ -401,8 +405,32 @@ Singleton {
     function save(): void {
         store.setText(JSON.stringify({
             repos: root.repos,
-            mode: root.mode
+            mode: root.mode,
+            placedInBar: root.placedInBar
         }));
+    }
+
+    // NOTE(fork): a bar layout saved before the build ring existed has no entry for it, so it gets
+    // one, by the download ring. Only the once: after that taking it out of the bar is a choice
+    function placeInBar(): void {
+        if (!root.enabled || !root.storeRead || root.placedInBar)
+            return;
+
+        const entries = GlobalConfig.bar.entries;
+        const ids = entries.values.map(e => e.id);
+        if (!ids.includes("builds")) {
+            const entry = {
+                id: "builds",
+                enabled: true
+            };
+            const before = ["downloads", "timer", "tray", "clock", "statusIcons", "power"].map(id => ids.indexOf(id)).find(i => i >= 0);
+            if (before === undefined)
+                entries.insert(entry);
+            else
+                entries.insert(entry, before);
+        }
+        root.placedInBar = true;
+        root.save();
     }
 
     // A pass, a failure, a run still going: one word each, for the cards and the notch
@@ -686,6 +714,7 @@ Singleton {
     // Switched off: nothing is left showing in the notch or on the card
     onEnabledChanged: {
         if (root.enabled) {
+            root.placeInBar();
             root.refresh();
             return;
         }
@@ -821,6 +850,7 @@ Singleton {
         onLoaded: {
             try {
                 const saved = JSON.parse(text());
+                root.placedInBar = saved.placedInBar === true;
                 let changed = false;
                 let nextRepos = null;
                 if (Array.isArray(saved.repos))
@@ -846,6 +876,13 @@ Singleton {
             } catch (e) {
                 // Nothing saved: no repositories yet
             }
+            root.storeRead = true;
+            root.placeInBar();
+        }
+        // No file yet, which is as good as an empty one
+        onLoadFailed: {
+            root.storeRead = true;
+            root.placeInBar();
         }
     }
 

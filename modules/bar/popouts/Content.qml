@@ -143,6 +143,12 @@ Item {
             sourceComponent: DownloadDetails {}
         }
 
+        Popout {
+            // NOTE(fork): and the same for the build ring
+            name: "builds"
+            sourceComponent: BuildDetails {}
+        }
+
         Repeater {
             model: ScriptModel {
                 values: SystemTray.items.values.filter(i => i.hasMenu && i.status !== Status.Passive && !GlobalConfig.bar.tray.hiddenIcons.includes(i.id))

@@ -181,6 +181,9 @@ Item {
     readonly property bool showsDownloads: Config.notch.enabled && root.downloadsShown && !coveredByFloating
     // NOTE(fork): and the same for the recording dot
     readonly property bool showsRecording: Config.notch.enabled && root.recordingShown && !coveredByFloating
+    // NOTE(fork): and the same for a build. One that has just finished brings the notch down over a
+    // floating window too, so the bar has nothing to stand in for then
+    readonly property bool showsBuild: Config.notch.enabled && root.buildShown && (!coveredByFloating || root.buildCalled)
 
     // The brief pill after a track change,
     readonly property bool trackActive: root.playing && shown

@@ -31,6 +31,8 @@ RowLayout {
     readonly property bool downloadsHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsDownloads ?? false
     // NOTE(fork): and the recording dot, on the same terms
     readonly property bool recordingHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsRecording ?? false
+    // NOTE(fork): and the build watcher's ring
+    readonly property bool buildHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsBuild ?? false
 
     // Centre of an item along the bar (x), in bar coordinates
     function centerOf(item: Item): real {
@@ -141,6 +143,11 @@ RowLayout {
             popouts.currentName = "downloads";
             popouts.currentCenter = Qt.binding(() => root.centerOf(ch.item as Item));
             popouts.hasCurrent = true;
+        } else if (id === "builds") {
+            // Which commit it is, and the step it is on or how it went
+            popouts.currentName = "builds";
+            popouts.currentCenter = Qt.binding(() => root.centerOf(ch.item as Item));
+            popouts.hasCurrent = true;
         } else if (id === "timer") {
             // The section has room for the ring and nothing more, so hovering it opens the count's own panel
             popouts.currentName = "timer";
@@ -243,6 +250,18 @@ RowLayout {
                     RecordingDot {
                         objectName: "taskbarRecording"
                         screenState: root.screenState
+                    }
+                }
+            }
+            DelegateChoice {
+                roleValue: "builds"
+                delegate: EntryWrapper {
+                    // NOTE(fork): the notch's build bubble, in the bar for whenever the notch cannot
+                    // show it - the same trade the download ring below makes
+                    shown: Builds.enabled && Builds.notchWanted && !root.buildHidden
+
+                    BuildRing {
+                        objectName: "taskbarBuilds"
                     }
                 }
             }

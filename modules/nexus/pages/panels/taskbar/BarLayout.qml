@@ -20,6 +20,7 @@ PageBase {
             workspaces: Tr.tr("Workspaces"),
             activeWindow: Tr.tr("Active window"),
             recording: Tr.tr("Screen recording"),
+            builds: Tr.tr("Builds"),
             downloads: Tr.tr("Downloads"),
             timer: Tr.tr("Timer"),
             tray: Tr.tr("Tray"),

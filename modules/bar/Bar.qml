@@ -31,6 +31,8 @@ ColumnLayout {
     readonly property bool downloadsHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsDownloads ?? false
     // NOTE(fork): and the recording dot, on the same terms
     readonly property bool recordingHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsRecording ?? false
+    // NOTE(fork): and the build watcher's ring
+    readonly property bool buildHidden: ShellState.componentsFor(screen)?.panels?.notch?.showsBuild ?? false
 
     // Extent of the empty stretch between the first and last spacer, so the drawers can cut it out of the
     // frame on an empty workspace (y coordinates along the bar)
@@ -116,6 +118,11 @@ ColumnLayout {
         } else if (id === "downloads") {
             // What the ring cannot say: what it is downloading and how fast it is going
             popouts.currentName = "downloads";
+            popouts.currentCenter = (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y ?? 0;
+            popouts.hasCurrent = true;
+        } else if (id === "builds") {
+            // Which commit it is, and the step it is on or how it went
+            popouts.currentName = "builds";
             popouts.currentCenter = (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y ?? 0;
             popouts.hasCurrent = true;
         } else if (id === "timer") {
@@ -226,6 +233,18 @@ ColumnLayout {
                     RecordingDot {
                         objectName: "taskbarRecording"
                         screenState: root.screenState
+                    }
+                }
+            }
+            DelegateChoice {
+                roleValue: "builds"
+                delegate: EntryWrapper {
+                    // NOTE(fork): the notch's build bubble, in the bar for whenever the notch cannot
+                    // show it - the same trade the download ring below makes
+                    shown: Builds.enabled && Builds.notchWanted && !root.buildHidden
+
+                    BuildRing {
+                        objectName: "taskbarBuilds"
                     }
                 }
             }
