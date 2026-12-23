@@ -144,7 +144,7 @@ are grouped by area below.
 
 ### Plugins
 
-Plugins are installed and removed in *Nexus → Plugins*, where each one also has its own settings. Most live in
+Plugins are installed and removed in *Nexus → Plugins*, where each one also has its own settings. They live in
 [novae-dots/plugins](https://github.com/novae-dots/plugins), which also has a template and a guide for
 [making your own](https://github.com/novae-dots/plugins/blob/main/CONTRIBUTING.md).
 
