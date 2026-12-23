@@ -9,8 +9,8 @@ import qs.components
 import qs.components.controls
 import qs.services
 import qs.utils
-import qs.modules.nexus.common
 import qs.modules.background.widgets
+import qs.modules.nexus.common
 
 // Two steps on one page: the widget, then which variant of it to show. Picking a variant adds the card to the
 // desktop and goes back to the widget list.

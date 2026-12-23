@@ -16,6 +16,9 @@ Scope {
         settle.restart();
     }
 
+    // Catches up on anything changed while the shell wasn't running
+    Component.onCompleted: root.sync()
+
     FileView {
         path: `${Paths.state}/scheme.json`
         watchChanges: true
@@ -43,7 +46,4 @@ Scope {
 
         command: ["bash", Quickshell.shellPath("sddm/sync-sddm.sh")]
     }
-
-    // Catches up on anything changed while the shell wasn't running
-    Component.onCompleted: root.sync()
 }

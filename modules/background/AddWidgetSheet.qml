@@ -468,15 +468,15 @@ Item {
                 asynchronous: true
                 opacity: status === Loader.Ready ? 1 : 0
 
+                sourceComponent: WidgetPreview {
+                    kind: tile.kind
+                    variant: tile.variant
+                }
+
                 Behavior on opacity {
                     Anim {
                         type: Anim.FastEffects
                     }
-                }
-
-                sourceComponent: WidgetPreview {
-                    kind: tile.kind
-                    variant: tile.variant
                 }
             }
         }

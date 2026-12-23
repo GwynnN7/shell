@@ -74,6 +74,8 @@ Singleton {
         actionProc.running = true;
     }
 
+    Component.onCompleted: root.refresh()
+
     Process {
         id: statusProc
 
@@ -148,6 +150,4 @@ Singleton {
             root.refresh();
         }
     }
-
-    Component.onCompleted: root.refresh()
 }

@@ -7,7 +7,6 @@ import Caelestia.State
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
-import Quickshell.Io
 
 Scope {
     id: root
