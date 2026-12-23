@@ -132,7 +132,7 @@ PageBase {
             label: Tr.tr("Application ID")
             subtext: Tr.tr("Optional - only to use your own Discord application")
             value: GlobalConfig.services.discord.clientId
-            placeholderText: Tr.tr("Bundled Caelestia application")
+            placeholderText: Tr.tr("Bundled Novae application")
             onEditingFinished: value => GlobalConfig.services.discord.clientId = value
         }
     }

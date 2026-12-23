@@ -75,7 +75,7 @@ Item {
         options.push({
             kind: "local",
             player: null,
-            label: Tr.tr("Caelestia player")
+            label: Tr.tr("Novae player")
         });
         return options;
     }

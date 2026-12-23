@@ -74,7 +74,7 @@ ColumnLayout {
 
     InfoRow {
         label: Tr.tr("Theme")
-        subtext: "/usr/share/sddm/themes/cykler-caelestia"
+        subtext: "/usr/share/sddm/themes/novae"
         value: LoginScreen.installed ? (LoginScreen.current ? Tr.tr("Selected") : Tr.tr("Installed")) : Tr.tr("Not installed")
     }
 
@@ -87,7 +87,7 @@ ColumnLayout {
     InfoRow {
         last: true
         label: Tr.tr("Source")
-        subtext: "~/.local/share/cykler-caelestia/plugins"
+        subtext: "~/.local/share/novae/plugins"
         value: LoginScreen.checkout ? Tr.tr("Fetched") : Tr.tr("Not fetched")
     }
 

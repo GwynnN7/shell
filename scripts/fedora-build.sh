@@ -2,7 +2,7 @@
 #
 # fedora-build.sh — the dependencies Fedora's repos and COPRs do not carry,
 # built or fetched here instead. Sourced by deps-check.sh, and by the dotfiles
-# installer (install-deps.sh in cykler-caelestia/dotfiles) from this checkout.
+# installer (install-deps.sh in novae-dots/dotfiles) from this checkout.
 #
 # On Arch these come from the AUR or the repos. Fedora has nothing for them:
 #
@@ -13,7 +13,7 @@
 #                   material-icons-fonts is the older, different set
 #   gpu-screen-recorder  what `caelestia record` runs; only in personal COPRs
 #
-# caelestia-lib and the cli are built from cykler-caelestia/lib and /cli by the
+# caelestia-lib and the cli are built from novae-dots/lib and /cli by the
 # dotfiles' install-deps.sh, on Fedora and Arch alike.
 #
 # Each builds from a pinned version into a scratch directory and installs into
@@ -25,7 +25,7 @@ CAELESTIA_M3SHAPES_URL=https://github.com/soramanew/m3shapes.git
 CAELESTIA_LIBCAVA_VER=1.0.0
 CAELESTIA_LIBCAVA_URL=https://github.com/LukashonakV/cava/archive/$CAELESTIA_LIBCAVA_VER.tar.gz
 CAELESTIA_SYMBOLS_URL='https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf'
-CAELESTIA_FONT_DIR=/usr/local/share/fonts/cykler-caelestia
+CAELESTIA_FONT_DIR=/usr/local/share/fonts/novae
 CAELESTIA_GSR_VER=6.2.1
 CAELESTIA_GSR_URL=https://dec05eba.com/snapshot/gpu-screen-recorder.git.$CAELESTIA_GSR_VER.tar.gz
 
@@ -44,7 +44,7 @@ CAELESTIA_FEDORA_BUILD_DEPS=(
 )
 
 _caelestia_tmp() {
-    mktemp -d "${TMPDIR:-/tmp}/cykler-caelestia-build.XXXXXX"
+    mktemp -d "${TMPDIR:-/tmp}/novae-build.XXXXXX"
 }
 
 caelestia_fedora_m3shapes_installed() {

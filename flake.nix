@@ -10,14 +10,14 @@
     };
 
     caelestia-cli = {
-      url = "github:cykler-caelestia/cli";
+      url = "github:novae-dots/cli";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.caelestia-shell.follows = "";
       inputs.caelestia-lib.follows = "caelestia-lib";
     };
 
     caelestia-lib = {
-      url = "github:cykler-caelestia/lib";
+      url = "github:novae-dots/lib";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

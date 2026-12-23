@@ -20,7 +20,7 @@
 CAELESTIA_PREFIX=/
 
 # Written into the component manifest that `caelestia -v` reads.
-CAELESTIA_DISTRIBUTOR=cykler-caelestia
+CAELESTIA_DISTRIBUTOR=novae
 
 # What a prefix=/usr/local install leaves behind: inert, but it shadows nothing
 # and only confuses the next person to go looking, so rebuild.sh offers to clear

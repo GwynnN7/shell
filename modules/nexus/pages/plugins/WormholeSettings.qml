@@ -112,7 +112,7 @@ ColumnLayout {
 
     InfoRow {
         label: Tr.tr("Source cache")
-        subtext: "~/.cache/cykler-caelestia/wormhole"
+        subtext: "~/.cache/novae/wormhole"
         value: Wormhole.sourceCached ? Tr.tr("Cached") : Tr.tr("Empty")
     }
 

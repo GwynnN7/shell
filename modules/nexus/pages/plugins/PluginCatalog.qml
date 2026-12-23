@@ -192,9 +192,9 @@ Singleton {
             category: "system",
             tint: "#ce93d8",
             summary: Tr.tr("An SDDM login screen that matches the shell"),
-            description: Tr.tr("cykler-caelestia's SDDM theme, built from the same pieces as the lock screen. It wears your colours and wallpaper, follows them when they change, and shows the battery, Wi-Fi and a power menu. Installing it needs your password, and puts in sddm too if it is missing."),
+            description: Tr.tr("novae's SDDM theme, built from the same pieces as the lock screen. It wears your colours and wallpaper, follows them when they change, and shows the battery, Wi-Fi and a power menu. Installing it needs your password, and puts in sddm too if it is missing."),
             features: [Tr.tr("Your colours and wallpaper"), Tr.tr("Wi-Fi, battery and power menu"), Tr.tr("Optional fingerprint login")],
-            usage: Tr.tr("Installing fetches the theme from cykler-caelestia/plugins and asks for your password to put it in place. It shows the next time sddm starts, so at the next boot. Preview it first to see it in a window.")
+            usage: Tr.tr("Installing fetches the theme from novae-dots/plugins and asks for your password to put it in place. It shows the next time sddm starts, so at the next boot. Preview it first to see it in a window.")
         },
         {
             id: "dragselect",

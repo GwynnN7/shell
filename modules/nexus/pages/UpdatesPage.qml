@@ -406,7 +406,7 @@ PageBase {
                 StyledText {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: root.pendingRollback?.snapper_id ? Tr.tr("This will restore Btrfs snapshot #%1 and any saved Caelestia configuration backup. A reboot will be required afterwards.").arg(root.pendingRollback.snapper_id) : Tr.tr("This will restore the saved ~/.config/caelestia backup from this restore point.")
+                    text: root.pendingRollback?.snapper_id ? Tr.tr("This will restore Btrfs snapshot #%1 and any saved Novae configuration backup. A reboot will be required afterwards.").arg(root.pendingRollback.snapper_id) : Tr.tr("This will restore the saved ~/.config/caelestia backup from this restore point.")
                     color: Colours.palette.onErrorContainer
                     font: Tokens.font.label.medium
                 }

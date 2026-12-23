@@ -7,8 +7,8 @@ import Caelestia
 import Caelestia.I18n
 import qs.services
 
-// NOTE(fork): drives the Login screen plugin: cykler-caelestia's SDDM theme, which lives in
-// cykler-caelestia/plugins. assets/login-screen.sh fetches it, installs it (and sddm, if it is
+// NOTE(fork): drives the Login screen plugin: novae's SDDM theme, which lives in
+// novae-dots/plugins. assets/login-screen.sh fetches it, installs it (and sddm, if it is
 // missing) through pkexec and reports the state; this keeps that state and runs it. Keeping the
 // theme in the shell's colours afterwards is daemons/LoginScreenSync.qml's job.
 Singleton {

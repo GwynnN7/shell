@@ -182,7 +182,7 @@ Singleton {
 
                 // Run straight rather than under a shell, so stopping the Process stops the loopback
                 // itself. The parent-death signal ends it if the shell dies without stopping it
-                command: ["setpriv", "--pdeathsig", "TERM", "pw-loopback", "-n", mirror.nodeName, "-i", `stream.capture.sink=true target.object="${mirror.pair[0]}" node.description="Caelestia mirror"`, "-o", `target.object="${mirror.pair[1]}" node.description="Caelestia mirror"`]
+                command: ["setpriv", "--pdeathsig", "TERM", "pw-loopback", "-n", mirror.nodeName, "-i", `stream.capture.sink=true target.object="${mirror.pair[0]}" node.description="Novae mirror"`, "-o", `target.object="${mirror.pair[1]}" node.description="Novae mirror"`]
                 running: true
 
                 Component.onDestruction: loopback.running = false

@@ -147,12 +147,14 @@ install)
     fi
 
     # The shell builds against caelestia-lib, and the cli shares it, so both come along with the
-    # shell: from the checkouts install-deps.sh keeps of cykler-caelestia/lib and /cli. Each is only
+    # shell: from the checkouts install-deps.sh keeps of novae-dots/lib and /cli. Each is only
     # rebuilt when the pull moved it (or it was never built), and installed straight away, since
     # what comes after it builds against the installed copy: the lib before the cli and the shell
-    stack_src="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia"
+    stack_src="${XDG_DATA_HOME:-$HOME/.local/share}/novae"
     for part in lib cli; do
         dir="$stack_src/$part"
+        # an install from before the rename keeps its checkouts under the old name
+        [[ -d "$dir/.git" ]] || dir="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia/$part"
         [[ -d "$dir/.git" ]] || continue
         if [[ -n "$(git -C "$dir" status --porcelain)" ]]; then
             echo "WARN:$dir has local changes, so it was left as it is"
@@ -167,7 +169,7 @@ install)
 
         echo "STEP:building caelestia-$part"
         stack_args=(-S "$dir" -B "$dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-            -DDISTRIBUTOR=cykler-caelestia)
+            -DDISTRIBUTOR=novae)
         git -C "$dir" describe --tags --abbrev=0 &>/dev/null || stack_args+=(-DVERSION=0.0.0)
         if ! cmake "${stack_args[@]}" >/dev/null 2>&1 || ! cmake --build "$dir/build" >/dev/null 2>&1; then
             echo "ERROR:caelestia-$part failed to build"

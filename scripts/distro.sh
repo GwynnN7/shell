@@ -84,7 +84,7 @@ caelestia_quickshell_pkg() {
 # The command to give someone when libcava needs rebuilding by hand.
 caelestia_libcava_rebuild_hint() {
     case "$(caelestia_distro)" in
-        fedora) echo "./update.sh (from your cykler-caelestia checkout; it offers to rebuild libcava)" ;;
+        fedora) echo "./update.sh (from your novae checkout; it offers to rebuild libcava)" ;;
         *) echo "yay -S --rebuild --answerclean All libcava" ;;
     esac
 }

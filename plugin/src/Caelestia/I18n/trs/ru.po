@@ -2628,8 +2628,8 @@ msgid "Shortcuts"
 msgstr "Горячие клавиши"
 
 #: modules/dashboard/Media.qml modules/dashboard/media/MediaSource.qml
-msgid "Caelestia player"
-msgstr "Проигрыватель Caelestia"
+msgid "Novae player"
+msgstr "Проигрыватель Novae"
 
 #: modules/dashboard/Media.qml
 msgctxt "no media players active"
@@ -10595,8 +10595,8 @@ msgstr "Установка собирает Wormhole от AstraSuite из исх
 
 #: modules/nexus/pages/plugins/PluginDetailPage.qml
 #, qt-format
-msgid "%1 · Built into cykler-caelestia"
-msgstr "%1 · Встроено в cykler-caelestia"
+msgid "%1 · Built into novae"
+msgstr "%1 · Встроено в novae"
 
 #: modules/nexus/pages/plugins/PluginDetailPage.qml
 #, qt-format
@@ -11136,8 +11136,8 @@ msgid "Optional - only to use your own Discord application"
 msgstr "Необязательно — только для использования вашего собственного приложения Discord"
 
 #: modules/nexus/pages/services/DiscordPage.qml
-msgid "Bundled Caelestia application"
-msgstr "Встроенное приложение Caelestia"
+msgid "Bundled Novae application"
+msgstr "Встроенное приложение Novae"
 
 #: modules/nexus/pages/services/NotificationSourcesPage.qml
 #: modules/nexus/pages/services/NotificationsPage.qml
@@ -11361,8 +11361,8 @@ msgstr "Доступно обновление репозитория"
 
 #: modules/nexus/pages/services/NotificationsPage.qml
 #: modules/nexus/SettingsIndex.qml
-msgid "New commit on cykler-caelestia/shell"
-msgstr "Новый коммит в cykler-caelestia/shell"
+msgid "New commit on novae-dots/shell"
+msgstr "Новый коммит в novae-dots/shell"
 
 #: modules/nexus/pages/ServicesPage.qml
 msgctxt "lyrics backend"
@@ -11794,9 +11794,9 @@ msgstr "Откатиться к %1 (%2)?"
 #: modules/nexus/pages/UpdatesPage.qml
 #, qt-format
 msgid ""
-"This will restore Btrfs snapshot #%1 and any saved Caelestia configuration "
+"This will restore Btrfs snapshot #%1 and any saved Novae configuration "
 "backup. A reboot will be required afterwards."
-msgstr "Это восстановит снимок Btrfs #%1 и любую сохранённую резервную копию конфигурации Caelestia. После этого потребуется перезагрузка."
+msgstr "Это восстановит снимок Btrfs #%1 и любую сохранённую резервную копию конфигурации Novae. После этого потребуется перезагрузка."
 
 #: modules/nexus/pages/UpdatesPage.qml
 msgid ""

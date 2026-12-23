@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.utils
 
-// NOTE(fork): keeps the login screen (sddm/cykler-caelestia) in the shell's colours and on its
+// NOTE(fork): keeps the login screen (sddm/novae) in the shell's colours and on its
 // wallpaper. The greeter runs before anyone logs in, so it can't read either itself; sync-sddm.sh
 // copies them into the theme's per-account folder. It ran once when the theme was installed and
 // then only from an old Hyprland wallpaper script, so the greeter stayed on whatever was up then.

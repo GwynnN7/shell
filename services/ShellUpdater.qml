@@ -14,9 +14,10 @@ Singleton {
     id: root
 
     // Where a checkout is looked for when the config does not say: the folder bootstrap.sh clones
-    // into when run from home first, then the old default. The first that holds the update script
+    // into when run from home first, then the old default, each under the name the project had
+    // before it was novae too. The first that holds the update script
     // wins, and the first is used when none does.
-    readonly property list<string> repoCandidates: [`${Paths.home}/cykler-caelestia`, `${Paths.home}/Documents/Github/cykler-caelestia`]
+    readonly property list<string> repoCandidates: [`${Paths.home}/novae`, `${Paths.home}/cykler-caelestia`, `${Paths.home}/Documents/Github/novae`, `${Paths.home}/Documents/Github/cykler-caelestia`]
     readonly property string repoPath: GlobalConfig.services.repoPath || root.repoCandidates.find(p => CUtils.exists(`${p}/scripts/shell-update.sh`)) || root.repoCandidates[0]
     readonly property string branch: GlobalConfig.services.updateBranch || "main"
     readonly property string script: `${repoPath}/scripts/shell-update.sh`

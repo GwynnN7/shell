@@ -25,8 +25,10 @@ set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # overridable so the install can be tried somewhere other than /etc
 ANANICY_D="${CAELESTIA_ANANICY_D:-/etc/ananicy.d}"
-RULE_NAME=99-cykler-caelestia.rules
+RULE_NAME=99-novae.rules
 DEST="$ANANICY_D/$RULE_NAME"
+# the same rule from before the project was renamed: counted as ours, replaced on install
+OLD_DEST="$ANANICY_D/99-cykler-caelestia.rules"
 # kept in step with the rule file, which is the thing that actually sets it
 TARGET_NICE=-6
 REMOVE=0
@@ -67,7 +69,7 @@ conflicting_rules() {
         [[ $(qs_rule "$f") == "$ours" ]] && continue
         echo "$f"
     done < <(grep -rl '"name"[[:space:]]*:[[:space:]]*"qs"' "$ANANICY_D" 2>/dev/null \
-        | grep -v "/$RULE_NAME\$" | grep -v '/00-default/' || true)
+        | grep -v "/$RULE_NAME\$" | grep -vxF "$OLD_DEST" | grep -v '/00-default/' || true)
 }
 
 # a failed restart is not fatal either way: the rule is a file on disk, and
@@ -89,7 +91,7 @@ if [[ $STATUS == 1 ]]; then
     else
         echo "active=0"
     fi
-    [[ -f $DEST ]] && echo "rule=1" || echo "rule=0"
+    [[ -f $DEST || -f $OLD_DEST ]] && echo "rule=1" || echo "rule=0"
     # /proc/<pid>/stat holds the comm in brackets and it may contain spaces, so
     # count fields from after the closing one: nice is the 17th of those
     if [[ -n $STATUS_PID && -r /proc/$STATUS_PID/stat ]]; then
@@ -101,9 +103,9 @@ if [[ $STATUS == 1 ]]; then
 fi
 
 if [[ $REMOVE == 1 ]]; then
-    if [[ -e $DEST ]]; then
-        rm -f "$DEST"
-        echo "Removed $DEST"
+    if [[ -e $DEST || -e $OLD_DEST ]]; then
+        rm -f "$DEST" "$OLD_DEST"
+        echo "Removed the rule from $ANANICY_D"
     else
         echo "Nothing to remove at $DEST"
     fi
@@ -126,6 +128,7 @@ if [[ -n $others ]]; then
 fi
 
 install -Dm644 "$SRC/$RULE_NAME" "$DEST"
+rm -f "$OLD_DEST"
 echo "==> Installed $DEST"
 
 reload_ananicy

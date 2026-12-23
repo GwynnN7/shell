@@ -308,7 +308,7 @@ def cmd_update(target: str, repo: Path | None):
                 # and the same helper reinstalls it there
                 build = repo / "scripts/fedora-build.sh" if repo else None
                 if not build or not build.exists():
-                    raise RuntimeError("caelestia-cli is built from source on Fedora; set the repository path to your cykler-caelestia checkout")
+                    raise RuntimeError("caelestia-cli is built from source on Fedora; set the repository path to your novae checkout")
                 stream_cmd(["pkexec", "bash", "-c", 'source "$1" && caelestia_fedora_build_cli', "fedora-build", str(build)])
             else:
                 helper = aur_helper()

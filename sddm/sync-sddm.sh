@@ -4,7 +4,7 @@
 # paints the login screen from the palette the shell is wearing. sddm runs
 # before anyone logs in, so it cannot read a per-user palette -- the colours
 # have to live in the theme itself, under users/<account>/, which
-# install-theme.sh (cykler-caelestia/plugins) leaves world-writable for exactly this.
+# install-theme.sh (novae-dots/plugins) leaves world-writable for exactly this.
 #
 # the shell's scheme is plain json (state/caelestia/scheme.json), so unlike
 # lucid's version of this script there is nothing to ask the running shell:
@@ -64,8 +64,8 @@ if [[ -z $THEME || ! -f "$DIR/theme.conf" ]]; then
     exit 0
 fi
 
-# ours, or somebody else's
-if ! grep -qs '^Theme-Id=cykler-caelestia$\|^Name=cykler-caelestia$' "$DIR/metadata.desktop"; then
+# ours (under the old name too, until the theme is next installed), or somebody else's
+if ! grep -qs '^Theme-Id=novae$\|^Name=novae$\|^Name=cykler-caelestia$' "$DIR/metadata.desktop"; then
     [[ $CHECK -eq 1 ]] && echo "other $THEME"
     exit 0
 fi

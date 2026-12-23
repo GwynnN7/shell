@@ -21,12 +21,18 @@ DATA_DIR="${PREFIX}/share"
 CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/xdg-desktop-portal"
 CONFIG_FILE="${CONFIG_DIR}/portals.conf"
 BACKUP_FILE="${CONFIG_DIR}/portals.conf.bak-wormhole"
-SOURCE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/cykler-caelestia/wormhole"
+SOURCE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/novae/wormhole"
+# a checkout made before the project was renamed from cykler-caelestia is still used
+OLD_SOURCE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/cykler-caelestia/wormhole"
+if [[ ! -e $SOURCE_DIR && -d $OLD_SOURCE_DIR/.git ]]; then
+    SOURCE_DIR="$OLD_SOURCE_DIR"
+fi
 BUILD_DIR="${SOURCE_DIR}/build"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORTAL_FIX_PATCH="${SCRIPT_DIR}/wormhole-wallpaper-fix.patch"
 WORMHOLE_BIN="${BIN_DIR}/wormhole"
-MARKER="# Written by cykler-caelestia for AstraSuite/Wormhole"
+MARKER="# Written by novae for AstraSuite/Wormhole"
+OLD_MARKER="# Written by cykler-caelestia for AstraSuite/Wormhole"
 
 say() {
     printf '==> %s\n' "$*"
@@ -121,7 +127,7 @@ disable_portal() {
         systemctl --user stop xdg-desktop-portal-wormhole.service 2>/dev/null || true
     fi
     [[ -f $CONFIG_FILE ]] || return 0
-    grep -qF "$MARKER" "$CONFIG_FILE" || return 0
+    grep -qF -e "$MARKER" -e "$OLD_MARKER" "$CONFIG_FILE" || return 0
     if [[ -f $BACKUP_FILE ]]; then
         mv "$BACKUP_FILE" "$CONFIG_FILE"
     else

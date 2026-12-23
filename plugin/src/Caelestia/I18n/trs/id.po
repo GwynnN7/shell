@@ -1853,8 +1853,8 @@ msgid "up %1"
 msgstr "naik %1"
 
 #: modules/dashboard/Media.qml modules/dashboard/media/MediaSource.qml
-msgid "Caelestia player"
-msgstr "Caelestia player"
+msgid "Novae player"
+msgstr "Novae player"
 
 #: modules/dashboard/Media.qml
 msgctxt "no media players active"
@@ -8087,8 +8087,8 @@ msgid "Optional - only to use your own Discord application"
 msgstr "Opsional - hanya untuk menggunakan aplikasi Discord Anda sendiri"
 
 #: modules/nexus/pages/services/DiscordPage.qml
-msgid "Bundled Caelestia application"
-msgstr "Aplikasi Caelestia Bundled"
+msgid "Bundled Novae application"
+msgstr "Aplikasi Novae Bundled"
 
 #: modules/nexus/pages/services/NotificationSourcesPage.qml modules/nexus/pages/services/NotificationsPage.qml modules/nexus/SettingsIndex.qml
 msgid "Notification sources"
@@ -8272,8 +8272,8 @@ msgid "Repo update available"
 msgstr "Tersedia pemutakhiran repo"
 
 #: modules/nexus/pages/services/NotificationsPage.qml modules/nexus/SettingsIndex.qml
-msgid "New commit on cykler-caelestia/shell"
-msgstr "Komit baru pada cykler-caelestia / shell"
+msgid "New commit on novae-dots/shell"
+msgstr "Komit baru pada novae-dots / shell"
 
 #: modules/nexus/pages/ServicesPage.qml
 msgctxt "lyrics backend"
@@ -8592,8 +8592,8 @@ msgstr "Kembali ke %1 (%2)?"
 
 #: modules/nexus/pages/UpdatesPage.qml
 #, qt-format
-msgid "This will restore Btrfs snapshot #%1 and any saved Caelestia configuration backup. A reboot will be required afterwards."
-msgstr "Ini akan mengembalikan Btrfs snapshot #%1 dan semua cadangan konfigurasi Caelestia yang disimpan. Sebuah reboot akan diperlukan setelah itu."
+msgid "This will restore Btrfs snapshot #%1 and any saved Novae configuration backup. A reboot will be required afterwards."
+msgstr "Ini akan mengembalikan Btrfs snapshot #%1 dan semua cadangan konfigurasi Novae yang disimpan. Sebuah reboot akan diperlukan setelah itu."
 
 #: modules/nexus/pages/UpdatesPage.qml
 msgid "This will restore the saved ~/.config/caelestia backup from this restore point."

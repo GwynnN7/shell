@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# login-screen.sh — installs and removes cykler-caelestia's SDDM login screen, which lives in
-# cykler-caelestia/plugins. Driven by the Login screen plugin (services/LoginScreen.qml).
+# login-screen.sh — installs and removes novae's SDDM login screen, which lives in
+# novae-dots/plugins. Driven by the Login screen plugin (services/LoginScreen.qml).
 #
 # The theme is fetched into the same checkout the dotfiles installer uses, as this account. The
 # part that needs root (sddm itself, the theme under /usr/share and its /etc files) runs through
@@ -18,19 +18,27 @@
 
 set -euo pipefail
 
-REPO_URL="${CAELESTIA_PLUGINS_URL:-https://github.com/cykler-caelestia/plugins.git}"
-PLUGINS_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/cykler-caelestia/plugins"
-THEME_DIR=/usr/share/sddm/themes/cykler-caelestia
+REPO_URL="${CAELESTIA_PLUGINS_URL:-https://github.com/novae-dots/plugins.git}"
+DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
+PLUGINS_DIR="$DATA_HOME/novae/plugins"
+# a checkout made before the project was renamed from cykler-caelestia is still used
+if [[ ! -d $PLUGINS_DIR/.git && -d $DATA_HOME/cykler-caelestia/plugins/.git ]]; then
+    PLUGINS_DIR="$DATA_HOME/cykler-caelestia/plugins"
+fi
+THEME_DIR=/usr/share/sddm/themes/novae
+OLD_THEME_DIR=/usr/share/sddm/themes/cykler-caelestia
 CONF_D=/etc/sddm.conf.d
-THEME_CONF="$CONF_D/zz-cykler-caelestia.conf"
+THEME_CONF="$CONF_D/zz-novae.conf"
+OLD_THEME_CONF="$CONF_D/zz-cykler-caelestia.conf"
 GREETER_CONF="$CONF_D/caelestia-greeter.conf"
 PAM_SDDM=/etc/pam.d/sddm
 NET_UNIT=/etc/systemd/system/caelestia-sddm-net.service
 NET_TIMER=/etc/systemd/system/caelestia-sddm-net.timer
 SELF="$(realpath "${BASH_SOURCE[0]}")"
 SYNC="$(dirname "$SELF")/../sddm/sync-sddm.sh"
-FP_BEGIN="# >>> cykler-caelestia: fingerprint login"
-FP_END="# <<< cykler-caelestia: fingerprint login"
+# extended regexes: either name the block has been written under
+FP_BEGIN="# >>> (novae|cykler-caelestia): fingerprint login"
+FP_END="# <<< (novae|cykler-caelestia): fingerprint login"
 
 say() {
     printf '==> %s\n' "$*"
@@ -46,15 +54,15 @@ have() {
 }
 
 theme_installed() {
-    [[ -f $THEME_DIR/Main.qml ]]
+    [[ -f $THEME_DIR/Main.qml || -f $OLD_THEME_DIR/Main.qml ]]
 }
 
 theme_current() {
-    grep -qs '^[[:space:]]*Current=cykler-caelestia[[:space:]]*$' "$THEME_CONF"
+    grep -Eqs '^[[:space:]]*Current=(novae|cykler-caelestia)[[:space:]]*$' "$THEME_CONF" "$OLD_THEME_CONF"
 }
 
 fingerprint_on() {
-    grep -qs "^$FP_BEGIN" "$PAM_SDDM"
+    grep -Eqs "^$FP_BEGIN" "$PAM_SDDM"
 }
 
 fingerprint_available() {
@@ -93,11 +101,11 @@ status() {
 fetch() {
     have git || fail "git is needed to fetch the login screen"
     if [[ -d $PLUGINS_DIR/.git ]]; then
-        say "Updating the theme from cykler-caelestia/plugins"
+        say "Updating the theme from novae-dots/plugins"
         git -C "$PLUGINS_DIR" pull --ff-only --quiet ||
             say "Could not update $PLUGINS_DIR; using the copy already there"
     else
-        say "Fetching the theme from cykler-caelestia/plugins"
+        say "Fetching the theme from novae-dots/plugins"
         mkdir -p "$(dirname "$PLUGINS_DIR")"
         git clone --depth 1 --quiet "$REPO_URL" "$PLUGINS_DIR" || fail "Could not fetch $REPO_URL"
     fi
@@ -178,8 +186,8 @@ root_install() {
 root_remove() {
     [[ $EUID -eq 0 ]] || fail "--root-remove runs as root, through pkexec"
 
-    if [[ -f $PAM_SDDM ]] && grep -qs "^$FP_BEGIN" "$PAM_SDDM"; then
-        sed -i "/^$FP_BEGIN/,/^$FP_END/d" "$PAM_SDDM"
+    if [[ -f $PAM_SDDM ]] && grep -Eqs "^$FP_BEGIN" "$PAM_SDDM"; then
+        sed -Ei "/^$FP_BEGIN/,/^$FP_END/d" "$PAM_SDDM"
         say "Took the fingerprint login out of $PAM_SDDM"
     fi
 
@@ -189,12 +197,12 @@ root_remove() {
         have systemctl && systemctl daemon-reload || true
     fi
 
-    rm -f "$THEME_CONF"
+    rm -f "$THEME_CONF" "$OLD_THEME_CONF"
     # only the copy install-theme.sh wrote; a GreeterEnvironment someone set by hand stays
-    if grep -qs "written by cykler-caelestia's install-theme.sh" "$GREETER_CONF"; then
+    if grep -Eqs "written by (novae|cykler-caelestia)'s install-theme.sh" "$GREETER_CONF"; then
         rm -f "$GREETER_CONF"
     fi
-    rm -rf "$THEME_DIR"
+    rm -rf "$THEME_DIR" "$OLD_THEME_DIR"
     say "Removed the login screen. sddm itself is still installed and shows its own theme."
 }
 

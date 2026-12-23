@@ -1,4 +1,4 @@
-<h1 align=center>cykler-caelestia</h1>
+<h1 align=center>novae</h1>
 
 <div align=center>
 
@@ -8,11 +8,11 @@ https://github.com/user-attachments/assets/83bc3015-1b8b-4b44-988c-f8a59c1dafeb
 
 **[▶ Watch the full showcase](https://cykler.dev/projects/caelestia)**
 
-![GitHub last commit](https://img.shields.io/github/last-commit/cykler-caelestia/shell?style=flat-square&labelColor=101418&color=9ccbfb)
-![GitHub release](https://img.shields.io/github/v/release/cykler-caelestia/shell?style=flat-square&labelColor=101418&color=9ccbfb)
-![GitHub issues](https://img.shields.io/github/issues/cykler-caelestia/shell?style=flat-square&labelColor=101418&color=9ccbfb)
-![GitHub repo size](https://img.shields.io/github/repo-size/cykler-caelestia/shell?style=flat-square&labelColor=101418&color=9ccbfb)
-![GitHub license](https://img.shields.io/github/license/cykler-caelestia/shell?style=flat-square&labelColor=101418&color=9ccbfb)
+![GitHub last commit](https://img.shields.io/github/last-commit/novae-dots/shell?style=flat-square&labelColor=101418&color=9ccbfb)
+![GitHub release](https://img.shields.io/github/v/release/novae-dots/shell?style=flat-square&labelColor=101418&color=9ccbfb)
+![GitHub issues](https://img.shields.io/github/issues/novae-dots/shell?style=flat-square&labelColor=101418&color=9ccbfb)
+![GitHub repo size](https://img.shields.io/github/repo-size/novae-dots/shell?style=flat-square&labelColor=101418&color=9ccbfb)
+![GitHub license](https://img.shields.io/github/license/novae-dots/shell?style=flat-square&labelColor=101418&color=9ccbfb)
 [![Discord](https://img.shields.io/discord/1226845772159651880?style=flat-square&labelColor=101418&color=9ccbfb&logo=discord&logoColor=white&label=discord)](https://discord.gg/vYSmgeASsm)
 
 </div>
@@ -20,7 +20,7 @@ https://github.com/user-attachments/assets/83bc3015-1b8b-4b44-988c-f8a59c1dafeb
 > [!WARNING]
 > **Optimised for our systems first.** The fork is built and tested around our own setups, but
 > it should work on most other systems. If you run into an error, please open an
-> [issue](https://github.com/cykler-caelestia/shell/issues).
+> [issue](https://github.com/novae-dots/shell/issues).
 
 <details open>
 <summary><h2>Showcase</h2></summary>
@@ -53,7 +53,7 @@ are grouped by area below.
 | Feature | What it does | Where | Demo |
 |---|---|---|---|
 | **Lock screen editor** | Build your own lock screen: drag, resize and restyle any element, or start from 37 presets | *Nexus → Lock screen* | [▶](https://cykler.dev/caelestia/demos/lock-screen) |
-| **SDDM login theme** | A login screen in the shell's colours, with Wi-Fi, battery and a power menu | [plugins](https://github.com/cykler-caelestia/plugins) | [▶](https://cykler.dev/caelestia/demos/login-screen) |
+| **SDDM login theme** | A login screen in the shell's colours, with Wi-Fi, battery and a power menu | [plugins](https://github.com/novae-dots/plugins) | [▶](https://cykler.dev/caelestia/demos/login-screen) |
 | **Polkit agent** | Password prompts for privileged actions in the shell instead of the GNOME dialog | *Whole session* | [▶](https://cykler.dev/caelestia/demos/polkit) |
 
 ### Desktop & widgets
@@ -136,7 +136,7 @@ are grouped by area below.
 |---|---|---|---|
 | **Updates page** | Update the shell and your system packages on pacman or dnf, with Snapper restore points | *Nexus → Updates* | [▶](https://cykler.dev/caelestia/demos/updates) |
 | **Screen time** | App and site usage by hour, day and week, and what each app costs the battery, on a page of its own | *Nexus → Screen time* (a plugin) | - |
-| **Graphical installer** | Install the shell, its add-ons, the login theme and a few everyday apps from a window | `./install.sh --gui` in [dotfiles](https://github.com/cykler-caelestia/dotfiles) | [▶](https://cykler.dev/caelestia/demos/installer) |
+| **Graphical installer** | Install the shell, its add-ons, the login theme and a few everyday apps from a window | `./install.sh --gui` in [dotfiles](https://github.com/novae-dots/dotfiles) | [▶](https://cykler.dev/caelestia/demos/installer) |
 | **Keybinds page** | Every keybind, grouped and searchable, and editable in place | *Nexus → Keybinds* | [▶](https://cykler.dev/caelestia/demos/keybinds) |
 | **Shell assets page** | Change the logo, gifs, placeholder images and profile picture | *Nexus → Shell assets* | [▶](https://cykler.dev/caelestia/demos/shell-assets) |
 | **Dashboard performance** | One combined resource graph, plus a sortable process list | *Dashboard → Performance* | [▶](https://cykler.dev/caelestia/demos/dashboard) [▶](https://cykler.dev/caelestia/demos/process-list) |
@@ -186,10 +186,10 @@ its own settings.
 <summary><h2>Installation</h2></summary>
 
 > **Note:** This repo is the shell on its own. To install it together with the CLI, the Hyprland
-> config and the app themes, use [cykler-caelestia/dotfiles](https://github.com/cykler-caelestia/dotfiles):
+> config and the app themes, use [novae-dots/dotfiles](https://github.com/novae-dots/dotfiles):
 >
 > ```sh
-> curl -fsSL https://raw.githubusercontent.com/cykler-caelestia/dotfiles/main/bootstrap.sh | bash
+> curl -fsSL https://raw.githubusercontent.com/novae-dots/dotfiles/main/bootstrap.sh | bash
 > ```
 
 **Supported systems:** Arch Linux and its derivatives (CachyOS, EndeavourOS and the rest of the Arch
@@ -198,12 +198,12 @@ family) and Fedora 45 or newer, running Hyprland on Wayland, and the flake kept 
 ### Building the shell alone
 
 The dotfiles installer's `install-deps.sh` installs everything the build needs, including
-[caelestia-lib](https://github.com/cykler-caelestia/lib), the C++ library the shell and the CLI are
+[caelestia-lib](https://github.com/novae-dots/lib), the C++ library the shell and the CLI are
 built on. Build and install that first if you are setting things up by hand. With those in place:
 
 ```sh
-git clone https://github.com/cykler-caelestia/shell.git cykler-caelestia
-cd cykler-caelestia
+git clone https://github.com/novae-dots/shell.git novae
+cd novae
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
 cmake --build build
 sudo cmake --install build
@@ -241,7 +241,7 @@ Optional dependencies:
 Nix users can try the upstream flake that this fork keeps (although we haven't tested it ourselves):
 
 ```sh
-nix run github:cykler-caelestia/shell#with-cli
+nix run github:novae-dots/shell#with-cli
 ```
 
 ### Keeping up to date
@@ -262,12 +262,12 @@ This fork is only worth anything because of the people below.
   [@soramanew](https://github.com/soramanew) and the upstream contributors. Everything here is their
   work with our additions on top.
 - **[imnuclr](https://github.com/imnuclr)** - being the co-developer of this project and helping lots especially with the visuals and UI.
-- **Battery power management** - based on [PR #1](https://github.com/cykler-caelestia/shell/pull/1) by [@PixelKhaos](https://github.com/PixelKhaos).
+- **Battery power management** - based on [PR #1](https://github.com/novae-dots/shell/pull/1) by [@PixelKhaos](https://github.com/PixelKhaos).
 - **Displays page** - based on [PR #1629](https://github.com/caelestia-dots/shell/pull/1629) by
   [@devalentineomonya](https://github.com/devalentineomonya).
-- **KDE-Connect card** - based on [PR #4](https://github.com/cykler-caelestia/shell/pull/4) by
+- **KDE-Connect card** - based on [PR #4](https://github.com/novae-dots/shell/pull/4) by
   [@Mestane](https://github.com/Mestane).
-- **Clipboard history** - from [PR #55](https://github.com/cykler-caelestia/shell/pull/55) by
+- **Clipboard history** - from [PR #55](https://github.com/novae-dots/shell/pull/55) by
   [@obedjoshua](https://github.com/obedjoshua).
 - **workspace preview** and **proccess list** - based on [caelestia](https://github.com/luca-saggese/caelestia) by [@luca-saggese](https://github.com/luca-saggese)
 - **Widgets Inspiration** - based on [lucid](https://github.com/Sn3akyy1/lucid) by [@Sn3akyy1](https://github.com/Sn3akyy1)
@@ -282,4 +282,4 @@ GPL-3.0, inherited from [upstream](https://github.com/caelestia-dots/shell).
 
 ## Star history
 
-[![Star History Chart](https://api.star-history.com/svg?repos=cykler-caelestia/shell&type=Date)](https://star-history.com/#cykler-caelestia/shell&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=novae-dots/shell&type=Date)](https://star-history.com/#novae-dots/shell&Date)

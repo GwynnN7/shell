@@ -122,7 +122,7 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: Tr.tr("%1 · Built into cykler-caelestia").arg(PluginCatalog.categoryName(root.plugin.category))
+                            text: Tr.tr("%1 · Built into novae").arg(PluginCatalog.categoryName(root.plugin.category))
                             color: Colours.palette.outline
                             font: Tokens.font.label.medium
                         }
