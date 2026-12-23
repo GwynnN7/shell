@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Models
@@ -30,6 +31,7 @@ StyledRect {
     readonly property real headerSummaryOffset: -(headerHeight + summaryHeightMetrics.height) / 2
     readonly property real inset: expanded ? padding : 0
     readonly property real summaryOffset: single && !expanded ? headerSummaryOffset : inset
+    readonly property real compactBodyOffset: single ? 0 : dummySummary.width + Tokens.spacing.small
     readonly property real nonAnimHeight: {
         if (!expanded)
             return summaryHeightMetrics.height;
@@ -124,15 +126,14 @@ StyledRect {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: root.inset + (root.single ? 0 : dummySummary.width + Tokens.spacing.small)
+        anchors.leftMargin: root.inset + root.compactBodyOffset
         anchors.topMargin: root.single && root.expanded ? summary.implicitHeight + expandedContent.anchors.topMargin : root.inset
 
         sourceComponent: StyledText {
             animate: root.ready
-            textFormat: Text.MarkdownText
-            text: root.modelData.body.replace(/\n/g, " ")
+            textFormat: Text.RichText
+            text: CUtils.elideMarkdown(root.modelData.body, font, root.width - root.compactBodyOffset)
             color: root.critical ? Colours.palette.secondary : root.low ? Colours.palette.outline : Colours.palette.onSurfaceVariant
-            elide: Text.ElideRight
         }
 
         Behavior on anchors.leftMargin {
@@ -224,7 +225,7 @@ StyledRect {
             textFormat: Text.MarkdownText
             text: root.modelData.body.replace(/(.)\n(?!\n)/g, "$1\n\n") || Tr.tr("No body here! :/")
             color: root.critical ? Colours.palette.secondary : root.low ? Colours.palette.outline : Colours.palette.onSurfaceVariant
-            wrapMode: Text.WordWrap
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
 
             onLinkActivated: link => {
                 // NOTE(fork): through the default browser chosen in the settings rather than the system handler
