@@ -495,9 +495,10 @@ Item {
 
                             readonly property color accent: Colours.palette.primary
                             readonly property color core: Colours.palette.onSurface
-                            readonly property real sweepDuration: 650
-                            readonly property real holdUntil: sweepDuration + 150
-                            readonly property real duration: holdUntil + 800
+                            // NOTE(fork): 1.1 s in all, down from 1.6 s, mostly out of the lingering at the end
+                            readonly property real sweepDuration: 550
+                            readonly property real holdUntil: sweepDuration + 50
+                            readonly property real duration: holdUntil + 500
                             readonly property int span: lastBand - firstBand + 1
                             readonly property real reach: firstBand + span * Math.sin(Math.min(1, elapsed / sweepDuration) * Math.PI / 2)
                             readonly property real fade: Math.pow(1 - Math.max(0, elapsed - holdUntil) / (duration - holdUntil), 2)
