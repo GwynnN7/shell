@@ -34,6 +34,10 @@ Item {
 
     readonly property bool opened: screenState.session && Config.session.enabled
     readonly property alias popoutPanel: popoutPanel
+    readonly property alias reveal: motion.panelReveal
+    // NOTE(fork): the desktop shows through, blurred by the compositor (daemons/BlurController.qml).
+    // Solid while blur is off, to save power or for game mode, when it would only be hard to read
+    readonly property bool translucent: Colours.blurAvailable && Tokens.transparency.blurEnabled
     readonly property bool flipDialX: powerOrigin.x > width / 2
     readonly property bool flipDialY: powerOrigin.y < height / 2
     property matrix4x4 deformMatrix: Qt.matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -230,6 +234,12 @@ Item {
         restoreMode: Binding.RestoreBindingOrValue
     }
 
+    Binding {
+        target: root.screenState
+        property: "sessionBlur"
+        value: root.translucent && (root.opened || root.visible)
+    }
+
     MenuMotion {
         id: motion
 
@@ -302,6 +312,7 @@ Item {
             baseColour: Colours.palette.surfaceContainerLowest
             panelColour: Colours.palette.surface
             panelEdgeColour: Colours.palette.surfaceContainerHigh
+            panelOpacity: !root.translucent ? 1 : Colours.mode === Colours.Light ? 0.72 : 0.6
             optionColour: Colours.palette.surfaceContainerHigh
             twelveHour: Units.twelveHourClock
             vimKeybinds: Config.session.vimKeybinds

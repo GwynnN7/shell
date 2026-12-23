@@ -12,6 +12,8 @@ Item {
 
     required property color panelColour
     required property color panelEdgeColour
+    // Around the panel: the bar, the screen's edges and the dial's corner. Only drawn if it is set
+    property color frameColour: "transparent"
     required property color outlineColour
     required property color glowColour
     required property real unit
@@ -53,6 +55,17 @@ Item {
         scale: root.unit
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer
+
+        // Everything but the panel, which is a hole in it
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.frameColour
+            fillRule: ShapePath.OddEvenFill
+
+            PathSvg {
+                path: `M 0 0 H ${root.width / root.unit} V ${root.height / root.unit} H 0 Z ${root.outline}`
+            }
+        }
 
         ShapePath {
             strokeWidth: -1

@@ -8,6 +8,8 @@ PersistentProperties {
     property bool bar
     property bool osd
     property bool session
+    // NOTE(fork): the session menu is up and wants what is behind it blurred (daemons/BlurController.qml)
+    property bool sessionBlur
     property bool launcher
     property bool dashboard
     property bool utilities

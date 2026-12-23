@@ -59,6 +59,9 @@ StyledWindow {
     readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
 
     property color surfaceColour: Colours.tPalette.surface
+    // NOTE(fork): everything here goes as the session menu comes in, since the blur behind the menu is only
+    // of other windows and these would show through it sharp. Kept until the menu's frame can stand in for it
+    readonly property real underMenuOpacity: sessionMenu.translucent ? Math.min(1, 2 * (1 - sessionMenu.reveal)) : 1
 
     // NOTE(fork): the dot in the frame's top-right corner (border.notifBadge), shown for as long as anything is
     // left in the notification centre. Held back while a popup is up on this screen, where it would merge into the
@@ -244,6 +247,7 @@ StyledWindow {
         x: bar.insetLeft
         y: bar.insetTop - 2
         width: root.width - bar.insetLeft - bar.insetRight
+        opacity: root.underMenuOpacity
         active: GlobalConfig.plugins.lights.enabled && GlobalConfig.plugins.lights.screen && !root.hasFullscreen
 
         sourceComponent: LightString {
@@ -254,7 +258,7 @@ StyledWindow {
 
     Item {
         anchors.fill: parent
-        opacity: root.surfaceColour.a
+        opacity: root.surfaceColour.a * root.underMenuOpacity
         // The layer also makes the frame's opacity apply to all the blobs as one surface. Without it, where two blobs
         // overlap (the notch on the bar, say) the translucent colour is applied twice and shows as darker patches, so
         // it is only dropped when there is no shadow to draw and the frame is fully opaque.
@@ -458,6 +462,7 @@ StyledWindow {
     Interactions {
         id: interactions
 
+        opacity: root.underMenuOpacity
         screen: root.screen
         popouts: panels.popouts
         screenState: root.screenState
@@ -545,6 +550,7 @@ StyledWindow {
         height: d
         radius: d / 2
         visible: root.badgeProg > 0.01
+        opacity: root.underMenuOpacity
         scale: root.badgeProg
         color: Colours.palette.primary
     }

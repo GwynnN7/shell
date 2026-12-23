@@ -42,6 +42,10 @@ Singleton {
         regionToolRequested(tool, args);
     }
 
+    function anySessionBlur(): bool {
+        return states.instances.some(s => s.sessionBlur);
+    }
+
     function anySidebarOpen(): bool {
         return states.instances.some(s => s.sidebar);
     }

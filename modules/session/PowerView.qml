@@ -56,6 +56,8 @@ Item {
     property color baseColour: colours.surfaceContainerLowest
     property color panelColour: colours.surface
     property color panelEdgeColour: colours.surfaceContainerHigh
+    // NOTE(fork): how solid the panel is. Below 1 what is behind it shows through, for the compositor to blur
+    property real panelOpacity: 1
     property color optionColour: colours.surfaceContainerHigh
     property real appearanceProgress: 0
     readonly property color outlineColour: colours.outlineVariant
@@ -198,6 +200,7 @@ Item {
             anchors.fill: parent
             color: root.baseColour
             opacity: 1 - root.appearanceProgress
+            visible: root.panelOpacity === 1
         }
 
         PowerBackdrop {
@@ -214,8 +217,9 @@ Item {
             railWidth: root.railWidth
             horizontalBar: root.horizontalBar
             cornerReveal: root.cornerReveal
-            panelColour: root.panelColour
-            panelEdgeColour: root.panelEdgeColour
+            panelColour: Qt.alpha(root.panelColour, root.panelOpacity)
+            panelEdgeColour: Qt.alpha(root.panelEdgeColour, root.panelOpacity)
+            frameColour: root.panelOpacity < 1 ? root.baseColour : "transparent"
             outlineColour: root.outlineColour
             glowColour: root.glowColor
         }

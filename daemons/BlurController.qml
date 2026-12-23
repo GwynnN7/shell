@@ -9,14 +9,18 @@ Scope {
 
     property bool cooldownPending
     property real lastBaseTransparency
+    // NOTE(fork): the session menu is blurred behind even with the panels' transparency off, and is more
+    // see-through than they are, so for as long as it is up the rules are its own
+    readonly property bool sessionBlur: ShellState.anySessionBlur()
 
     // NOTE(fork): follows the effective transparency on Colours rather than the config. With blur off for power
     // saving or game mode the panels are drawn solid, and in light mode the base opacity is raised, so the alpha
     // Hyprland ignores has to match what is actually drawn
     function reloadHyprRules(): void {
         const rule = `eval hl.layer_rule({ match = { namespace = "caelestia-drawers" }, %1 = %2 })`;
-        const blur = Colours.transparency.enabled && Tokens.transparency.blurEnabled;
-        Hypr.extras.batchMessage([rule.arg("blur").arg(blur), rule.arg("ignore_alpha").arg(Math.max(0, Colours.transparency.base - 0.03))]);
+        const blur = sessionBlur || (Colours.transparency.enabled && Tokens.transparency.blurEnabled);
+        const ignoreAlpha = Math.max(0, Colours.transparency.base - 0.03);
+        Hypr.extras.batchMessage([rule.arg("blur").arg(blur), rule.arg("ignore_alpha").arg(sessionBlur ? Math.min(0.15, ignoreAlpha) : ignoreAlpha)]);
     }
 
     function requestReloadHyprRules(): void {
@@ -28,6 +32,7 @@ Scope {
         }
     }
 
+    onSessionBlurChanged: reloadHyprRules()
     Component.onCompleted: root.requestReloadHyprRules()
 
     // NOTE(fork): the shell's own blur goes with the power settings and game mode, and with it the panels'
