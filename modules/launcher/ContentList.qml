@@ -22,8 +22,15 @@ Item {
     required property int rounding
 
     readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property var currentList: showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
-    property string animState: showWallpapers ? "wallpapers" : "apps"
+    // NOTE(fork): ">emoji" (or ">emojis"), on its own or with a search after it
+    readonly property bool showEmojis: {
+        if (screenState.launcherClipboardMode)
+            return false;
+        const text = search.text;
+        return [`${GlobalConfig.launcher.actionPrefix}emoji`, `${GlobalConfig.launcher.actionPrefix}emojis`].some(p => text === p || text.startsWith(`${p} `));
+    }
+    readonly property var currentList: showEmojis ? emojiPicker.item : showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
+    property string animState: showEmojis ? "emoji" : showWallpapers ? "wallpapers" : "apps"
 
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
@@ -54,8 +61,23 @@ Item {
                 root.implicitHeight: (wallpaperList.item?.implicitHeight ?? 0) > 0 ? wallpaperList.item.implicitHeight : root.Tokens.sizes.launcher.wallpaperHeight
                 wallpaperList.active: true
             }
+        },
+        State {
+            name: "emoji"
+
+            PropertyChanges {
+                root.implicitWidth: 680
+                root.implicitHeight: Math.min(root.maxHeight, 510)
+                emojiPicker.active: true
+            }
         }
     ]
+
+    // Typed out of the emoji picker: the shortcut opens it again rather than closing the launcher
+    onShowEmojisChanged: {
+        if (!showEmojis)
+            screenState.launcherEmojiMode = false;
+    }
 
     Behavior on animState {
         SequentialAnimation {
@@ -87,6 +109,20 @@ Item {
         sourceComponent: AppList {
             objectName: "launcherAppList"
 
+            search: root.search
+            screenState: root.screenState
+        }
+    }
+
+    Loader {
+        id: emojiPicker
+
+        active: false
+        asynchronous: true
+        anchors.fill: parent
+
+        sourceComponent: EmojiPicker {
+            objectName: "launcherEmojiPicker"
             search: root.search
             screenState: root.screenState
         }
@@ -180,8 +216,11 @@ Item {
     Row {
         id: empty
 
-        opacity: root.currentList?.count === 0 ? 1 : 0
-        scale: root.currentList?.count === 0 ? 1 : 0.5
+        // The emoji picker says so itself
+        readonly property bool shown: !root.showEmojis && root.currentList?.count === 0
+
+        opacity: shown ? 1 : 0
+        scale: shown ? 1 : 0.5
 
         spacing: Tokens.spacing.medium
         padding: Tokens.padding.large

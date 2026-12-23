@@ -21,7 +21,6 @@ StyledListView {
     // Latch clip mode while closing so the list does not flip back to apps mid-animation
     property bool closingClip
     property int savedClipIndex: 0
-    property string lastState
 
     readonly property int maxVisibleRows: Config.launcher.maxShown
     readonly property string requestedState: stateForText(search.text)
@@ -62,9 +61,6 @@ StyledListView {
             if (text === `${prefix}b` || text.startsWith(`${prefix}b `))
                 return "browser";
 
-            if (text === `${prefix}emoji` || text.startsWith(`${prefix}emoji `))
-                return "emoji";
-
             return "actions";
         }
 
@@ -85,9 +81,6 @@ StyledListView {
             return SSH.search(text);
         case "browser":
             return [0];
-        case "emoji":
-            Emoji.query = text;
-            return [];
         case "clip": {
             if (screenState.launcherClipboardMode) {
                 Clipboard.search = text;
@@ -138,16 +131,10 @@ StyledListView {
     state: screenState.launcher ? requestedState : displayState
 
     onStateChanged: {
-        // Typed out of the emoji picker: the shortcut opens it again rather than closing the launcher
-        if (lastState === "emoji" && state !== "emoji")
-            screenState.launcherEmojiMode = false;
-        lastState = state;
         if (state === "gpu")
             Supergfxctl.reload();
         else if (state === "ssh")
             SSH.reload();
-        else if (state === "emoji")
-            Emoji.reload();
         else if (state === "clip")
             root.currentIndex = 0;
     }
@@ -210,14 +197,6 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: browserItem
-            }
-        },
-        State {
-            name: "emoji"
-
-            PropertyChanges {
-                root.model: Emoji.results
-                root.delegate: emojiItem
             }
         }
     ]
@@ -399,14 +378,6 @@ StyledListView {
         }
     }
 
-    Component {
-        id: emojiItem
-
-        EmojiItem {
-            list: root
-        }
-    }
-
     Connections {
         function onModelAboutToBeReset() {
             root.savedClipIndex = Math.max(0, root.currentIndex);
@@ -419,16 +390,6 @@ StyledListView {
 
         enabled: root.state === "clip"
         target: Clipboard.model
-    }
-
-    // The emoji picker's own model is laid out afresh on each search: start back at the top
-    Connections {
-        function onResultsChanged() {
-            root.currentIndex = 0;
-        }
-
-        enabled: root.state === "emoji"
-        target: Emoji
     }
 
     Connections {

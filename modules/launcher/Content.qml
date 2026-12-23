@@ -4,7 +4,6 @@ import QtQuick
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
-import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -90,6 +89,10 @@ Item {
         }
 
         onAccepted: {
+            // Return in the emoji picker is taken in Keys.onPressed below, for the shift that pastes
+            if (list.showEmojis)
+                return;
+
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
@@ -109,12 +112,29 @@ Item {
             }
         }
 
-        Keys.onUpPressed: list.currentList?.decrementCurrentIndex()
-        Keys.onDownPressed: list.currentList?.incrementCurrentIndex()
+        Keys.onUpPressed: list.showEmojis ? list.currentList?.moveRows(-1) : list.currentList?.decrementCurrentIndex()
+        Keys.onDownPressed: list.showEmojis ? list.currentList?.moveRows(1) : list.currentList?.incrementCurrentIndex()
 
         Keys.onEscapePressed: root.screenState.launcher = false
 
         Keys.onPressed: event => {
+            // NOTE(fork): the emoji picker is a grid: left, right and tab step through it, return
+            // copies and shift+return pastes. Modified arrows still move the caret
+            if (list.showEmojis) {
+                const picker = list.currentList;
+                const plain = !(event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                    picker?.activate(!!(event.modifiers & Qt.ShiftModifier));
+                else if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Left && plain))
+                    picker?.decrementCurrentIndex();
+                else if (event.key === Qt.Key_Tab || (event.key === Qt.Key_Right && plain))
+                    picker?.incrementCurrentIndex();
+                else
+                    event.accepted = false;
+                if (event.accepted)
+                    return;
+            }
+
             if (list.currentList?.state === "clip") {
                 const currentItem = list.currentList?.currentItem;
                 if (event.key === Qt.Key_Delete) {
