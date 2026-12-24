@@ -15,6 +15,9 @@ PersistentProperties {
     property bool utilities
     property bool sidebar
     property bool overview
+    // NOTE(fork): Alt+Tab is cycling through the windows in the overview, and the address of the one
+    // it is on (see modules/switcher/Switcher.qml). Empty when it is not
+    property string switchPick
     // The phone whose storage the sidebar is browsing, empty while its tabs are showing. The file
     // explorer takes the card over rather than having a panel of its own (see
     // modules/notifpopout/Content.qml), and only for as long as the sidebar stays open
@@ -72,6 +75,11 @@ PersistentProperties {
     signal deskDragDropped
     // Asks the overview to turn its page (-1 back, 1 forward), for the swipe gestures
     signal overviewPageRequested(int delta)
+    // NOTE(fork): from the overview back to the switcher: the pointer or the arrow keys moved the pick,
+    // or Enter took it
+    signal switchPointed(string address)
+    signal switchStepped(int delta)
+    signal switchAccepted
 
     onLauncherChanged: {
         if (!root.launcher) {

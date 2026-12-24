@@ -1,12 +1,14 @@
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import qs.components
 import qs.components.misc
 import qs.services
 
-// NOTE(fork): Alt+Tab. A row of windows with a live picture of each; Tab (or Shift+Tab) moves the
-// pick for as long as Alt is held, and letting go of Alt switches to it. Enter or a click does too,
-// and Escape leaves the focus alone.
+// NOTE(fork): Alt+Tab. Opens the workspace overview with the picked window lit up in it; Tab (or
+// Shift+Tab) moves the pick for as long as Alt is held, and letting go of Alt switches to it. Enter
+// or a click does too, and Escape leaves the focus alone. With the overview turned off, a row of
+// windows with a live picture of each stands in for it (SwitcherWindow.qml).
 //
 // The keybinds themselves are made in services/Hypr.qml, so it works without editing the Hyprland
 // config. The release of Alt is one of them rather than a key the window listens for: a quick tap
@@ -18,7 +20,9 @@ Scope {
     // the cycle lands on the window used before this one
     property var recent: []
     property bool open
-    // The monitor the switcher is on, empty while it is closed
+    // The screen whose overview is showing the pick, or null while the row of windows is
+    property ScreenState overviewState: null
+    // The monitor the row of windows is on, empty while it is closed or the overview is used
     property string monitorName
     // Where the pick is, as a place in `windows`
     property int index: 0
@@ -26,7 +30,8 @@ Scope {
     // Every window there is, the last used first. Hyprland's own history orders the ones not used since
     // the shell started, as nothing is noted before the focus first moves
     readonly property var windows: {
-        const all = Hypr.toplevels.values.filter(t => !Hypr.isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags));
+        // The overview has no tile for a special workspace, so there would be nothing to light up
+        const all = Hypr.toplevels.values.filter(t => !Hypr.isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags) && (!root.overviewState || (t.workspace?.id ?? -1) > 0));
         all.sort((a, b) => (a.lastIpcObject?.focusHistoryID ?? 999) - (b.lastIpcObject?.focusHistoryID ?? 999));
         const left = new Map(all.map(t => [t.address, t]));
         const ordered = [];
@@ -59,10 +64,20 @@ Scope {
     // a single press and let go goes to the window used before this one
     function begin(delta: int): void {
         root.noteActive();
-        root.monitorName = Hypr.focusedMonitor?.name ?? "";
+        const monitor = Hypr.focusedMonitor;
+        root.overviewState = GlobalConfig.forScreen(monitor?.name ?? "").overview.enabled ? ShellState.forActive() : null;
+        root.monitorName = root.overviewState ? "" : monitor?.name ?? "";
         root.open = true;
-        root.index = 0;
+        // From the focused window, or from just before the first where that one is not listed or there
+        // is none. Which one it is is not known until the focus first moves after the shell starts, so
+        // until then the last used one counts if it is on the workspace in view
+        const first = root.windows[0];
+        const active = Hypr.activeToplevel?.address ?? "";
+        const listed = active !== "" ? first?.address === active : first?.workspace?.id === monitor?.activeWorkspace?.id;
+        root.index = listed || delta < 0 ? 0 : -1;
         root.step(delta);
+        if (root.overviewState)
+            showTimer.restart();
     }
 
     function step(delta: int): void {
@@ -98,9 +113,23 @@ Scope {
     }
 
     function close(): void {
+        const state = root.overviewState;
+        showTimer.stop();
         root.open = false;
         root.monitorName = "";
+        root.overviewState = null;
+        if (state) {
+            state.switchPick = "";
+            state.overview = false;
+        }
     }
+
+    function showPick(): void {
+        if (root.open && root.overviewState && !showTimer.running)
+            root.overviewState.switchPick = root.chosen?.address ?? "";
+    }
+
+    onChosenChanged: root.showPick()
 
     Component.onCompleted: root.noteActive()
 
@@ -111,6 +140,42 @@ Scope {
         }
 
         target: Hypr
+    }
+
+    // A quick tap only means the last window, so the overview is not opened just to be shut again
+    Timer {
+        id: showTimer
+
+        interval: 120
+        onTriggered: {
+            root.showPick();
+            if (root.overviewState)
+                root.overviewState.overview = true;
+        }
+    }
+
+    Connections {
+        // Closed by anything else (Escape, a click, a swipe): that is the end of the switching too
+        function onOverviewChanged(): void {
+            if (!root.overviewState?.overview && !showTimer.running)
+                root.close();
+        }
+
+        function onSwitchPointed(address: string): void {
+            const place = root.windows.findIndex(t => t.address === address);
+            if (place >= 0)
+                root.index = place;
+        }
+
+        function onSwitchStepped(delta: int): void {
+            root.step(delta);
+        }
+
+        function onSwitchAccepted(): void {
+            root.commit();
+        }
+
+        target: root.overviewState
     }
 
     // qmllint disable unresolved-type

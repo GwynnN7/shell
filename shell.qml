@@ -99,7 +99,7 @@ ShellRoot {
     ForceQuit {}
     NotifPopout {}
     Overview {}
-    // NOTE(fork): Alt+Tab, a row of live window pictures; see modules/switcher
+    // NOTE(fork): Alt+Tab, picking a window in the overview; see modules/switcher
     Switcher {}
     TodoPopout {}
     NotepadPopout {}

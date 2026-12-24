@@ -147,6 +147,12 @@ Item {
 
     property point lastScene
 
+    // NOTE(fork): Alt+Tab is moving through the windows (see modules/switcher/Switcher.qml)
+    readonly property bool switching: root.screenState.switchPick !== ""
+    // Where the pointer was when the switching began. One left lying where a window comes up is not
+    // pointing at it, so it only picks once it has been moved
+    property var restingAt: null
+
     // NOTE(fork): the panel slides out of the left edge, the way the dashboard comes down out of
     // the top: it grows out from beside the bar (or the frame, where the bar is elsewhere) with its
     // content riding on its leading edge, and lets go of the edge to glide into the middle of the
@@ -173,6 +179,32 @@ Item {
     readonly property real gapSlack: Math.max(Config.border.rounding, Tokens.rounding.extraLarge) + Config.border.thickness
     readonly property bool besideBarGap: !!root.barRef?.middleHidden && panel.y >= root.barRef.middleStart - root.gapSlack && panel.y + panel.height <= root.barRef.middleEnd + root.gapSlack
     readonly property real edgeX: !root.barRef?.onLeft ? Config.border.thickness : root.besideBarGap ? root.barRef.borderThickness : root.barRef.contentThickness
+
+    // Turns to the workspace the picked window is on
+    function followPick(): void {
+        if (!root.switching)
+            return;
+        const client = Hypr.toplevels.values.find(t => t.address === root.screenState.switchPick);
+        const i = root.workspaceIds.indexOf(client?.workspace?.id ?? -1);
+        if (i >= 0)
+            root.select(i);
+    }
+
+    function pointerMovedOver(tile: var, at: point): void {
+        if (!root.switching) {
+            root.selectedId = tile.wsId;
+            return;
+        }
+        if (!root.restingAt) {
+            root.restingAt = at;
+            return;
+        }
+        if (Math.hypot(at.x - root.restingAt.x, at.y - root.restingAt.y) <= 4)
+            return;
+        const client = tile.windowAt(null, at.x, at.y);
+        if (client)
+            root.screenState.switchPointed(client.address);
+    }
 
     function close(): void {
         root.screenState.overview = false;
@@ -488,6 +520,8 @@ Item {
 
     focus: true
 
+    onSwitchingChanged: root.restingAt = null
+
     Component.onCompleted: root.resetSelection()
 
     // The list changes as windows come and go; keep the selection on its workspace, or fall
@@ -532,6 +566,24 @@ Item {
             root.shiftHeld = true;
             root.updateDrag(root.lastScene.x, root.lastScene.y);
             return;
+        }
+
+        if (root.switching) {
+            switch (event.key) {
+            case Qt.Key_Left:
+            case Qt.Key_Up:
+                root.screenState.switchStepped(-1);
+                return;
+            case Qt.Key_Right:
+            case Qt.Key_Down:
+                root.screenState.switchStepped(1);
+                return;
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                root.screenState.switchAccepted();
+                return;
+            }
         }
 
         switch (event.key) {
@@ -628,8 +680,13 @@ Item {
             root.pending = null;
             if (root.screenState.overview) {
                 root.resetSelection();
+                root.followPick();
                 root.forceActiveFocus();
             }
+        }
+
+        function onSwitchPickChanged(): void {
+            root.followPick();
         }
 
         function onOverviewPageRequested(delta: int): void {
@@ -831,7 +888,7 @@ Item {
                                 cardHeight: root.cardHeight
                                 fallbackUsable: root.usable
                                 screenState: root.screenState
-                                onPointerMoved: root.selectedId = modelData
+                                onPointerMoved: at => root.pointerMovedOver(tile, at)
                                 onWindowGrabbed: (card, gx, gy) => {
                                     const at = card.mapToItem(root, gx, gy);
                                     root.pending = {

@@ -173,7 +173,7 @@ Plugins are installed and removed in *Nexus → Plugins*, where each one also ha
 - **Sidebar options**: full height, reveal on hover, swipe back through tabs and close when the pointer leaves
 - **Screen recording** in three clip sizes, and a **VPN toggle** in the utilities card
 - **Dark mode and night light** toggles in the utilities card
-- **Window switcher**: Alt+Tab through every window with a live picture of each, outlined where the pick will go
+- **Window switcher**: Alt+Tab through every window in the workspace overview, with the pick lit up, and let go of Alt to switch to it
 - **Window rescue**: windows that end up entirely off-screen are brought back
 - **Floating mode**: per workspace or for all of them at once
 - **Photos widget**: rotate a photo or pin one as the card

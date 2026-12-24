@@ -35,6 +35,8 @@ ClippingRectangle {
     // NOTE(fork): another window is being dragged over this one and would be put beside it on this
     // side (l/r/u/d), the way a Super-drag in Hyprland drops it; "" for none
     property string insertSide
+    // NOTE(fork): the window Alt+Tab is on (see modules/switcher/Switcher.qml)
+    property bool picked
     // Hyprland reports a window a moment before its geometry, so a card can have no size of its
     // own on its first frame - which, with every edge falling back to 0, would put it in the
     // tile's top left corner at the 2x2 px floor below and then slide it out from there.
@@ -47,7 +49,8 @@ ClippingRectangle {
 
     readonly property var ipc: root.client?.lastIpcObject
 
-    readonly property bool hovered: stateLayer.containsMouse
+    // While Alt+Tab is on, the pick is the only thing lit up: a pointer that is moved takes it along
+    readonly property bool hovered: stateLayer.containsMouse && root.screenState.switchPick === ""
     // Clamped to the tile, so a fullscreen window (which also covers the bar's reserved
     // area) or one dragged partly off the monitor is trimmed rather than spilling out of it
 
@@ -94,7 +97,9 @@ ClippingRectangle {
     // The root clips the capture to its rounded corners; a plain Rectangle would only trim
     // it to the bounding box and leave the corners square
     opacity: root.ghosted ? 0.35 : 1
-    scale: root.dropHighlight ? 1.06 : root.hovered && !root.ghosted ? 1.02 : 1
+    // Above any window that covers it, so the pick can always be seen
+    z: root.picked ? 1 : 0
+    scale: root.dropHighlight || root.picked ? 1.06 : root.hovered && !root.ghosted ? 1.02 : 1
     visible: root.placed
 
     // Pops in where it belongs, on the same curve the drag ghost uses
@@ -335,6 +340,23 @@ ClippingRectangle {
             text: Icons.getAppCategoryIcon(root.ipc?.class, "window")
             color: Colours.palette.onSecondaryContainer
             fontStyle: Tokens.font.icon.size(root.iconSize * 0.8).build()
+        }
+    }
+
+    // NOTE(fork): the Alt+Tab pick, tinted and ringed over its picture
+    StyledRect {
+        anchors.fill: parent
+        opacity: root.picked ? 1 : 0
+        visible: opacity > 0
+        radius: root.radius
+        color: Qt.alpha(Colours.palette.primary, 0.2)
+        border.width: 4
+        border.color: Colours.palette.primary
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.FastEffects
+            }
         }
     }
 

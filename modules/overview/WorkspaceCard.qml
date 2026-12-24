@@ -86,7 +86,8 @@ ClippingRectangle {
     // inner rectangle, and a Behavior directly on border.color crashes Quickshell
     property color borderColour: root.active ? Colours.palette.primary : Qt.alpha(Colours.palette.primary, 0)
 
-    signal pointerMoved
+    // With where the pointer is in the window
+    signal pointerMoved(at: point)
     // Pressed on the tile itself rather than on a window, so the whole workspace can be dragged
     signal tileGrabbed(real grabX, real grabY)
     signal windowGrabbed(var card, real grabX, real grabY)
@@ -312,7 +313,7 @@ ClippingRectangle {
         }
 
         PauseAnimation {
-            duration: root.order * 30
+            duration: Math.max(0, root.order) * 30
         }
 
         ParallelAnimation {
@@ -374,6 +375,7 @@ ClippingRectangle {
                 ghosted: root.draggedClient !== null && modelData === root.draggedClient
                 dropHighlight: root.swapClient !== null && modelData === root.swapClient
                 insertSide: root.insertTarget?.client === modelData && !root.insertTarget.between ? root.insertTarget.dir : ""
+                picked: root.screenState.switchPick !== "" && modelData?.address === root.screenState.switchPick
                 onGrabbed: (grabX, grabY) => root.windowGrabbed(card, grabX, grabY)
                 screenState: root.screenState
                 fit: root.fit
@@ -495,7 +497,7 @@ ClippingRectangle {
     // Only real pointer movement counts, so a tile that merely ends up under a resting pointer
     // (after the keyboard moves the page, say) doesn't steal the selection back
     HoverHandler {
-        onPointChanged: root.pointerMoved()
+        onPointChanged: root.pointerMoved(point.scenePosition)
     }
 
     // The keyboard's current choice, drawn inside the tile's own outline so it can sit on the
