@@ -41,6 +41,15 @@ caelestia_pkg_installed() {
     esac
 }
 
+# The same, but only by that very name. pacman -Q also answers for what a package provides, so asked
+# about quickshell it says yes to quickshell-git; that will not do before removing the package.
+caelestia_pkg_installed_exact() {
+    case "$(caelestia_distro)" in
+        arch) [[ $(pacman -Qq "$1" 2>/dev/null) == "$1" ]] ;;
+        *) caelestia_pkg_installed "$1" ;;
+    esac
+}
+
 # Remove a package and what only it pulled in.
 caelestia_pkg_remove() {
     case "$(caelestia_distro)" in
