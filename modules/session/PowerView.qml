@@ -46,6 +46,8 @@ Item {
     readonly property real logicalCenterX: flipDialX ? width - centerX : centerX
     readonly property real logicalCenterY: flipDialY ? height - centerY : centerY
     property real railWidth: 58 * unit
+    property real borderThickness: 10
+    property real borderRounding: 30
     property point dialOrigin: Qt.point(28 * unit, height - 32 * unit)
     readonly property real centerX: dialOrigin.x
     readonly property real centerY: dialOrigin.y
@@ -215,6 +217,8 @@ Item {
             centerX: root.logicalCenterX
             centerY: root.logicalCenterY
             railWidth: root.railWidth
+            borderThickness: root.borderThickness
+            borderRounding: root.borderRounding
             horizontalBar: root.horizontalBar
             cornerReveal: root.cornerReveal
             panelColour: Qt.alpha(root.panelColour, root.panelOpacity)

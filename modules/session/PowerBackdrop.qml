@@ -20,6 +20,9 @@ Item {
     required property real centerX
     required property real centerY
     required property real railWidth
+    // The shell's own border, which the panel has to line up with
+    required property real borderThickness
+    required property real borderRounding
     property bool horizontalBar: false
     property real cornerReveal: 1
     readonly property real cornerRadius: 263 * cornerReveal
@@ -36,16 +39,22 @@ Item {
         const at = (u, v) => horizontalBar ? `${v} ${across - u}` : `${u} ${along - v}`;
 
         const rail = railWidth / unit, r = cornerRadius;
-        const path = ["M", at(rail + 25, along - 8), "L", at(across - 36, along - 8), "Q", at(across - 10, along - 8), at(across - 10, along - 34), "L", at(across - 10, 34), "Q", at(across - 10, 10), at(across - 34, 10)];
+        const b = borderThickness / unit, q = borderRounding / unit;
+        // A quarter circle out of (u, v): the in and out directions point from the corner along the edge before it and the one after
+        const corner = (u, v, inU, inV, outU, outV) => {
+            const k = q * 0.4477;
+            return ["L", at(u + inU * q, v + inV * q), "C", at(u + inU * k, v + inV * k), at(u + outU * k, v + outV * k), at(u + outU * q, v + outV * q)];
+        };
+        const path = ["M", at(rail + q, along - b), ...corner(across - b, along - b, -1, 0, 0, -1), ...corner(across - b, b, 0, 1, -1, 0)];
         if (r > rail - cu) {
             const rounding = Math.min(24, (r - (rail - cu)) / 4);
             const u = rail + rounding * 2 / 3;
             const v = cv + Math.sqrt(r * r - (u - cu) * (u - cu));
-            path.push("L", at(cu + r + 20, 10), "Q", at(cu + r, 10), at(cu + r, cv), "A", r, r, 0, 0, horizontalBar ? 1 : 0, at(u, v), "Q", at(rail, v), at(rail, v + rounding));
+            path.push("L", at(cu + r + 20, b), "Q", at(cu + r, b), at(cu + r, cv), "A", r, r, 0, 0, horizontalBar ? 1 : 0, at(u, v), "Q", at(rail, v), at(rail, v + rounding));
         } else {
-            path.push("L", at(rail + 24, 10), "Q", at(rail, 10), at(rail, 34));
+            path.push(...corner(rail, b, 1, 0, 0, 1));
         }
-        path.push("L", at(rail, along - 34), "Q", at(rail, along - 8), at(rail + 25, along - 8), "Z");
+        path.push(...corner(rail, along - b, 0, -1, 1, 0), "Z");
         return path.join(" ");
     }
 

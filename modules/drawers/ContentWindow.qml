@@ -563,6 +563,8 @@ StyledWindow {
         screen: root.screen
         screenState: root.screenState
         bar: bar
+        borderThickness: root.borderThickness
+        borderRounding: root.borderRounding
         deformMatrix: sessionBg.deformMatrix
     }
 

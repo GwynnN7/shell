@@ -31,6 +31,9 @@ Item {
     required property ShellScreen screen
     // The screen's BarWrapper
     required property var bar
+    // The frame's as it is drawn now, so gone in fullscreen
+    required property real borderThickness
+    required property real borderRounding
 
     readonly property bool opened: screenState.session && Config.session.enabled
     readonly property alias popoutPanel: popoutPanel
@@ -319,6 +322,8 @@ Item {
             mascot: Config.paths.sessionGif.trim() === "" ? "" : Paths.absolutePath(Config.paths.sessionGif)
             mascotSpeed: Config.general.sessionGifSpeed
             railWidth: root.railWidth
+            borderThickness: root.borderThickness
+            borderRounding: root.borderRounding
             horizontalBar: !root.bar.vertical
             flipDialX: root.flipDialX
             flipDialY: root.flipDialY
