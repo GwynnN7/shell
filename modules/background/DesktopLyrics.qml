@@ -59,6 +59,15 @@ Item {
     property bool playingRecently: root.source.isPlaying
     property var lyricList: Lyrics.lines
     readonly property int currentLine: Lyrics.hasLyrics ? Lyrics.indexForTime(root.clock.position) : -1
+    // NOTE(fork): how wide the song's longest line is drawn, backing included, so the desktop
+    // visualiser can part just far enough for it
+    readonly property real widestLine: {
+        let widest = 0;
+        for (const line of Lyrics.lines)
+            for (const part of (line.text ?? "").split("\n"))
+                widest = Math.max(widest, lineMetrics.advanceWidth(part));
+        return Math.ceil(widest * root.textScale) + Math.round(Tokens.padding.large * 3.5 * root.backdropSize);
+    }
     readonly property bool active: root.source.available && Lyrics.hasLyrics && (!root.autoHide || root.playingRecently)
 
     opacity: (root.active ? 1 : 0) * root.reveal
@@ -136,6 +145,12 @@ Item {
     // resizes to each line as it comes; the lines pass through it. A pill for each line faded out
     // on the old line and in on the new one as it scrolled up from below, so the backing seemed
     // to rise up out of the bottom every line
+    FontMetrics {
+        id: lineMetrics
+
+        font: Tokens.font.body.medium
+    }
+
     TextMetrics {
         id: currentMetrics
 

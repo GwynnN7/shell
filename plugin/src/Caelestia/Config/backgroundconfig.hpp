@@ -99,6 +99,9 @@ class DesktopLyrics : public settings::ObjectNode {
     CONFIG_PROPERTY(QString, backdrop, u"none"_s)
     // "bottom", "center", or "top"
     CONFIG_PROPERTY(QString, position, u"bottom"_s)
+    // Where the desktop visualiser is along the same edge: "split" parts it down the middle and sets the
+    // lyrics in the gap, "above" keeps it whole with the lyrics clear of it
+    CONFIG_PROPERTY(QString, visualiserLayout, u"split"_s)
     // "theme" (scheme primary), "light" (bright white), or "dark" (dark ink)
     CONFIG_PROPERTY(QString, colour, u"theme"_s)
     CONFIG_PROPERTY(qreal, scale, 1)

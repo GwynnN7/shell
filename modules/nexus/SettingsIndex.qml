@@ -1765,6 +1765,15 @@ QtObject {
             path: [25],
             title: Tr.tr("Lyrics"),
             section: Tr.tr("Appearance"),
+            label: Tr.tr("With the desktop visualizer"),
+            subtext: Tr.tr("Part it to fit the lyrics, or keep it whole"),
+            keywords: "lyrics visualiser visualizer equalizer equaliser split gap apart above layout overlap"
+        },
+        {
+            page: "panels",
+            path: [25],
+            title: Tr.tr("Lyrics"),
+            section: Tr.tr("Appearance"),
             label: Tr.tr("Lyrics colour"),
             subtext: Tr.tr("Use the theme accent, bright white, or dark text"),
             keywords: "lyrics colour color theme light dark white contrast"

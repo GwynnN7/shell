@@ -43,6 +43,18 @@ PageBase {
         }
     ]
 
+    readonly property list<string> layoutOptions: ["split", "above"]
+    readonly property list<MenuItem> layoutItems: [
+        MenuItem {
+            text: Tr.tr("In a gap")
+            icon: "splitscreen_left"
+        },
+        MenuItem {
+            text: Tr.tr("Above it")
+            icon: "vertical_align_top"
+        }
+    ]
+
     readonly property list<string> colourOptions: ["theme", "light", "dark"]
     readonly property list<MenuItem> colourItems: [
         MenuItem {
@@ -158,6 +170,18 @@ PageBase {
             menuItems: root.positionItems
             active: root.positionItems[Math.max(0, root.positionOptions.indexOf(Config.background.desktopLyrics.position ?? "bottom"))]
             onSelected: item => GlobalConfig.background.desktopLyrics.position = root.positionOptions[root.positionItems.indexOf(item)]
+        }
+
+        SelectRow {
+            visible: GlobalConfig.background.desktopLyrics.enabled
+            // SEARCH: lyrics visualiser visualizer equalizer equaliser split gap apart above layout overlap
+            label: Tr.tr("With the desktop visualizer")
+            subtext: Tr.tr("Part it to fit the lyrics, or keep it whole")
+            menuOnTop: true
+            fallbackIcon: "splitscreen_left"
+            menuItems: root.layoutItems
+            active: root.layoutItems[Math.max(0, root.layoutOptions.indexOf(Config.background.desktopLyrics.visualiserLayout ?? "split"))]
+            onSelected: item => GlobalConfig.background.desktopLyrics.visualiserLayout = root.layoutOptions[root.layoutItems.indexOf(item)]
         }
 
         SelectRow {

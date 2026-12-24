@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
 import Caelestia.Scheme
@@ -72,6 +71,18 @@ Item {
     readonly property real maxBarHeight: root.heightOverride > 0 ? root.heightOverride : Math.round(Math.max(56, (root.screen?.height ?? 1080) * 0.08) * root.amplitude)
     property var levels: []
 
+    // NOTE(fork): room to leave in the middle, for the desktop lyrics to sit in (Background.qml). The
+    // whole spectrum is still drawn, half of it pushed to either side
+    property real splitWidth: 0
+    property real splitCentre: root.width / 2
+    // The gap as it is now, eased open and shut
+    property real splitNow: root.splitWidth
+    readonly property real gap: Math.max(0, Math.min(root.width * 0.9, root.splitNow))
+    // Shut, it is parted exactly in the middle, wherever the gap is to be centred
+    readonly property real gapCentre: root.width / 2 + (root.splitCentre - root.width / 2) * Math.min(1, root.gap / 200)
+    readonly property real gapLeft: root.gapCentre - root.gap / 2
+    readonly property real gapRight: root.gapCentre + root.gap / 2
+
     // NOTE(fork): whether anything has made a sound lately. Read off the levels themselves rather
     // than a media player's state, so any audio counts (a video in the browser, a game) and not
     // only music. Starts false so it fades in on the first sound rather than flashing up idle
@@ -141,6 +152,12 @@ Item {
         }
     }
 
+    Behavior on splitNow {
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
     // Cava, and the PipeWire capture behind it, only runs while something references it
     ServiceRef {
         service: PowerSaving.pauseVisualisers ? null : Audio.cava
@@ -186,19 +203,37 @@ Item {
         onTriggered: root.hearing = false
     }
 
-    RowLayout {
+    Item {
+        id: barsRow
+
+        readonly property real spacing: root.barGap(width - root.gap)
+        // How many go to the left of the gap, and how far apart they start on either side of it
+        readonly property int leftCount: Math.ceil(root.barCount / 2)
+        readonly property real evenPitch: (width + spacing) / root.barCount
+        readonly property bool parted: root.gap > 0 && root.barCount > 1
+        readonly property real leftPitch: parted ? (root.gapLeft + spacing) / leftCount : evenPitch
+        readonly property real rightPitch: parted ? (width - root.gapRight + spacing) / (root.barCount - leftCount) : evenPitch
+
+        function barX(i: int): real {
+            if (!parted)
+                return i * evenPitch;
+            return i < leftCount ? i * leftPitch : root.gapRight + (i - leftCount) * rightPitch;
+        }
+
         anchors.fill: parent
         visible: root.style === "bars"
-        spacing: root.barGap(parent.width)
 
         Repeater {
             model: root.barCount
 
             Item {
                 required property int index
+                readonly property real start: barsRow.barX(index)
 
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                // On whole pixels, so the bars' edges stay sharp
+                x: Math.round(start)
+                width: Math.max(1, Math.round(start + (index < barsRow.leftCount ? barsRow.leftPitch : barsRow.rightPitch) - barsRow.spacing) - x)
+                height: barsRow.height
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -236,6 +271,8 @@ Item {
             barCount: root.barCount
             outlineOnly: root.style === "line"
             smoothing: root.smoothness
+            gapLeft: root.gapLeft
+            gapRight: root.gapRight
             // Coloured along the spectrum rather than in the theme's flat primary
             colourAt: root.colourMode === "theme" ? null : root.colourAt
             // Drawn floor-up, so flipped for the ceiling

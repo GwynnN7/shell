@@ -404,6 +404,8 @@ Variants {
 
                 sourceComponent: FloorEqualizer {
                     screen: win.modelData
+                    splitWidth: lyricsLoader.parting ? lyricsLoader.width + Tokens.padding.extraLarge * 2 : 0
+                    splitCentre: lyricsLoader.x + lyricsLoader.width / 2
                 }
             }
 
@@ -607,19 +609,42 @@ Variants {
                 readonly property real notchH: notchItem ? Math.max(notchItem.height ?? 0, notchItem.implicitHeight ?? 0) : 0
                 readonly property real topNotch: (Config.notch.edge ?? "top") === "top" ? notchH : 0
                 readonly property real bottomNotch: (Config.notch.edge ?? "top") === "bottom" ? notchH : 0
-                readonly property real eqHeight: floorEqualizer.active && floorEqualizer.visible ? floorEqualizer.height : 0
-                readonly property real topInset: insets.barTop + topNotch + (floorEqualizer.ceiling ? eqHeight : 0) + 24
-                readonly property real bottomInset: insets.barBottom + bottomNotch + (!floorEqualizer.ceiling ? eqHeight : 0) + 24
+                // NOTE(fork): with the visualiser along the same edge, the lyrics either sit in a gap it opens
+                // for them or clear of the whole of it (background.desktopLyrics.visualiserLayout)
+                readonly property bool sharesEdge: floorEqualizer.active && pos === (floorEqualizer.ceiling ? "top" : "bottom")
+                readonly property bool split: sharesEdge && Config.background.desktopLyrics.visualiserLayout !== "above"
+                // Whether there are lyrics on show to part for
+                readonly property bool parting: split && reveal > 0.5 && ((item as DesktopLyrics)?.active ?? false)
+                property real eqHeight: sharesEdge && !split && floorEqualizer.visible ? floorEqualizer.height : 0
+                // The dock while it is up, following it as it slides in and out
+                readonly property var dockItem: ShellState.componentsFor(win.screen)?.panels?.dock
+                readonly property real dockHeight: dockItem?.visible ? dockItem.shownHeight * Math.max(0, 1 - dockItem.offsetScale) : 0
+                // The splash text's line (modules/bottomtext), which is in a window of its own
+                readonly property real splashHeight: GlobalConfig.utilities.bottomText.enabled ? splashMetrics.height + Tokens.padding.medium + Tokens.padding.large : 0
+                readonly property real topInset: insets.barTop + topNotch + eqHeight + 24
+                readonly property real bottomInset: insets.barBottom + Math.max(bottomNotch + eqHeight, dockHeight, splashHeight) + 24
+                readonly property real room: parent.width - insets.barLeft - insets.barRight - 96
 
                 asynchronous: true
                 active: Config.background.desktopLyrics.enabled
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: insets.barLeft + 48
-                anchors.rightMargin: insets.barRight + 48
+                // Longer lines than half the screen wrap rather than push the visualiser off its sides
+                width: split && item ? Math.min(room / 2, Math.max(240, (item as DesktopLyrics).widestLine)) : room
+                x: insets.barLeft + 48 + (room - width) / 2
                 y: pos === "top" ? topInset : pos === "center" ? Math.round((parent.height - boxHeight) / 2) : parent.height - boxHeight - bottomInset
                 height: boxHeight
+
+                Behavior on eqHeight {
+                    Anim {
+                        type: Anim.DefaultSpatial
+                    }
+                }
+
+                FontMetrics {
+                    id: splashMetrics
+
+                    font: Tokens.font.body.small
+                }
 
                 sourceComponent: DesktopLyrics {
                     anchors.fill: parent

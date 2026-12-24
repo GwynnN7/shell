@@ -26,6 +26,10 @@ Item {
     // 0 at the low end and 1 at the high end, and both curves are painted with it from side to
     // side in place of the theme's flat colours (the floor equalizer's gradient and chroma colours)
     property var colourAt: null
+    // NOTE(fork): a gap to leave in the middle, half the spectrum to either side of it and each half
+    // running down to the floor beside it (the floor equalizer making room for the lyrics)
+    property real gapLeft: root.width / 2
+    property real gapRight: root.width / 2
 
     // Left to right along the spectrum, sampled at seven points (enough for the full hue wheel to
     // read as one smooth sweep)
@@ -178,6 +182,28 @@ Item {
         const pts = [Qt.point(-3, h + 3)];
         // Headroom over the loudest band, so a peak is a rounded crest rather than flattened on the edge
         const amp = h - 6;
+        const gl = root.gapLeft;
+        const gr = root.gapRight;
+        const parted = gr - gl > 1;
+        // Taken down more the wider the gap, so it parts smoothly out of the whole curve
+        const depth = Math.min(1, (gr - gl) / 80);
+        const taper = Math.max(1, Math.min(140, gl * 0.35));
+        let crossed = false;
+        const push = (x, v) => {
+            let y = Math.max(0, Math.min(1, v));
+            if (parted) {
+                const u = x / w;
+                const left = u <= 0.5;
+                if (!left && !crossed) {
+                    crossed = true;
+                    pts.push(Qt.point(gl, h + 3), Qt.point(gr, h + 3));
+                }
+                x = left ? u * 2 * gl : gr + (u - 0.5) * 2 * (w - gr);
+                const d = Math.max(0, Math.min(1, (left ? gl - x : x - gr) / taper));
+                y *= 1 - depth * (1 - d * d * (3 - 2 * d));
+            }
+            pts.push(Qt.point(x, h - y * amp));
+        };
 
         for (let i = 0; i < n - 1; i++) {
             const p0 = at(i - 1);
@@ -189,10 +215,10 @@ Item {
                 const t2 = t * t;
                 const t3 = t2 * t;
                 const v = 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
-                pts.push(Qt.point((i + t) * step, h - Math.max(0, Math.min(1, v)) * amp));
+                push((i + t) * step, v);
             }
         }
-        pts.push(Qt.point(w, h - Math.max(0, Math.min(1, at(n - 1))) * amp));
+        push(w, at(n - 1));
         pts.push(Qt.point(w + 3, h + 3));
         return pts;
     }
