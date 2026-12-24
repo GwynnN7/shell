@@ -383,15 +383,15 @@ Item {
                     return;
                 }
                 root.fetchingMonitors = true;
-                const sig = list.map(c => `${c.address}${c.at}${c.size}${c.workspace?.id}${c.hidden}${c.floating}${c.mapped}`).join();
+                const sig = list.map(c => `${c.address}${c.at}${c.size}${c.workspace?.address}${c.hidden}${c.floating}${c.mapped}`).join();
                 const moved = sig !== root.clientsSig;
                 if (moved) {
                     root.clientsSig = sig;
                     root.clients = list;
                 }
                 root.clientsKnown = true;
-                const wsId = root.hyprMon?.activeWorkspace?.id;
-                const busy = list.some(c => c.workspace?.id === wsId && c.mapped && !c.hidden);
+                const shown = [root.hyprMon?.activeWorkspace?.address, root.hyprMon?.specialWorkspace?.address].filter(a => a);
+                const busy = list.some(c => shown.includes(c.workspace?.address) && c.mapped && !c.hidden);
                 clientPoll.interval = moved ? 40 : busy && (root.emptyWorkspace || DockPrefs.enabled) ? 250 : 1000;
                 if (root.refreshPending) {
                     root.refreshPending = false;
