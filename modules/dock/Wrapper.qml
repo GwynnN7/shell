@@ -41,9 +41,20 @@ Item {
     readonly property real shownHeight: content.implicitHeight + root.gap
 
     readonly property var hyprMon: root.notch?.hyprMon ?? null
-    readonly property int wsId: root.hyprMon?.activeWorkspace?.id ?? -1
+    readonly property string wsAddr: root.hyprMon?.activeWorkspace?.address ?? ""
+    readonly property string specialAddr: root.hyprMon?.specialWorkspace?.address ?? ""
     readonly property var clients: root.notch?.clientsKnown ? root.notch.clients : []
-    readonly property var wsClients: root.clients.filter(c => c.workspace?.id === root.wsId && c.mapped && !c.hidden)
+    readonly property var wsClients: {
+        const ws = root.wsAddr;
+        const special = root.specialAddr;
+        if (!ws && !special)
+            return [];
+        return root.clients.filter(c => {
+            const addr = c.workspace?.address;
+            const onCurrentWs = (ws && addr === ws) || (special && addr === special);
+            return onCurrentWs && c.mapped && !c.hidden;
+        });
+    }
     readonly property bool fullscreen: root.wsClients.some(c => (c.fullscreen ?? 0) > 0)
 
     // Where the dock is when it is up, in the monitor's own coordinates
