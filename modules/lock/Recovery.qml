@@ -50,7 +50,7 @@ Scope {
     function setDpms(on: bool): void {
         // Keep the panel blanked while recovering so the compositor's dead-lock
         // frame is not visible until the lock is back up.
-        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.dpms({ action = "${on ? "enable" : "disable"}" })` : `dpms ${on ? "on" : "off"}`);
+        Hypr.dispatch(`hl.dsp.dpms({ action = "${on ? "enable" : "disable"}" })`);
     }
 
     function allowLockRestore(): void {
