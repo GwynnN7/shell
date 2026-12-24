@@ -28,9 +28,12 @@ StyledRect {
 
     required property var props
     required property ScreenState screenState
+    // NOTE(fork): the collapsed card waits for the fade between its heading and the controls, so the two
+    // change places at once and the card does not swell to fit both on the way
+    readonly property bool controlsShown: root.collapsed ? listOrControls.running : Recorder.running
     // The list, or the controls while one is running, being out: always unless the card is compact,
     // and only once opened out while it is collapsed
-    readonly property bool bodyShown: Recorder.running || (!root.compact && (!root.collapsed || root.expanded))
+    readonly property bool bodyShown: root.controlsShown || (!root.compact && (!root.collapsed || root.expanded))
     readonly property real nonAnimHeight: btnLayout.implicitHeight + (heading.visible ? heading.implicitHeight + layout.spacing : 0) + (root.bodyShown ? listOrControls.implicitHeight + layout.spacing : 0) + layout.anchors.margins * 2
 
     onCollapsedChanged: {
@@ -141,7 +144,8 @@ StyledRect {
         WrapperMouseArea {
             id: heading
 
-            visible: root.collapsed && !Recorder.running
+            visible: root.collapsed && !root.controlsShown
+            opacity: listOrControls.opacity
             Layout.fillWidth: true
 
             cursorShape: Qt.PointingHandCursor
@@ -176,17 +180,20 @@ StyledRect {
             id: listOrControls
 
             property bool running: Recorder.running
+            // Folded away to nothing rather than hidden, so bringing it back slides the card's edge
+            // instead of jumping it; the loader clips whatever does not fit on the way
+            property real bodyHeight: root.bodyShown ? implicitHeight : 0
 
             asynchronous: true
             visible: !root.compact || running
             Layout.fillWidth: true
-            // Folded away to nothing rather than hidden, so bringing it back slides the card's edge
-            // instead of jumping it; the loader clips whatever does not fit on the way
-            Layout.preferredHeight: root.bodyShown ? implicitHeight : 0
+            // Never below nothing, which the spring dips to as it shuts: a layout takes a negative height
+            // for none being set, and showed the whole list for a moment
+            Layout.preferredHeight: Math.max(0, bodyHeight)
             sourceComponent: running ? recordingControls : recordingList
             clip: Layout.preferredHeight < implicitHeight
 
-            Behavior on Layout.preferredHeight {
+            Behavior on bodyHeight {
                 enabled: !root.swapping
 
                 Anim {}
