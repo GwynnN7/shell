@@ -145,6 +145,7 @@ Scope {
             required property ShellScreen modelData
 
             screen: modelData
+            switcher: root
         }
     }
 }

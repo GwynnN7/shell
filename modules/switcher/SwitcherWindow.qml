@@ -15,7 +15,10 @@ import qs.services
 StyledWindow {
     id: root
 
-    readonly property bool open: Switcher.open && (Hypr.monitorFor(root.screen)?.name ?? "") === Switcher.monitorName
+    // The one Switcher (Switcher.qml), which knows what is picked and whether it is up
+    required property var switcher
+
+    readonly property bool open: root.switcher.open && (Hypr.monitorFor(root.screen)?.name ?? "") === root.switcher.monitorName
     // 0 while closed, 1 while up; fades the scrim and the cards in and out
     property real reveal: root.open ? 1 : 0
 
@@ -54,41 +57,41 @@ StyledWindow {
     HyprlandFocusGrab {
         active: root.open
         windows: [root]
-        onCleared: Switcher.cancel()
+        onCleared: root.switcher.cancel()
     }
 
     Flow {
         id: grid
 
         // As many cards across as there are windows, up to five, each as wide as the row allows
-        readonly property int windowCount: Switcher.windows.length
+        readonly property int windowCount: root.switcher.windows.length
         readonly property int perRow: Math.max(1, Math.min(grid.windowCount, 5))
         readonly property real cardWidth: Math.max(120, Math.floor(Math.min(300, (root.width * 0.86 - Tokens.spacing.medium * (grid.perRow - 1)) / grid.perRow)))
 
         anchors.centerIn: parent
-        width: root.perRow * root.cardWidth + (root.perRow - 1) * Tokens.spacing.medium
+        width: grid.perRow * grid.cardWidth + (grid.perRow - 1) * Tokens.spacing.medium
         height: childrenRect.height
         spacing: Tokens.spacing.medium
         focus: true
 
-        Keys.onEscapePressed: Switcher.cancel()
-        Keys.onReturnPressed: Switcher.commit()
-        Keys.onEnterPressed: Switcher.commit()
+        Keys.onEscapePressed: root.switcher.cancel()
+        Keys.onReturnPressed: root.switcher.commit()
+        Keys.onEnterPressed: root.switcher.commit()
 
         Repeater {
-            model: Switcher.windows
+            model: root.switcher.windows
 
             Card {
                 required property var modelData
                 required property int index
 
                 client: modelData
-                selected: index === Switcher.index
+                selected: index === root.switcher.index
                 cardWidth: Math.round(grid.cardWidth)
                 cardHeight: Math.round(grid.cardWidth * 0.62)
                 capturing: root.open
-                onPicked: Switcher.pick(index)
-                onHovered: Switcher.index = index
+                onPicked: root.switcher.pick(index)
+                onHovered: root.switcher.index = index
             }
         }
     }
