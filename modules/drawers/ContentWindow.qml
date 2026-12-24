@@ -37,7 +37,10 @@ StyledWindow {
     // NOTE(fork): a window only counts once Hyprland has said it is tiled. A new one has no details
     // until the refresh that follows its opening comes back, and reading that as tiled filled the
     // bar in for a moment under every floating window that opened on an empty desktop (Nexus, say)
-    readonly property bool desktopEmpty: monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating !== false) ?? true
+    readonly property bool desktopEmpty: {
+        const isEmpty = ws => ws?.toplevels?.values.every(t => t.lastIpcObject?.floating !== false) ?? true;
+        return isEmpty(monitor?.activeWorkspace) && isEmpty(Hypr.specialWorkspaceFor(monitor));
+    }
     readonly property bool middleHidden: contentItem.Config.bar.hideMiddleOnDesktop && desktopEmpty && bar.hasMiddle && !hasFullscreen
     property real middleProg: middleHidden ? 1 : 0
 

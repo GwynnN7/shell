@@ -69,9 +69,15 @@ Item {
     // active workspace or toplevels at all - so a desk of floating windows read as empty, or as
     // tiled, and the notch neither stepped aside for them nor polled to find out
     readonly property bool emptyWorkspace: {
-        const wsId = root.hyprMon?.activeWorkspace?.id;
-        if (root.clientsKnown && wsId !== undefined)
-            return root.clients.every(o => o.workspace?.id !== wsId || !o.mapped || o.hidden || o.floating);
+        const wsAddr = root.hyprMon?.activeWorkspace?.address;
+        const specialAddr = root.hyprMon?.specialWorkspace?.address;
+        if (root.clientsKnown && (wsAddr || specialAddr)) {
+            return root.clients.every(o => {
+                const addr = o.workspace?.address;
+                const onCurrentWs = (wsAddr && addr === wsAddr) || (specialAddr && addr === specialAddr);
+                return !onCurrentWs || !o.mapped || o.hidden || o.floating;
+            });
+        }
         return monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true;
     }
 
@@ -96,8 +102,9 @@ Item {
         if (root.pillHovered)
             return false;
         const mon = root.hyprMon;
-        const wsId = mon?.activeWorkspace?.id;
-        if (!emptyWorkspace || !mon || wsId === undefined || coverW <= 0)
+        const wsAddr = mon?.activeWorkspace?.address;
+        const specialAddr = mon?.specialWorkspace?.address;
+        if (!emptyWorkspace || !mon || (!wsAddr && !specialAddr) || coverW <= 0)
             return false;
         // In the monitor's own coordinates: the panels sit inside the bar's insets
         // The bubbles either side count too: a window over one of them is over the notch
@@ -105,7 +112,9 @@ Item {
         const right = coverLeft + coverW + coverR;
         const bottom = (barRef?.insetTop ?? 0) + coverH;
         return clients.some(o => {
-            if (o.workspace?.id !== wsId || o.hidden || !o.mapped || !o.at || !o.size)
+            const addr = o.workspace?.address;
+            const onCurrentWs = (wsAddr && addr === wsAddr) || (specialAddr && addr === specialAddr);
+            if (!onCurrentWs || o.hidden || !o.mapped || !o.at || !o.size)
                 return false;
             const x = o.at[0] - mon.x;
             const y = o.at[1] - mon.y;
