@@ -634,6 +634,13 @@ Variants {
                 y: pos === "top" ? topInset : pos === "center" ? Math.round((parent.height - boxHeight) / 2) : parent.height - boxHeight - bottomInset
                 height: boxHeight
 
+                sourceComponent: DesktopLyrics {
+                    anchors.fill: parent
+                    screen: win.modelData
+                    // NOTE(fork): comes in with the rest of the desktop as the shell starts
+                    reveal: lyricsLoader.reveal * win.introFront
+                }
+
                 Behavior on eqHeight {
                     Anim {
                         type: Anim.DefaultSpatial
@@ -644,13 +651,6 @@ Variants {
                     id: splashMetrics
 
                     font: Tokens.font.body.small
-                }
-
-                sourceComponent: DesktopLyrics {
-                    anchors.fill: parent
-                    screen: win.modelData
-                    // NOTE(fork): comes in with the rest of the desktop as the shell starts
-                    reveal: lyricsLoader.reveal * win.introFront
                 }
             }
 
