@@ -437,7 +437,9 @@ Singleton {
         // variables.lua so it works whatever the user's config says: the old bind is taken off
         // first, since hl.bind only ever adds another one
         confs.push(`eval pcall(hl.unbind, "ALT + Tab") hl.bind("ALT + Tab", hl.dsp.global("caelestia:windowSwitcher"))`);
-        confs.push(`eval pcall(hl.unbind, "ALT + SHIFT + Tab") hl.bind("ALT + SHIFT + Tab", hl.dsp.global("caelestia:windowSwitcherPrev"))`);
+        // Hyprland only finds a bind to take off with its modifiers in the order they were written, and the
+        // dotfiles have Shift first
+        confs.push(`eval pcall(hl.unbind, "SHIFT + ALT + Tab") pcall(hl.unbind, "ALT + SHIFT + Tab") hl.bind("ALT + SHIFT + Tab", hl.dsp.global("caelestia:windowSwitcherPrev"))`);
         // NOTE(fork): Super+. opens the launcher's emoji picker (modules/launcher/EmojiPicker.qml),
         // in place of the dotfiles' bind to the CLI's fuzzel one, so it is there without them
         confs.push(`eval pcall(hl.unbind, "SUPER + Period") hl.bind("SUPER + Period", hl.dsp.global("caelestia:emoji"))`);
@@ -463,6 +465,20 @@ Singleton {
         extras.batchMessage(confs);
     }
 
+    // NOTE(fork): a Hyprland reload while the shell is still starting (its colours being written sets one
+    // off) takes the binds above with it, and its event can come before anything is listening for it.
+    // The lock-key bind is only ever the shell's, so without it there was a reload nobody heard
+    function checkDynamicConfs(): void {
+        extras.batchRequest(["j/binds"], binds => {
+            // A list from C++, which is not an Array to JS; a reply that made no sense comes as a string
+            if (typeof binds !== "object" || Array.from(binds).some(b => b.key === "Caps_Lock"))
+                return;
+            root.configReloaded();
+            root.gesturesRegistered = false;
+            root.reloadDynamicConfs();
+        });
+    }
+
     onFocusedSpecialWorkspaceChanged: {
         if (focusedSpecialWorkspace)
             lastSpecialWorkspace = focusedSpecialWorkspace;
@@ -479,6 +495,18 @@ Singleton {
         heldBinds = pluginBinds;
     }
     Component.onCompleted: reloadDynamicConfs()
+
+    Timer {
+        property int checks
+
+        interval: 3000
+        repeat: true
+        running: checks < 4
+        onTriggered: {
+            checks++;
+            root.checkDynamicConfs();
+        }
+    }
 
     Timer {
         interval: 800
