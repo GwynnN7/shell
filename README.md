@@ -152,7 +152,6 @@ Plugins are installed and removed in *Nexus → Plugins*, where each one also ha
 |---|---|---|---|
 | **GPU mode switching** | Integrated, hybrid and dedicated graphics through `supergfxctl` | Launcher `>gpu` | [▶](https://cykler.dev/caelestia/demos/launcher-gpu) |
 | **Shell priority fix** | A scheduling rule that stops ananicy treating the shell as a background daemon | Whole session | [▶](https://cykler.dev/caelestia/demos/shell-priority-fix) |
-| **Let it snow** | Snowfall over the wallpaper that settles on the widgets and piles up along the bottom, with wind, speed and amount to pick from | Desktop | - |
 | **Christmas lights** | A string of lights along the top of the screen and around the settings window, twinkling, chasing or steady | Screen and *Nexus* | [▶](https://cykler.dev/caelestia/demos/christmas-lights) |
 | **Drag select** | A selection box you can draw across the bare wallpaper, for fun | Desktop | [▶](https://cykler.dev/caelestia/demos/drag-select) |
 | **QR & barcode scanner** | Reads a QR code or barcode out of a screen region, copying it or opening it, from the launcher, the right-click menu, a hot corner or `Super + Shift + Q` | Launcher, desktop menu, hot corners and keybind | [▶](https://cykler.dev/caelestia/demos/qr-scanner) |
@@ -178,6 +177,7 @@ Plugins are installed and removed in *Nexus → Plugins*, where each one also ha
 - **Window rescue**: windows that end up entirely off-screen are brought back
 - **Floating mode**: per workspace or for all of them at once
 - **Photos widget**: rotate a photo or pin one as the card
+- **Let it snow**: snowfall over the wallpaper that settles on the widgets and piles up along the bottom (a plugin, *Nexus → Plugins*)
 - **Dino game** in the empty notification dock
 - `>b` opens a new browser tab; sound effects are available but off by default
 
