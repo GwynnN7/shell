@@ -47,7 +47,8 @@ Singleton {
     }
 
     function check(): void {
-        if (checkPending)
+        // commits on main are not in a package until the next release
+        if (checkPending || ShellUpdater.packaged)
             return;
 
         checkPending = true;

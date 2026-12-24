@@ -22,6 +22,11 @@ Singleton {
     readonly property string branch: GlobalConfig.services.updateBranch || "main"
     readonly property string script: `${repoPath}/scripts/shell-update.sh`
 
+    // The package this shell was installed from (e.g. novae-shell from the AUR), or empty when it was built from a
+    // checkout. A packaged shell is updated by the package manager, never by pulling and installing over its files.
+    readonly property string packageName: /^Distributor=.*\(package: (\S+)\)/m.exec(componentFile.text())?.[1] ?? ""
+    readonly property bool packaged: packageName !== ""
+
     // "idle" | "checking" | "installing" | "done" | "error"
     property string state: "idle"
     property string errorText
@@ -76,7 +81,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
     // any are present, "stash" puts them back once the update is in, and "overwrite" leaves them
     // in the stash so the update wins. None of them throws anything away.
     function install(mode: string): void {
-        if (busy)
+        if (busy || packaged)
             return;
 
         reset();
@@ -93,6 +98,10 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
             return;
 
         reset();
+        if (packaged) {
+            state = "idle";
+            return;
+        }
         state = "checking";
         stage = -1;
         failedStage = -1;
@@ -108,7 +117,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
 
     // Refresh the list of branches offered by the Update page's picker
     function fetchBranches(): void {
-        if (branchesProc.running)
+        if (branchesProc.running || packaged)
             return;
 
         branchesLoading = true;
@@ -138,6 +147,14 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
             `${stopScript}\n${startScript} && { i=0; while [ "$i" -lt 30 ]; do qs -c caelestia ipc call nexus openPage ${page} >/dev/null 2>&1 && break; i=$((i + 1)); sleep 0.5; done; }`
         ]);
         restartWatchdog.start();
+    }
+
+    FileView {
+        id: componentFile
+
+        path: "/usr/share/caelestia/components/caelestia-shell.ini"
+        blockLoading: true
+        printErrors: false
     }
 
     Process {

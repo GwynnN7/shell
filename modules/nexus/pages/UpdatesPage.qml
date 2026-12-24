@@ -106,6 +106,8 @@ PageBase {
                                     return Tr.tr("Updated. Restarting the shell...");
                                 if (ShellUpdater.state === "error")
                                     return Tr.tr("Something went wrong");
+                                if (ShellUpdater.packaged)
+                                    return Tr.tr("Installed from a package");
                                 if (!ShellUpdater.checked)
                                     return Tr.tr("Not checked yet");
                                 if (ShellUpdater.behind === 0)
@@ -118,7 +120,8 @@ PageBase {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: ShellUpdater.state === "error" ? ShellUpdater.errorText : ShellUpdater.state === "installing" ? ShellUpdater.currentStep : ShellUpdater.head ? Tr.tr("On %1 at %2, tracking %3").arg(ShellUpdater.localBranch).arg(ShellUpdater.head).arg(ShellUpdater.branch) : ShellUpdater.repoPath
+                            // TRANSLATORS: %1 = a package name, e.g. novae-shell
+                            text: ShellUpdater.packaged ? Tr.tr("%1 is updated with your other packages, below").arg(ShellUpdater.packageName) : ShellUpdater.state === "error" ? ShellUpdater.errorText : ShellUpdater.state === "installing" ? ShellUpdater.currentStep : ShellUpdater.head ? Tr.tr("On %1 at %2, tracking %3").arg(ShellUpdater.localBranch).arg(ShellUpdater.head).arg(ShellUpdater.branch) : ShellUpdater.repoPath
                             color: ShellUpdater.state === "error" ? Colours.palette.error : Colours.palette.outline
                             font: Tokens.font.label.small
                             wrapMode: Text.Wrap
@@ -126,6 +129,7 @@ PageBase {
                     }
 
                     TextButton {
+                        visible: !ShellUpdater.packaged
                         text: Tr.tr("Check")
                         type: TextButton.Tonal
                         disabled: ShellUpdater.busy
@@ -133,6 +137,7 @@ PageBase {
                     }
 
                     TextButton {
+                        visible: !ShellUpdater.packaged
                         text: Tr.tr("Install")
                         type: TextButton.Filled
                         disabled: ShellUpdater.busy || ShellUpdater.state === "done" || ShellUpdater.behind === 0 || !ShellUpdater.checked
@@ -226,10 +231,12 @@ PageBase {
 
         // How old this build is next to the newest update on the tracked branch
         SectionHeader {
+            visible: !ShellUpdater.packaged
             text: Tr.tr("Update dates")
         }
 
         InfoRow {
+            visible: !ShellUpdater.packaged
             first: true
             label: Tr.tr("Current update")
             subtext: Tr.tr("The commit this build is on")
@@ -237,6 +244,7 @@ PageBase {
         }
 
         InfoRow {
+            visible: !ShellUpdater.packaged
             last: true
             label: Tr.tr("Most recent update")
             subtext: Tr.tr("The newest commit on %1").arg(ShellUpdater.branch)
@@ -586,10 +594,12 @@ PageBase {
 
         // Settings
         SectionHeader {
+            visible: !ShellUpdater.packaged
             text: Tr.tr("Repository")
         }
 
         ConnectedRect {
+            visible: !ShellUpdater.packaged
             first: true
             Layout.fillWidth: true
             implicitHeight: checkoutRow.implicitHeight + Tokens.padding.large * 2
@@ -644,6 +654,7 @@ PageBase {
         }
 
         ComboBoxRow {
+            visible: !ShellUpdater.packaged
             last: true
             // SEARCH: git channel version update
             label: Tr.tr("Branch")

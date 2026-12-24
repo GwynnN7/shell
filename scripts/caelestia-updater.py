@@ -122,7 +122,7 @@ def is_hypr_pkg(pkg_name: str):
 
 
 def is_caelestia_pkg(pkg_name: str):
-    return "caelestia" in pkg_name and not is_shell_pkg(pkg_name)
+    return ("caelestia" in pkg_name or pkg_name.startswith("novae-")) and not is_shell_pkg(pkg_name)
 
 
 def list_pending_dnf():
