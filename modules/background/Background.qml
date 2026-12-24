@@ -394,9 +394,8 @@ Variants {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 // On the ceiling it hangs from just under the top bar, which would otherwise cover it
-                anchors.bottom: ceiling ? undefined : parent.bottom
-                anchors.top: ceiling ? parent.top : undefined
-                anchors.topMargin: ceiling ? insets.barTop : 0
+                // Placed by y: swapping its top and bottom anchors left it stretched between the two
+                y: ceiling ? insets.barTop : parent.height - height
                 height: item ? item.maxBarHeight : 0
                 asynchronous: true
                 active: Config.background.floorEqualizer.enabled
