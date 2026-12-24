@@ -22,6 +22,19 @@ StyledWindow {
     // 0 while closed, 1 while up; fades the scrim and the cards in and out
     property real reveal: root.open ? 1 : 0
 
+    // Where the pointer was when the cards came up. One left lying where a card appears is not
+    // pointing at it, so it only picks once it has been moved
+    property var restingAt: null
+
+    function pointAt(index: int, at: point): void {
+        if (!root.open)
+            return;
+        if (!root.restingAt)
+            root.restingAt = at;
+        else if (Math.hypot(at.x - root.restingAt.x, at.y - root.restingAt.y) > 4)
+            root.switcher.index = index;
+    }
+
     name: "switcher"
     visible: root.reveal > 0.01
     implicitWidth: screen.width
@@ -40,6 +53,7 @@ StyledWindow {
     onOpenChanged: {
         if (!root.open)
             return;
+        root.restingAt = null;
         Qt.callLater(() => grid.forceActiveFocus());
     }
 
@@ -91,7 +105,7 @@ StyledWindow {
                 cardHeight: Math.round(grid.cardWidth * 0.62)
                 capturing: root.open
                 onPicked: root.switcher.pick(index)
-                onHovered: root.switcher.index = index
+                onHovered: at => root.pointAt(index, at)
             }
         }
     }

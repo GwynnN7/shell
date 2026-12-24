@@ -440,6 +440,9 @@ Singleton {
         // Hyprland only finds a bind to take off with its modifiers in the order they were written, and the
         // dotfiles have Shift first
         confs.push(`eval pcall(hl.unbind, "SHIFT + ALT + Tab") pcall(hl.unbind, "ALT + SHIFT + Tab") hl.bind("ALT + SHIFT + Tab", hl.dsp.global("caelestia:windowSwitcherPrev"))`);
+        // Letting go of Alt is what switches to the pick, whatever else is held at the time
+        for (const key of ["Alt_L", "Alt_R"])
+            confs.push(`eval pcall(hl.unbind, "${key}") hl.bind("${key}", hl.dsp.global("caelestia:windowSwitcherRelease"), { non_consuming = true, ignore_mods = true, release = true, transparent = true })`);
         // NOTE(fork): Super+. opens the launcher's emoji picker (modules/launcher/EmojiPicker.qml),
         // in place of the dotfiles' bind to the CLI's fuzzel one, so it is there without them
         confs.push(`eval pcall(hl.unbind, "SUPER + Period") hl.bind("SUPER + Period", hl.dsp.global("caelestia:emoji"))`);

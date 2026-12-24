@@ -31,7 +31,8 @@ ClippingRectangle {
     readonly property real iconSize: Math.round(Math.min(48, Math.min(root.width, root.height) * 0.3))
 
     signal picked
-    signal hovered
+    // With where the pointer is in the window
+    signal hovered(at: point)
 
     implicitWidth: root.cardWidth
     implicitHeight: root.cardHeight
@@ -82,7 +83,8 @@ ClippingRectangle {
 
     StateLayer {
         hoverEnabled: true
-        onEntered: root.hovered()
+        onEntered: root.hovered(mapToItem(null, mouseX, mouseY))
+        onPositionChanged: e => root.hovered(mapToItem(null, e.x, e.y))
         onClicked: root.picked()
     }
 }

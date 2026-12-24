@@ -5,12 +5,12 @@ import qs.components.misc
 import qs.services
 
 // NOTE(fork): Alt+Tab. A row of windows with a live picture of each; Tab (or Shift+Tab) moves the
-// pick, and the pick is switched to a moment after the last press, or at once with Enter or a
-// click. Escape leaves the focus alone.
+// pick for as long as Alt is held, and letting go of Alt switches to it. Enter or a click does too,
+// and Escape leaves the focus alone.
 //
-// The keybind itself is made in services/Hypr.qml, so it works without editing the Hyprland
-// config: press steps the pick, and a release is not needed - the settle timer commits, since a
-// tap of Tab and a release of Alt do not always arrive in the same order.
+// The keybinds themselves are made in services/Hypr.qml, so it works without editing the Hyprland
+// config. The release of Alt is one of them rather than a key the window listens for: a quick tap
+// is over before the window has the keyboard.
 Scope {
     id: root
 
@@ -22,12 +22,12 @@ Scope {
     property string monitorName
     // Where the pick is, as a place in `windows`
     property int index: 0
-    // How long after the last key press the pick is switched to
-    readonly property int settleDelay: 1000
 
-    // Every window there is, the last used first and the rest in Hyprland's own order
+    // Every window there is, the last used first. Hyprland's own history orders the ones not used since
+    // the shell started, as nothing is noted before the focus first moves
     readonly property var windows: {
         const all = Hypr.toplevels.values.filter(t => !Hypr.isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags));
+        all.sort((a, b) => (a.lastIpcObject?.focusHistoryID ?? 999) - (b.lastIpcObject?.focusHistoryID ?? 999));
         const left = new Map(all.map(t => [t.address, t]));
         const ordered = [];
 
@@ -76,7 +76,6 @@ Scope {
             return;
 
         root.index = ((root.index + delta) % count + count) % count;
-        settleTimer.restart();
     }
 
     function pick(place: int): void {
@@ -99,7 +98,6 @@ Scope {
     }
 
     function close(): void {
-        settleTimer.stop();
         root.open = false;
         root.monitorName = "";
     }
@@ -113,13 +111,6 @@ Scope {
         }
 
         target: Hypr
-    }
-
-    Timer {
-        id: settleTimer
-
-        interval: root.settleDelay
-        onTriggered: root.commit()
     }
 
     // qmllint disable unresolved-type
@@ -136,6 +127,15 @@ Scope {
         name: "windowSwitcherPrev"
         description: "Previous window"
         onPressed: root.step(-1)
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "windowSwitcherRelease"
+        description: "Switch to the picked window"
+        onPressed: root.commit()
+        onReleased: root.commit()
     }
 
     Variants {
