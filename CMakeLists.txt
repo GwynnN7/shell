@@ -21,6 +21,26 @@ if("shell" IN_LIST ENABLE_MODULES)
         install(DIRECTORY ${dir} DESTINATION "${INSTALL_QSCONFDIR}")
     endforeach()
 
+    # cmake never deletes, so a file the shell has dropped would stay installed, and QML still finds it: a
+    # services/Colours.qml from before Colours moved into the plugin shadows the plugin's, and the shell comes up
+    # with its colours undefined. scripts/prune-install.sh does this more thoroughly, but not every install runs it
+    install(CODE "
+        set(qsconf \"${INSTALL_QSCONFDIR}\")
+        if(NOT IS_ABSOLUTE \"\${qsconf}\")
+            set(qsconf \"\${CMAKE_INSTALL_PREFIX}/\${qsconf}\")
+        endif()
+        set(qsconf \"\$ENV{DESTDIR}\${qsconf}\")
+        foreach(dir components daemons modules services utils)
+            file(GLOB_RECURSE installed RELATIVE \"\${qsconf}\" \"\${qsconf}/\${dir}/*.qml\" \"\${qsconf}/\${dir}/*.js\")
+            foreach(file IN LISTS installed)
+                if(NOT EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/\${file}\")
+                    message(STATUS \"Removing: \${qsconf}/\${file}\")
+                    file(REMOVE \"\${qsconf}/\${file}\")
+                endif()
+            endforeach()
+        endforeach()
+    ")
+
     install(PROGRAMS assets/wrap_term_launch.sh DESTINATION "${INSTALL_QSCONFDIR}/assets")
     install(PROGRAMS assets/fetch-tile.sh DESTINATION "${INSTALL_QSCONFDIR}/assets")
     # Repaints the login screen from the shell's palette (daemons/LoginScreenSync.qml)
