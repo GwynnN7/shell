@@ -90,3 +90,31 @@ caelestia_stray_dirs() {
 caelestia_installed_qsconfdir() {
     echo /etc/xdg/quickshell/caelestia
 }
+
+# Whether cmake finds a caelestia-lib to build against, asked the way the build asks it.
+caelestia_lib_found() {
+    local tmp rc
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/novae-lib.XXXXXX") || return 0
+    printf '%s\n' 'cmake_minimum_required(VERSION 3.19)' 'project(probe LANGUAGES CXX)' \
+        'find_package(caelestia REQUIRED)' >"$tmp/CMakeLists.txt"
+    cmake -S "$tmp" -B "$tmp/build" -G Ninja >/dev/null 2>&1
+    rc=$?
+    rm -rf "$tmp"
+    return $rc
+}
+
+CAELESTIA_INSTALL_CMD="curl -fsSL https://raw.githubusercontent.com/novae-dots/dotfiles/main/bootstrap.sh | bash"
+
+# v0.5.0 and older had no caelestia-lib, and their update page's shell-update.sh knows nothing of
+# it. That old script is still the one running when it sources this file from the version it has
+# just pulled, so this is the only place to step in: the pull is taken back, so the page keeps
+# offering the update, and the reason is shown instead of a bare "build failed".
+if [[ ${mode:-} == install && -n ${repo:-} ]] && declare -F restore >/dev/null && ! caelestia_lib_found; then
+    # only that script's own pull, and only when it brought something
+    if [[ $(git -C "$repo" reflog -1 --format=%gs) == "pull --no-rebase --no-edit origin"* ]]; then
+        git -C "$repo" reset --quiet --keep 'HEAD@{1}'
+    fi
+    echo "ERROR:This update needs the installer, once. Run this in a terminal: $CAELESTIA_INSTALL_CMD"
+    restore
+    exit 4
+fi
