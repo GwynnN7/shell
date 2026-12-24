@@ -342,9 +342,9 @@ PageBase {
             last: true
             icon: "palette"
             text: Tr.tr("Caelestia Packages & CLI")
-            subtext: SystemUpdater.caelestiaCount > 0 ? SystemUpdater.caelestiaItems.slice(0, 2).join(" · ") : Tr.tr("Up to date · click to check/sync caelestia-cli (shell repo is in Status above)")
-            trailingIcon: SystemUpdater.caelestiaCount > 0 ? "download" : "sync"
-            disabled: SystemUpdater.busy || !SystemUpdater.canCheck
+            subtext: SystemUpdater.caelestiaCount > 0 ? SystemUpdater.caelestiaItems.slice(0, 2).join(" · ") : (ShellUpdater.packaged ? Tr.tr("Up to date") : Tr.tr("Up to date · built from source, the CLI is updated along with the shell"))
+            trailingIcon: SystemUpdater.caelestiaCount > 0 ? "download" : "check"
+            disabled: SystemUpdater.busy || SystemUpdater.caelestiaCount === 0
             onClicked: SystemUpdater.update("caelestia")
         }
 

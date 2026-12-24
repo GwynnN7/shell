@@ -303,18 +303,10 @@ def cmd_update(target: str, repo: Path | None):
             pkgs = [p.split()[0] for p in caelestia_pkgs if p]
             if pkgs:
                 stream_cmd(pkg_install_cmd(pkgs))
-            elif backend() == "dnf":
-                # not packaged on Fedora: the installer put it in a venv,
-                # and the same helper reinstalls it there
-                build = repo / "scripts/fedora-build.sh" if repo else None
-                if not build or not build.exists():
-                    raise RuntimeError("caelestia-cli is built from source on Fedora; set the repository path to your novae checkout")
-                stream_cmd(["pkexec", "bash", "-c", 'source "$1" && caelestia_fedora_build_cli', "fedora-build", str(build)])
             else:
-                helper = aur_helper()
-                if not helper:
-                    raise RuntimeError("Neither paru nor yay is installed to update caelestia-cli")
-                stream_cmd(pkg_install_cmd(["caelestia-cli"]))
+                # built from source, the cli and the lib come along with the shell's own update;
+                # the AUR's caelestia-cli is upstream's and would conflict with them
+                print("STEP:No package updates; the CLI is updated along with the shell", flush=True)
 
         elif target == "cachyos":
             print("STEP:Updating CachyOS & AUR packages...", flush=True)
