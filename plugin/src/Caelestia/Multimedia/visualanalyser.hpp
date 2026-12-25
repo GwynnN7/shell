@@ -6,6 +6,7 @@
 #include <qqmlintegration.h>
 #include <qqmlparserstatus.h>
 #include <qurl.h>
+#include <private/qquickpixmap_p.h>
 
 #include <caelestia/media/analysis.hpp>
 
@@ -22,6 +23,7 @@ class VisualAnalyser : public QObject, public QQmlParserStatus {
 
 public:
     explicit VisualAnalyser(QObject* parent = nullptr);
+    ~VisualAnalyser() override;
 
     [[nodiscard]] QString source() const;
     void setSource(const QString& source);
@@ -37,9 +39,13 @@ signals:
     void dominantColourChanged();
     void luminanceChanged();
 
+private slots:
+    void onPixmapLoaded();
+
 private:
     QString m_source;
     media::Analysis m_analysis;
+    QQuickPixmap m_pixmap;
     bool m_complete = false;
 
     void resolve();

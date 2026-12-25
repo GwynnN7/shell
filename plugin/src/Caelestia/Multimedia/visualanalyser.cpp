@@ -1,7 +1,7 @@
 #include "visualanalyser.hpp"
 
 #include <qqmlengine.h>
-#include <qquickimageprovider.h>
+#include <qrect.h>
 #include <qsize.h>
 #include <qtconcurrentrun.h>
 
@@ -21,6 +21,10 @@ VisualAnalyser::VisualAnalyser(QObject* parent)
         if (QUrl(m_source) == url)
             analyse(file.toLocalFile());
     });
+}
+
+VisualAnalyser::~VisualAnalyser() {
+    m_pixmap.clear(this);
 }
 
 QString VisualAnalyser::source() const {
@@ -46,6 +50,11 @@ void VisualAnalyser::componentComplete() {
 }
 
 void VisualAnalyser::resolve() {
+    m_pixmap.clear(this);
+
+    if (m_source.isEmpty())
+        return;
+
     const QUrl url(m_source);
     if (RemoteCache::isRemote(url)) {
         RemoteCache::instance()->fetch(url).then(this, [this, url](const QUrl& file) {
@@ -64,31 +73,29 @@ void VisualAnalyser::analyse(const QString& path) {
 }
 
 void VisualAnalyser::analyseProvider(const QUrl& url) {
-    const auto* engine = qmlEngine(this);
+    auto* const engine = qmlEngine(this);
     if (!engine)
         return;
 
-    auto* const base = engine->imageProvider(url.host());
-    if (!base)
+    m_pixmap.load(engine, url, QRect(), k_providerSize, QQuickPixmap::Cache | QQuickPixmap::Asynchronous);
+    if (m_pixmap.isReady())
+        onPixmapLoaded();
+    else if (m_pixmap.isLoading())
+        m_pixmap.connectFinished(this, SLOT(onPixmapLoaded()));
+}
+
+void VisualAnalyser::onPixmapLoaded() {
+    if (!m_pixmap.isReady())
         return;
 
-    // Keep the ?path= / ?fallback= query, drop only scheme, host and leading slash
-    const auto id = url.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
+    auto image = m_pixmap.image();
+    m_pixmap.clear(this);
+    if (image.isNull())
+        return;
 
-    if (base->imageType() == QQmlImageProviderBase::Image) {
-        auto* const provider = static_cast<QQuickImageProvider*>(base);
-        apply(QtConcurrent::run([provider, id] {
-            QSize size;
-            return media::analyseImage(provider->requestImage(id, &size, k_providerSize));
-        }));
-    } else if (base->imageType() == QQmlImageProviderBase::Pixmap) {
-        auto* const provider = static_cast<QQuickImageProvider*>(base);
-        QSize size;
-        auto image = provider->requestPixmap(id, &size, k_providerSize).toImage();
-        apply(QtConcurrent::run([image = std::move(image)] {
-            return media::analyseImage(image);
-        }));
-    }
+    apply(QtConcurrent::run([image = std::move(image)] {
+        return media::analyseImage(image);
+    }));
 }
 
 void VisualAnalyser::apply(QFuture<media::Analysis> future) {
