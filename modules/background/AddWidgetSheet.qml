@@ -86,6 +86,7 @@ Item {
     signal closed
 
     function add(id: string, type: string): void {
+        GlobalConfig.background.desktopWidgets.enabled = true;
         GlobalConfig.background.desktopWidgets.entries.insert({
             id: id,
             type: type,

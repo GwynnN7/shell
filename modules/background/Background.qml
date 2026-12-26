@@ -569,7 +569,9 @@ Variants {
 
                 // Unloaded outright while hidden behind windows: the cards keep timers and system readings running,
                 // and with windows open (most of the time) nobody can see them
-                active: GlobalConfig.background.desktopWidgets.enabled && (rearranging || reveal > 0)
+                // NOTE(fork): kept loaded while the desktop editor is open, even with widgets switched off, so its
+                // Widgets page and the Add widgets entry in the right-click menu have a picker to open
+                active: (GlobalConfig.background.desktopWidgets.enabled && (rearranging || reveal > 0)) || deskEditor.open
                 visible: rearranging || reveal > 0
                 opacity: rearranging ? 1 : reveal * win.introFront
                 scale: 0.97 + 0.03 * reveal * win.introFront

@@ -37,6 +37,7 @@ PageBase {
     readonly property real tileWidth: (root.cappedWidth - root.tileSpacing * (root.tileColumns - 1)) / root.tileColumns
 
     function add(id: string, type: string): void {
+        GlobalConfig.background.desktopWidgets.enabled = true;
         GlobalConfig.background.desktopWidgets.entries.insert({
             id: id,
             type: type,

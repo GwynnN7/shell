@@ -374,6 +374,7 @@ Item {
             return false;
 
         pinAll(-1, 0, 0);
+        widgetConfig.enabled = true;
         const anchor = WidgetGrid.anchor(col, w, gridCols);
         widgetConfig.entries.insert({
             id: kind,
