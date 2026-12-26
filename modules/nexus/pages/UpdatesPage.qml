@@ -678,7 +678,6 @@ PageBase {
         ConnectedRect {
             Layout.fillWidth: true
             first: true
-            last: true
             implicitHeight: shellRow.implicitHeight + Tokens.padding.large * 2
 
             RowLayout {
@@ -738,6 +737,14 @@ PageBase {
                     onClicked: ShellUpdater.restartAndReopen("updates")
                 }
             }
+        }
+
+        NavRow {
+            last: true
+            icon: "settings_backup_restore"
+            text: Tr.tr("Configs")
+            subtext: Tr.tr("Export and import shell settings")
+            onClicked: root.nState.openSubPage(1)
         }
     }
 }

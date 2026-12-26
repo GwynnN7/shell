@@ -3100,10 +3100,18 @@ QtObject {
             label: Tr.tr("Branch"),
             keywords: "git channel version update"
         },
+        {
+            page: "updates",
+            path: [],
+            title: Tr.tr("Updates"),
+            section: Tr.tr("Shell"),
+            label: Tr.tr("Configs"),
+            subtext: Tr.tr("Export and import shell settings")
+        },
 
         {
-            page: "configs",
-            path: [],
+            page: "updates",
+            path: [1],
             title: Tr.tr("Configs"),
             section: Tr.tr("Export"),
             label: Tr.tr("Export configuration"),
@@ -3111,8 +3119,8 @@ QtObject {
             keywords: "backup archive share copy save"
         },
         {
-            page: "configs",
-            path: [],
+            page: "updates",
+            path: [1],
             title: Tr.tr("Configs"),
             section: Tr.tr("Import"),
             label: Tr.tr("Import configuration"),

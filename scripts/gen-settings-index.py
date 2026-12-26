@@ -61,8 +61,7 @@ PAGES: dict[str, list[str]] = {
     "keybinds": ["KeybindsPage"],
     "power": ["BatteryPage"],
     "language": ["LanguageAndRegion", "WeatherLocation"],
-    "updates": ["UpdatesPage"],
-    "configs": ["ConfigsPage"],
+    "updates": ["UpdatesPage", "ConfigsPage"],
     "plugins": ["PluginsPage", "PluginDetailPage"],
     "about": ["AboutPage"],
 }

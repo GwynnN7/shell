@@ -153,15 +153,9 @@ QtObject {
             key: "updates",
             label: Tr.tr("Updates"),
             icon: "update",
-            description: Tr.tr("System updates"),
-            category: "system"
-        },
-        {
-            key: "configs",
-            label: Tr.tr("Configs"),
-            icon: "settings_backup_restore",
-            description: Tr.tr("Export and import shell settings"),
-            category: "system"
+            description: Tr.tr("System updates, config backup"),
+            category: "system",
+            keywords: "configs export import"
         },
         {
             key: "plugins",
@@ -180,6 +174,14 @@ QtObject {
             category: "about"
         },
     ]
+
+    // Pages that have since become a sub-page of another, so opening one by its old key still gets there
+    readonly property var moved: ({
+            configs: {
+                page: "updates",
+                path: [1]
+            }
+        })
 
     function indexOfKey(key: string): int {
         return pages.findIndex(p => p.key === key);
