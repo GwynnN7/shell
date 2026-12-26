@@ -101,7 +101,8 @@ Singleton {
     // takes starting cold, by having it already running as a background service while a
     // dashboard is open: the click then only asks the running instance for a window. It drops
     // out by itself after a few idle seconds, so it is started again for as long as it is wanted
-    readonly property bool warmApp: appWarmers > 0 && enabled && available
+    readonly property bool gnomeCalendarAvailable: DesktopEntries.applications.values.some(e => e.command[0] === "gnome-calendar" || e.command[0]?.endsWith("/gnome-calendar"))
+    readonly property bool warmApp: appWarmers > 0 && enabled && available && gnomeCalendarAvailable
     // Whether anything can be shown at all, for a widget deciding between events and a note
     readonly property bool ready: enabled && available && loaded
 

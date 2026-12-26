@@ -106,12 +106,12 @@ ShellRoot {
     // Both sit behind the same switch, so with lock.enabled off there is no lock screen to show
     // and none to edit
     Loader {
-        active: Config.lock.enabled
+        active: GlobalConfig.lock.enabled
         sourceComponent: Lock {}
     }
     // NOTE(fork): the lock screen layout editor, opened from Nexus
     Loader {
-        active: Config.lock.enabled
+        active: GlobalConfig.lock.enabled
         sourceComponent: LockEditor {}
     }
 

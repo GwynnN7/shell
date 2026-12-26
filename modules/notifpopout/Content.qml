@@ -144,7 +144,7 @@ Item {
     // a key handler on the dock, because the to-do tab keeps the window's focus item and a key
     // handler on the dock never gets the focus it would need to see the press
     Shortcut {
-        enabled: Config.sidebar.dinoGame && root.tab === 0 && root.shown && root.notifCount === 0 && !root.dinoShown
+        enabled: root.Config.sidebar.dinoGame && root.tab === 0 && root.shown && root.notifCount === 0 && !root.dinoShown
         sequence: "Space"
 
         onActivated: root.screenState.dinoGame = true

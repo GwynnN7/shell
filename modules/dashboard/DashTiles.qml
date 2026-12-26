@@ -243,9 +243,9 @@ Singleton {
     // that its smallest, top to bottom then left to right. The same as the dashboard's own tray does,
     // for the desk editor's drawer, which has no grid of its own to ask. False if there's no room
     function add(id: string): bool {
-        const cols = Math.max(4, Config.dashboard.gridColumns);
-        const rows = Math.max(2, Config.dashboard.gridRows);
-        const taken = Config.dashboard.grid.values.map(e => ({
+        const cols = Math.max(4, GlobalConfig.dashboard.gridColumns);
+        const rows = Math.max(2, GlobalConfig.dashboard.gridRows);
+        const taken = GlobalConfig.dashboard.grid.values.map(e => ({
                     x: e.x,
                     y: e.y,
                     w: e.w,

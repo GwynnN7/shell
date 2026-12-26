@@ -158,6 +158,8 @@ Item {
     StyledRect {
         id: sheet
 
+        readonly property real slideY: (1 - reveal.progress) * Tokens.spacing.medium
+
         anchors.centerIn: parent
         // Wide enough for a few cards side by side at their own size, and never wider than the
         // desktop it is laid over. Embedded, it is simply the drawer
@@ -170,7 +172,7 @@ Item {
         opacity: reveal.progress
         scale: 0.94 + 0.06 * reveal.progress
         transform: Translate {
-            y: (1 - reveal.progress) * Tokens.spacing.medium
+            y: sheet.slideY
         }
 
         // Swallows clicks that would otherwise reach the dimmer behind and close the sheet

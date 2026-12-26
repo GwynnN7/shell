@@ -178,7 +178,7 @@ VerticalFadeFlickable {
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: item.modelData.description
+                            text: item.modelData.description ?? ""
                             color: Colours.palette.onSurfaceVariant
                             font: Tokens.font.label.small
                             elide: Text.ElideRight

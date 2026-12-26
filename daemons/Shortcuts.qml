@@ -318,12 +318,27 @@ Scope {
 
             required property string modelData
 
-            // qmllint disable unresolved-type
-            CustomShortcut {
-                // qmllint enable unresolved-type
-                name: `plugin-${pluginShortcut.modelData}`
-                description: Plugins.actions[pluginShortcut.modelData]?.name ?? ""
-                onPressed: Plugins.actions[pluginShortcut.modelData]?.run("")
+            // GlobalShortcut rejects property writes after creation, so pass name and description as
+            // one-shot initial values instead of reactive bindings that re-fire when Plugins.actions
+            // or translations update.
+            Component.onCompleted: {
+                pluginShortcutComp.createObject(pluginShortcut, {
+                    actionId: modelData,
+                    name: `plugin-${modelData}`,
+                    description: Plugins.actions[modelData]?.name ?? ""
+                });
+            }
+
+            Component {
+                id: pluginShortcutComp
+
+                // qmllint disable unresolved-type
+                CustomShortcut {
+                    // qmllint enable unresolved-type
+                    required property string actionId
+
+                    onPressed: Plugins.actions[actionId]?.run("")
+                }
             }
         }
     }

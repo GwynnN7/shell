@@ -16,9 +16,9 @@ Singleton {
         // the rest after the shell's own
         const added = Object.keys(Plugins.sidebars).filter(id => Plugins.sidebars[id].enabled ?? true);
         tabs.push(...added.filter(id => Plugins.sidebars[id].leading));
-        if (Config.sidebar.todo ?? true)
+        if (GlobalConfig.sidebar.todo ?? true)
             tabs.push("todo");
-        if (Config.sidebar.notes ?? true)
+        if (GlobalConfig.sidebar.notes ?? true)
             tabs.push("notes");
         tabs.push(...added.filter(id => !Plugins.sidebars[id].leading));
         return tabs;

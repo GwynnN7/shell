@@ -294,7 +294,7 @@ PageBase {
         StepperRow {
             label: Tr.tr("Max history items")
             subtext: Tr.tr("Maximum number of entries kept in clipboard history")
-            value: Config.launcher.clipboardMaxItems
+            value: GlobalConfig.launcher.clipboardMaxItems
             from: 5
             to: 500
             stepSize: 5
@@ -304,7 +304,7 @@ PageBase {
         StepperRow {
             label: Tr.tr("Clear after (hours)")
             subtext: Tr.tr("Remove unpinned entries older than this, 0 keeps them until you clear them")
-            value: Config.launcher.clipboardExpireHours
+            value: GlobalConfig.launcher.clipboardExpireHours
             from: 0
             to: 720
             stepSize: 1
@@ -315,7 +315,7 @@ PageBase {
             last: true
             label: Tr.tr("Max entry size (KB)")
             subtext: Tr.tr("Skip storing clipboard items larger than this limit")
-            value: Math.round(Config.launcher.clipboardMaxBytes / 1024)
+            value: Math.round(GlobalConfig.launcher.clipboardMaxBytes / 1024)
             from: 64
             to: 4096
             stepSize: 64

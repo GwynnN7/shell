@@ -331,18 +331,29 @@ WidgetCard {
         sourceComponent: Item {
             id: agendaList
 
-            // The day column is as wide as the longest thing it can say, whatever the language
-            readonly property real dayWidth: Math.max(...[Tr.tr("Overdue"), Tr.tr("Today"), Tr.tr("Tomorrow"), Qt.formatDate(new Date(2026, 0, 28), "ddd d")].map(t => {
+            // The day column is as wide as the longest thing it can say, whatever the language.
+            // Computed imperatively so assigning dayMetrics.text doesn't re-trigger a binding loop.
+            property real dayWidth: 0
+
+            function updateDayWidth(): void {
+                let maxW = 0;
+                for (const t of [Tr.tr("Overdue"), Tr.tr("Today"), Tr.tr("Tomorrow"), Qt.formatDate(new Date(2026, 0, 28), "ddd d")]) {
                     dayMetrics.text = t;
-                    return dayMetrics.advanceWidth;
-                })) + Tokens.spacing.extraSmall
+                    if (dayMetrics.advanceWidth > maxW)
+                        maxW = dayMetrics.advanceWidth;
+                }
+                dayWidth = maxW + Tokens.spacing.extraSmall;
+            }
 
             clip: true
+
+            Component.onCompleted: updateDayWidth()
 
             TextMetrics {
                 id: dayMetrics
 
                 font: Tokens.font.label.builders.medium.weight(Font.DemiBold).build()
+                onFontChanged: agendaList.updateDayWidth()
             }
 
             ColumnLayout {

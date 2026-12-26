@@ -251,7 +251,7 @@ Singleton {
         if (!task.done || !task.doneAt)
             return false;
 
-        switch (Config.sidebar.clearCompletedAfter) {
+        switch (GlobalConfig.sidebar.clearCompletedAfter) {
         case TodoClearAfter.FiveMinutes:
             return now - task.doneAt >= 5 * 60 * 1000;
         case TodoClearAfter.OneDay:
@@ -464,7 +464,7 @@ Singleton {
     // A short interval keeps a five minute setting close to five minutes without busy-waiting.
     Timer {
         interval: 15000
-        running: Config.sidebar.clearCompletedAfter !== TodoClearAfter.Never
+        running: GlobalConfig.sidebar.clearCompletedAfter !== TodoClearAfter.Never
         repeat: true
         triggeredOnStart: true
         onTriggered: root.clearExpired()

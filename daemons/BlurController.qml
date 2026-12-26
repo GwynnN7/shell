@@ -130,14 +130,19 @@ Scope {
         onTriggered: root.requestReloadHyprRules()
     }
 
-    // Re-applies the drawers blur and opaque window rules once Hyprland's startup reloads have settled
+    // Re-applies the drawers blur and opaque window rules promptly after startup reloads settle
     Timer {
         id: startupTimer
 
-        interval: 1500
+        property int step: 0
+
+        interval: step === 0 ? 200 : 600
         onTriggered: {
             root.requestReloadHyprRules();
             root.applyOpaqueWindowRule();
+            step++;
+            if (step < 2)
+                restart();
         }
     }
 

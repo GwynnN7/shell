@@ -239,7 +239,7 @@ StyledWindow {
     StyledRect {
         anchors.fill: parent
         visible: authBg.hosting
-        color: Qt.alpha("black", 0.45 * NotchIsland.authProg)
+        color: Qt.alpha("black", 0.45 * Math.max(0, NotchIsland.authProg))
     }
 
     // NOTE(fork): plugins that hang something off the frame, inside the bar and the border. Drawn here,

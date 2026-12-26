@@ -127,7 +127,7 @@ StyledRect {
 
                     Repeater {
                         model: ScriptModel {
-                            values: cell.hasWindows ? cell.toplevels.slice(0, Config.bar.workspaces.maxWindowIcons) : []
+                            values: cell.hasWindows ? cell.toplevels.slice(0, root.Config.bar.workspaces.maxWindowIcons) : []
                         }
 
                         MaterialIcon {
