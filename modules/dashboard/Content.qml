@@ -46,8 +46,8 @@ Item {
         return allTabs.filter(tab => tab.enabled);
     }
 
-    readonly property real nonAnimWidth: dashboardTabs.length > 0 ? view.implicitWidth + viewWrapper.anchors.margins * 2 : 0
-    readonly property real nonAnimHeight: dashboardTabs.length > 0 ? tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2 : 0
+    readonly property real nonAnimWidth: dashboardTabs.length > 0 ? Math.ceil(view.implicitWidth) + viewWrapper.anchors.margins * 2 : 0
+    readonly property real nonAnimHeight: dashboardTabs.length > 0 ? Math.ceil(tabs.implicitHeight) + tabs.anchors.topMargin + Math.ceil(view.implicitHeight) + viewWrapper.anchors.margins * 2 : 0
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
@@ -97,10 +97,10 @@ Item {
             // left them stopped half-turned. Dragging with a held click still works
             interactive: !swipe.wheelActive
 
-            implicitWidth: currentItem?.implicitWidth ?? 0
-            implicitHeight: currentItem?.implicitHeight ?? 0
+            implicitWidth: Math.ceil(currentItem?.implicitWidth ?? 0)
+            implicitHeight: Math.ceil(currentItem?.implicitHeight ?? 0)
 
-            contentX: currentItem?.x ?? 0
+            contentX: Math.round(currentItem?.x ?? 0)
             contentWidth: row.implicitWidth
             contentHeight: row.implicitHeight
 
@@ -125,7 +125,7 @@ Item {
                 else if (x < -currentItem.implicitWidth / 10)
                     root.screenState.dashboardTab = Math.max(root.screenState.dashboardTab - 1, 0);
                 else
-                    contentX = Qt.binding(() => currentItem?.x ?? 0);
+                    contentX = Qt.binding(() => Math.round(currentItem?.x ?? 0));
             }
 
             // NOTE(fork): a two-finger swipe on a touchpad arrives as scrolling, not as a drag, and the
@@ -173,7 +173,7 @@ Item {
                     swipe.swiping = false;
                     swipe.spent = true;
                     swipeQuiet.restart();
-                    view.contentX = Qt.binding(() => view.currentItem?.x ?? 0);
+                    view.contentX = Qt.binding(() => Math.round(view.currentItem?.x ?? 0));
                 }
 
                 target: null
@@ -252,7 +252,7 @@ Item {
                 onTriggered: {
                     swipe.wheelActive = false;
                     if (!swipe.swiping)
-                        view.contentX = Qt.binding(() => view.currentItem?.x ?? 0);
+                        view.contentX = Qt.binding(() => Math.round(view.currentItem?.x ?? 0));
                 }
             }
 
@@ -302,6 +302,8 @@ Item {
                         required property var modelData
 
                         Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: Math.ceil((item as Item)?.implicitWidth ?? 0)
+                        Layout.preferredHeight: Math.ceil((item as Item)?.implicitHeight ?? 0)
 
                         sourceComponent: modelData.component
                     }

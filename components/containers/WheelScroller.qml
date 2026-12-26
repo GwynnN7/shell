@@ -165,9 +165,9 @@ MouseArea {
 
             if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
                 if (root.canScrollX)
-                    flickable.contentX = root.targetX;
+                    flickable.contentX = !idle.running ? Math.max(root.minX, Math.min(root.maxX, Math.round(root.targetX))) : root.targetX;
                 if (root.canScrollY)
-                    flickable.contentY = root.targetY;
+                    flickable.contentY = !idle.running ? Math.max(root.minY, Math.min(root.maxY, Math.round(root.targetY))) : root.targetY;
                 if (!idle.running)
                     root.active = false;
                 return;
