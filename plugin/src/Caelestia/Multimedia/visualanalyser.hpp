@@ -6,6 +6,8 @@
 #include <qqmlintegration.h>
 #include <qqmlparserstatus.h>
 #include <qurl.h>
+// Private API: the only way to load provider images through Qt Quick's own pixmap loader, as calling
+// the provider directly races with it. Not covered by Qt's compatibility promise, so check it on Qt updates
 #include <private/qquickpixmap_p.h>
 
 #include <caelestia/media/analysis.hpp>
