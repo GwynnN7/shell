@@ -66,9 +66,10 @@ Singleton {
     // caelestia-cli releases have no `shell -r`, or relaunch with `-n` before the old instance has gone (which
     // silently skips the relaunch), and ~/.local/bin is often missing from the PATH the shell was started with -
     // any of which left the Update page stuck on "Restarting the shell" for good.
-    // Asks every instance to quit, one at a time, for up to five seconds, then force kills whatever is left
+    // Asks every instance to quit, one at a time, for up to five seconds, then force kills whatever is left. An
+    // instance that freezes on its way out never answers `qs kill`, which waits for it, so that has a limit of its own
     readonly property string stopScript: `pids() { qs -c caelestia list -j 2>/dev/null | grep -o '"pid": *[0-9]*' | grep -o '[0-9]*$'; }
-i=0; while [ "$i" -lt 50 ] && [ -n "$(pids)" ]; do qs -c caelestia kill >/dev/null 2>&1; sleep 0.1; i=$((i + 1)); done
+end=$(($(date +%s) + 5)); while [ "$(date +%s)" -lt "$end" ] && [ -n "$(pids)" ]; do timeout 2 qs -c caelestia kill >/dev/null 2>&1; sleep 0.1; done
 for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
     readonly property string startScript: "qs -c caelestia -n -d >/dev/null 2>&1"
 
