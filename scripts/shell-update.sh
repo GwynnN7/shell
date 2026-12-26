@@ -14,6 +14,9 @@
 #       Pulls BRANCH from origin, rebuilds, and installs with pkexec. Prints STEP:, WARN:, ERROR:
 #       and DONE. With local changes present: 'no' refuses, 'stash' puts them back afterwards, and
 #       'overwrite' leaves them in the stash so the update wins. Nothing is ever discarded.
+#   shell-update.sh rebuild REPO
+#       Builds and installs the checkout as it is, local changes included, without pulling. Prints
+#       the same lines as install.
 #
 # The shell restarts itself after DONE; this script never does.
 
@@ -31,6 +34,60 @@ fi
 cd "$repo" || exit 1
 
 dirty() { [[ -n "$(git status --porcelain)" ]]; }
+
+# libcava is AUR-only, so a soname bump behind its back leaves it unloadable
+# and the plugin with it. Nothing here installs AUR packages, so warn before
+# the shell restarts into a config that cannot load. See scripts/deps-check.sh.
+warn_libcava() {
+    if [[ -f "$repo/scripts/deps-check.sh" ]]; then
+        # shellcheck source=scripts/deps-check.sh
+        source "$repo/scripts/deps-check.sh"
+        if caelestia_libcava_stale; then
+            echo "WARN:libcava no longer loads ($(caelestia_libcava_missing | paste -sd' ' -)); the shell will not start until it is rebuilt: $(caelestia_libcava_rebuild_hint)"
+        fi
+    fi
+}
+
+# Local changes to put back when something fails; only an update stashes any
+restore() { :; }
+
+# Builds the checkout as it stands and installs it, or says why not and exits
+build_and_install() {
+    echo "STEP:building"
+    # Checked on every run, not just when build/ is missing. A build directory
+    # left over from a plain `cmake -B build` is configured for /usr/local, and
+    # reusing it installs a full copy of the shell where nothing loads it, so the
+    # update page reports success and the old shell keeps running. See
+    # scripts/build-env.sh.
+    source "$repo/scripts/build-env.sh"
+    if ! configured=$(caelestia_configure_build 2>/dev/null); then
+        echo "ERROR:cmake configure failed"
+        restore
+        exit 4
+    fi
+    if [[ -n $configured ]]; then
+        echo "LOG:$configured"
+    fi
+    if ! cmake --build build 2>&1 | tail -n 3 | sed 's/^/LOG:/'; then
+        echo "ERROR:build failed"
+        restore
+        exit 4
+    fi
+    if [[ "${PIPESTATUS[0]}" != 0 ]]; then
+        echo "ERROR:build failed"
+        restore
+        exit 4
+    fi
+
+    echo "STEP:installing (waiting for your password)"
+    # Pruned in the same pkexec as the install, for one password prompt: cmake never deletes, so a
+    # file the shell has dropped would stay installed and could shadow its replacement
+    if ! pkexec bash -c 'cmake --install "$1/build" >/dev/null && bash "$1/scripts/prune-install.sh" "$1/build/install_manifest.txt" >/dev/null' bash "$repo" >/dev/null 2>&1; then
+        echo "ERROR:install failed or was cancelled"
+        restore
+        exit 5
+    fi
+}
 
 case "$mode" in
 check)
@@ -135,16 +192,7 @@ install)
         exit 3
     fi
 
-    # libcava is AUR-only, so a soname bump behind its back leaves it unloadable
-    # and the plugin with it. Nothing here installs AUR packages, so warn before
-    # the shell restarts into a config that cannot load. See scripts/deps-check.sh.
-    if [[ -f "$repo/scripts/deps-check.sh" ]]; then
-        # shellcheck source=scripts/deps-check.sh
-        source "$repo/scripts/deps-check.sh"
-        if caelestia_libcava_stale; then
-            echo "WARN:libcava no longer loads ($(caelestia_libcava_missing | paste -sd' ' -)); the shell will not start until it is rebuilt: $(caelestia_libcava_rebuild_hint)"
-        fi
-    fi
+    warn_libcava
 
     # The shell builds against caelestia-lib, and the cli shares it, so both come along with the
     # shell: from the checkouts install-deps.sh keeps of novae-dots/lib and /cli. Each is only
@@ -184,40 +232,7 @@ install)
         fi
     done
 
-    echo "STEP:building"
-    # Checked on every run, not just when build/ is missing. A build directory
-    # left over from a plain `cmake -B build` is configured for /usr/local, and
-    # reusing it installs a full copy of the shell where nothing loads it, so the
-    # update page reports success and the old shell keeps running. See
-    # scripts/build-env.sh.
-    source "$repo/scripts/build-env.sh"
-    if ! configured=$(caelestia_configure_build 2>/dev/null); then
-        echo "ERROR:cmake configure failed"
-        restore
-        exit 4
-    fi
-    if [[ -n $configured ]]; then
-        echo "LOG:$configured"
-    fi
-    if ! cmake --build build 2>&1 | tail -n 3 | sed 's/^/LOG:/'; then
-        echo "ERROR:build failed"
-        restore
-        exit 4
-    fi
-    if [[ "${PIPESTATUS[0]}" != 0 ]]; then
-        echo "ERROR:build failed"
-        restore
-        exit 4
-    fi
-
-    echo "STEP:installing (waiting for your password)"
-    # Pruned in the same pkexec as the install, for one password prompt: cmake never deletes, so a
-    # file the shell has dropped would stay installed and could shadow its replacement
-    if ! pkexec bash -c 'cmake --install "$1/build" >/dev/null && bash "$1/scripts/prune-install.sh" "$1/build/install_manifest.txt" >/dev/null' bash "$repo" >/dev/null 2>&1; then
-        echo "ERROR:install failed or was cancelled"
-        restore
-        exit 5
-    fi
+    build_and_install
 
     if [[ "$keep_stashed" == 1 && "$stashed" == 1 ]]; then
         echo "WARN:your local changes were not put back; they are in 'git stash list' as 'shell-update'"
@@ -225,6 +240,11 @@ install)
     else
         restore
     fi
+    echo "DONE"
+    ;;
+rebuild)
+    warn_libcava
+    build_and_install
     echo "DONE"
     ;;
 *)

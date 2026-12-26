@@ -31,6 +31,8 @@ Singleton {
     property string state: "idle"
     property string errorText
     property string currentStep
+    // Whether the run in progress, or the last one, was a rebuild of the checkout rather than an update
+    property bool rebuilding
     // Which step of an update is running, for the Update page's step bar: 0 pull, 1 build,
     // 2 install, 3 restart, -1 when no update has run. failedStage is the step it stopped on.
     property int stage: -1
@@ -85,6 +87,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
             return;
 
         reset();
+        rebuilding = false;
         state = "installing";
         currentStep = "";
         stage = 0;
@@ -93,11 +96,27 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
         installProc.running = true;
     }
 
+    // Build and install the checkout as it is, local changes included, without pulling anything
+    function rebuild(): void {
+        if (busy || packaged)
+            return;
+
+        reset();
+        rebuilding = true;
+        state = "installing";
+        currentStep = "";
+        stage = 1;
+        failedStage = -1;
+        installProc.command = ["bash", script, "rebuild", repoPath];
+        installProc.running = true;
+    }
+
     function check(): void {
         if (busy)
             return;
 
         reset();
+        rebuilding = false;
         if (packaged) {
             state = "idle";
             return;
@@ -264,7 +283,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
                 root.state = "error";
                 root.failedStage = root.stage;
                 if (!root.errorText)
-                    root.errorText = Tr.tr("The update did not finish.");
+                    root.errorText = root.rebuilding ? Tr.tr("The rebuild did not finish.") : Tr.tr("The update did not finish.");
             }
         }
     }
@@ -273,7 +292,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
         id: restartTimer
 
         interval: 2500
-        onTriggered: root.restart()
+        onTriggered: root.rebuilding ? root.restartAndReopen("updates") : root.restart()
     }
 
     // Still here well after a restart was asked for, so it didn't happen: say so rather than claim to be restarting

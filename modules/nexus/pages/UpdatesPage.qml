@@ -101,9 +101,9 @@ PageBase {
                                 if (ShellUpdater.state === "checking")
                                     return Tr.tr("Checking for updates...");
                                 if (ShellUpdater.state === "installing")
-                                    return Tr.tr("Updating...");
+                                    return ShellUpdater.rebuilding ? Tr.tr("Rebuilding...") : Tr.tr("Updating...");
                                 if (ShellUpdater.state === "done")
-                                    return Tr.tr("Updated. Restarting the shell...");
+                                    return ShellUpdater.rebuilding ? Tr.tr("Rebuilt. Restarting the shell...") : Tr.tr("Updated. Restarting the shell...");
                                 if (ShellUpdater.state === "error")
                                     return Tr.tr("Something went wrong");
                                 if (ShellUpdater.packaged)
@@ -171,6 +171,8 @@ PageBase {
                             readonly property bool finished: index < ShellUpdater.stage
                             readonly property bool active: !failed && index === ShellUpdater.stage && ShellUpdater.state !== "error"
 
+                            // a rebuild pulls nothing
+                            visible: index > 0 || !ShellUpdater.rebuilding
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             // the top, so a label with an icon cannot push its bar out of line
@@ -698,8 +700,19 @@ PageBase {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: Tr.tr("Stop unloads the shell; restart starts it again and opens Nexus back here")
-                        color: Colours.palette.outline
+                        // The status card is well out of sight from here, so a rebuild reports back in place
+                        text: {
+                            if (ShellUpdater.rebuilding && ShellUpdater.state === "error")
+                                return ShellUpdater.errorText;
+                            if (ShellUpdater.rebuilding && ShellUpdater.state === "done")
+                                return Tr.tr("Rebuilt. Restarting the shell...");
+                            if (ShellUpdater.rebuilding && ShellUpdater.state === "installing")
+                                return ShellUpdater.stage === 2 ? Tr.tr("Installing, waiting for your password...") : Tr.tr("Building the checkout...");
+                            if (ShellUpdater.packaged)
+                                return Tr.tr("Stop unloads the shell; restart starts it again and opens Nexus back here");
+                            return Tr.tr("Stop unloads the shell; restart starts it again and opens Nexus back here. Rebuild first builds and installs the checkout as it is, local changes included");
+                        }
+                        color: ShellUpdater.rebuilding && ShellUpdater.state === "error" ? Colours.palette.error : Colours.palette.outline
                         font: Tokens.font.label.small
                         wrapMode: Text.Wrap
                     }
@@ -709,6 +722,14 @@ PageBase {
                     text: Tr.tr("Stop")
                     type: TextButton.Tonal
                     onClicked: ShellUpdater.kill()
+                }
+
+                TextButton {
+                    visible: !ShellUpdater.packaged
+                    text: Tr.tr("Rebuild")
+                    type: TextButton.Tonal
+                    disabled: ShellUpdater.busy || ShellUpdater.state === "done"
+                    onClicked: ShellUpdater.rebuild()
                 }
 
                 TextButton {
