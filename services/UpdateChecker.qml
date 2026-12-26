@@ -6,6 +6,7 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import qs.services
 import qs.utils
 
 // Polls GitHub for new commits on the fork this shell is built from and
@@ -89,7 +90,10 @@ Singleton {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.check()
+        onTriggered: {
+            if (!PowerSaving.pausePolling)
+                root.check();
+        }
     }
 
     // 0: the checkout already contains that commit, so the build is not missing anything. 1: it does

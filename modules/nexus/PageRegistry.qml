@@ -137,7 +137,7 @@ QtObject {
             key: "power",
             label: Tr.tr("Power & battery"),
             icon: "battery_charging_full",
-            description: Tr.tr("Power profiles, thresholds, power saving"),
+            description: Tr.tr("Power profiles, game mode and power saving"),
             category: "devices"
         },
 

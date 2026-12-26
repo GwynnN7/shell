@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Caelestia
 import Caelestia.Config
+import qs.services
 import qs.utils
 
 // NOTE(fork): the splash text: a line shown at random along the bottom of the screen (modules/bottomtext).
@@ -176,7 +177,7 @@ Singleton {
     // Rotates while the overlay is on, so a long session is not one frozen line
     Timer {
         interval: Math.max(1000, GlobalConfig.utilities.bottomText.cycleInterval)
-        running: GlobalConfig.utilities.bottomText.enabled && root.texts.length > 1
+        running: GlobalConfig.utilities.bottomText.enabled && root.texts.length > 1 && PowerSaving.animations
         repeat: true
         onTriggered: root.pick()
     }

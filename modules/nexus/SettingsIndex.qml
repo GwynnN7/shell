@@ -2872,7 +2872,7 @@ QtObject {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
-            section: Tr.tr("Saving power"),
+            section: Tr.tr("On battery"),
             label: Tr.tr("Keep the notch visualiser moving on battery"),
             subtext: Tr.tr("Off, the bars beside the track only move for a moment after it changes, then rest as dots")
         },
@@ -2880,61 +2880,135 @@ QtObject {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
-            section: Tr.tr("Saving power"),
-            label: Tr.tr("Pause the performance graph in Power Saver"),
-            subtext: Tr.tr("Stop recording usage history; the dashboard shows the original cards")
-        },
-        {
-            page: "power",
-            path: [],
-            title: Tr.tr("Power & battery"),
-            section: Tr.tr("Saving power"),
-            label: Tr.tr("Pause visualisers and live wallpaper in Power Saver"),
-            subtext: Tr.tr("Stop audio capture for the visualisers and freeze animated wallpapers")
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Refresh rate"),
+            keywords: "game mode gaming refresh rate hz"
         },
         {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
             section: Tr.tr("Profile behaviours"),
-            label: Tr.tr("Refresh rate")
+            label: Tr.tr("Animations"),
+            keywords: "game mode gaming animations widgets transitions fps motion"
         },
         {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
             section: Tr.tr("Profile behaviours"),
-            label: Tr.tr("Animations")
+            label: Tr.tr("Blur"),
+            keywords: "blur plugins effects overlay"
         },
         {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
             section: Tr.tr("Profile behaviours"),
-            label: Tr.tr("Blur")
+            label: Tr.tr("Rounding"),
+            keywords: "rounding corners border radius"
         },
         {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
             section: Tr.tr("Profile behaviours"),
-            label: Tr.tr("Rounding")
+            label: Tr.tr("Shadows"),
+            keywords: "shadows drop shadow"
         },
         {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
             section: Tr.tr("Profile behaviours"),
-            label: Tr.tr("Shadows")
+            label: Tr.tr("Transparency"),
+            keywords: "game mode opaque opacity transparency windows widgets"
         },
         {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
-            section: Tr.tr("Screen & lock"),
+            section: Tr.tr("Profile behaviours"),
             label: Tr.tr("Keep awake"),
-            subtext: Tr.tr("Hold off all three for now, the same as the toggle in the utilities panel"),
-            keywords: "caffeine idle inhibit stay awake"
+            keywords: "game mode idle inhibitor keep awake caffeine sleep lock caffeine idle inhibit stay awake"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Do not disturb"),
+            keywords: "game mode dnd do not disturb notifications silence"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Night light"),
+            keywords: "game mode night light mode hyprsunset blue filter warm colour temperature"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Remove window gaps"),
+            keywords: "game mode hyprland gaps border size"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Screen tearing"),
+            subtext: Tr.tr("On enables Hyprland tearing to reduce input latency"),
+            keywords: "game mode gaming tearing vsync latency immediate hyprland"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Mouse acceleration"),
+            subtext: Tr.tr("Off uses the flat profile for raw input; On uses adaptive"),
+            keywords: "game mode gaming mouse acceleration flat raw input adaptive"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Pause audio visualisers"),
+            subtext: Tr.tr("Stop audio capture for the notch, wallpaper, floor and widget visualisers"),
+            keywords: "game mode visualizer cava spectrum audio beat"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Pause lyrics"),
+            subtext: Tr.tr("Unload desktop lyrics and pause lyrics widgets, timing and lookups"),
+            keywords: "game mode lyrics desktop synced clock"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Pause live wallpaper & rotation"),
+            subtext: Tr.tr("Freeze animated wallpapers and pause timed wallpaper rotation"),
+            keywords: "game mode live video wallpaper rotation cycle"
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Profile behaviours"),
+            label: Tr.tr("Reduce background polling"),
+            subtext: Tr.tr("Pause the performance graph, slow system stats polling and pause update checks"),
+            keywords: "game mode polling stats cpu gpu graph update check"
         },
 
         {

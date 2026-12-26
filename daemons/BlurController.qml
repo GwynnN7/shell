@@ -9,6 +9,9 @@ Scope {
 
     property bool cooldownPending
     property real lastBaseTransparency
+    // Whether the runtime Hyprland opaque rule has been applied since the last config reload;
+    // clearing it requires a reload so rules.lua's own opacity rules take over
+    property bool opaqueRuleApplied
     // NOTE(fork): the session menu is blurred behind even with the panels' transparency off, and is more
     // see-through than they are, so for as long as it is up the rules are its own
     readonly property bool sessionBlur: ShellState.anySessionBlur()
@@ -23,6 +26,13 @@ Scope {
         Hypr.extras.batchMessage([rule.arg("blur").arg(blur), rule.arg("ignore_alpha").arg(sessionBlur ? Math.min(0.15, ignoreAlpha) : ignoreAlpha)]);
     }
 
+    function applyOpaqueWindowRule(): void {
+        if (!PowerSaving.disableTransparency)
+            return;
+        root.opaqueRuleApplied = true;
+        Hypr.extras.batchMessage([`eval hl.window_rule({ match = { class = ".*" }, opaque = true })`]);
+    }
+
     function requestReloadHyprRules(): void {
         if (cooldownTimer.running) {
             cooldownPending = true;
@@ -33,19 +43,40 @@ Scope {
     }
 
     onSessionBlurChanged: reloadHyprRules()
-    Component.onCompleted: root.requestReloadHyprRules()
+    Component.onCompleted: {
+        root.requestReloadHyprRules();
+        root.applyOpaqueWindowRule();
+        startupTimer.start();
+    }
 
     // NOTE(fork): the shell's own blur goes with the power settings and game mode, and with it the panels'
     // transparency (see ColourTransparency)
     Binding {
         target: Colours
         property: "blurAvailable"
-        value: PowerSaving.blur
+        value: PowerSaving.transparency
+    }
+
+    Connections {
+        function onDisableTransparencyChanged(): void {
+            if (PowerSaving.disableTransparency) {
+                opaqueReloadTimer.stop();
+                root.applyOpaqueWindowRule();
+            } else if (root.opaqueRuleApplied) {
+                // Short delay so an already in-flight reload cancels this
+                opaqueReloadTimer.restart();
+            }
+        }
+
+        target: PowerSaving
     }
 
     Connections {
         function onConfigReloaded(): void {
+            opaqueReloadTimer.stop();
+            root.opaqueRuleApplied = false;
             root.reloadHyprRules();
+            root.applyOpaqueWindowRule();
         }
 
         target: Hypr
@@ -97,5 +128,29 @@ Scope {
 
         interval: Tokens.anim.durations.expressiveSlowEffects
         onTriggered: root.requestReloadHyprRules()
+    }
+
+    // Re-applies the drawers blur and opaque window rules once Hyprland's startup reloads have settled
+    Timer {
+        id: startupTimer
+
+        interval: 1500
+        onTriggered: {
+            root.requestReloadHyprRules();
+            root.applyOpaqueWindowRule();
+        }
+    }
+
+    Timer {
+        id: opaqueReloadTimer
+
+        interval: 150
+        onTriggered: {
+            if (!PowerSaving.disableTransparency && root.opaqueRuleApplied) {
+                root.opaqueRuleApplied = false;
+                Monitors.rememberForReload();
+                Hypr.extras.message("reload");
+            }
+        }
     }
 }

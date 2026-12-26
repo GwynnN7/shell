@@ -16,9 +16,6 @@ Scope {
     readonly property bool powerManagementEnabled: GlobalConfig.general.battery.powerManagement.enabled
 
     property real lastPercentage: 100
-    property var originalSettings: ({
-            refreshRates: {}
-        })
     property int currentThresholdIndex: -1
     property bool settingsModified: false
     // Profile active before the shell first changed it, for "restore" (-1 = nothing saved)
@@ -28,6 +25,13 @@ Scope {
     property int expectedProfile: -1
     // Whether the current plug state has been applied since the shell started
     property bool initialised: false
+    // Hyprland option keys currently overridden by the active power profile; when a
+    // switch drops any of these back to "Keep", Hyprland reloads to restore the user's config defaults
+    property list<string> appliedHyprKeys: []
+    // Last plug/threshold actions applied (without setPowerProfile), so a Hyprland reload triggered
+    // by a dropped key still re-applies onUnplugged / onCharging / threshold overrides on top of
+    // the active profile behaviour. Cleared on manual profile switches or when automation is disabled.
+    property var lastActions: null
 
     readonly property list<string> effectKeys: ["disableAnimations", "disableBlur", "disableRounding", "disableShadows"]
 
@@ -125,12 +129,17 @@ Scope {
         root.lastPercentage = p;
     }
 
-    // NOTE(fork): apply hyprland visual effect options based on a power action schema
-    function applyVisualEffects(settings): void {
+    // NOTE(fork): apply hyprland visual effect and profile options based on a power action schema
+    function applyVisualEffects(settings, behaviour): void {
         // The shell's own effects follow the same switches as Hyprland's
         PowerSaving.applyEffects(settings);
 
-        const options = {};
+        // Game mode owns Hyprland options while active; PowerSaving above still tracks the
+        // profile/threshold state so it takes over cleanly once game mode turns off
+        if (GameMode.enabled)
+            return;
+
+        const options = Object.assign({}, behaviour?.options ?? ({}));
         if (settings.disableAnimations === "disable")
             options["animations:enabled"] = 0;
         else if (settings.disableAnimations === "enable")
@@ -151,85 +160,20 @@ Scope {
         else if (settings.disableShadows === "enable")
             options["decoration:shadow:enabled"] = 1;
 
-        if (Object.keys(options).length > 0)
-            Hypr.extras.applyOptions(options);
-    }
-
-    // NOTE(fork): set monitor refresh rates. rate: "auto" | "restore" | <number>
-    function applyRefreshRate(rate): void {
-        let targetRate;
-
-        if (rate === "auto") {
-            targetRate = root.getLowestRefreshRate();
-        } else if (rate === "restore") {
-            root.restoreRefreshRates();
+        const keys = Object.keys(options);
+        // If a previously overridden key is now "Keep" (omitted), reload Hyprland so the user's
+        // config default takes back over; onConfigReloaded then re-applies any remaining keys
+        if (root.appliedHyprKeys.some(k => !(k in options))) {
+            root.appliedHyprKeys = [];
+            Monitors.rememberForReload();
+            Hypr.extras.message("reload");
             return;
-        } else {
-            targetRate = rate;
         }
 
-        for (const monitor of Hypr.monitors.values) {
-            const data = monitor.lastIpcObject;
-            if (!data)
-                continue;
-
-            // NOTE(fork): the profile gives one rate for every screen, and a 144 Hz panel asked
-            // for 240 has no such mode; Hyprland took it anyway and the monitor kept dropping its
-            // signal while the others stayed on. Take the nearest mode the monitor actually lists
-            // at the resolution it is showing
-            const prefix = `${data.width}x${data.height}@`;
-            let shownRate = Number(targetRate);
-            let bestDiff = Infinity;
-            for (const mode of data?.availableModes ?? []) {
-                if (!mode.startsWith(prefix))
-                    continue;
-                const match = mode.match(/@(\d+(?:\.\d+)?)Hz/);
-                if (!match)
-                    continue;
-                const rate = parseFloat(match[1]);
-                const diff = Math.abs(rate - Number(targetRate));
-                if (diff < bestDiff) {
-                    bestDiff = diff;
-                    shownRate = rate;
-                }
-            }
-
-            // Already there: a mode change makes the screen flash, so leave it alone
-            if (Math.abs((data.refreshRate ?? 0) - shownRate) < 0.5)
-                continue;
-
-            // NOTE(fork): lua Hyprland removed "keyword monitor"; use hl.monitor() there. Position
-            // and scale come from a fresh hl.get_monitor() lookup done inside the eval itself,
-            // not data.x/data.y/data.scale here - those are Quickshell's own cached IPC snapshot,
-            // which can go stale (e.g. report 520,1440 as 0,0) and silently corrupt the monitor's
-            // position/scale, or stop the mode change applying at all, if trusted directly
-            Hypr.extras.message(`eval local m = hl.get_monitor("${data.name}"); if m then hl.monitor({ output = "${data.name}", mode = "${data.width}x${data.height}@${shownRate}", position = m.x .. "x" .. m.y, scale = m.scale }); end`);
+        if (keys.length > 0) {
+            Hypr.extras.applyOptions(options);
+            root.appliedHyprKeys = keys;
         }
-    }
-
-    function getLowestRefreshRate(): int {
-        let lowestRate = 60; // Default fallback
-
-        for (const monitor of Hypr.monitors.values) {
-            const data = monitor.lastIpcObject;
-            if (data?.availableModes) {
-                const supportedRates = [];
-                for (const mode of data.availableModes) {
-                    const match = mode.match(/@(\d+(?:\.\d+)?)Hz/);
-                    if (match) {
-                        const rate = Math.round(parseFloat(match[1]));
-                        if (!supportedRates.includes(rate))
-                            supportedRates.push(rate);
-                    }
-                }
-
-                supportedRates.sort((a, b) => a - b);
-                if (supportedRates.length > 0)
-                    lowestRate = Math.min(lowestRate, supportedRates[0]);
-            }
-        }
-
-        return lowestRate;
     }
 
     function profileFromName(name: string): int {
@@ -257,6 +201,17 @@ Scope {
         return value !== undefined && value !== null && value !== "" && value !== "unchanged";
     }
 
+    function stripProfile(actions: var): var {
+        return {
+            setPowerProfile: "",
+            setRefreshRate: actions.setRefreshRate ?? "",
+            disableAnimations: actions.disableAnimations ?? "",
+            disableBlur: actions.disableBlur ?? "",
+            disableRounding: actions.disableRounding ?? "",
+            disableShadows: actions.disableShadows ?? ""
+        };
+    }
+
     // NOTE(fork): applies a set of power actions (plug state, threshold or profile behaviour).
     // A profile switch also brings in that profile's behaviour, with the actions' own settings
     // taking precedence, so switching profile never undoes what the actions asked for.
@@ -268,7 +223,7 @@ Scope {
         else
             profile = root.profileFromName(actions.setPowerProfile ?? "");
 
-        const behaviour = profile >= 0 ? root.behaviourFor(profile) : null;
+        const behaviour = root.behaviourFor(profile >= 0 ? profile : PowerProfiles.profile);
         const effects = {};
         for (const key of root.effectKeys)
             effects[key] = root.hasValue(actions[key]) ? actions[key] : (behaviour && root.hasValue(behaviour[key]) ? behaviour[key] : "");
@@ -279,16 +234,19 @@ Scope {
         else if (behaviour && root.hasValue(behaviour.setRefreshRate))
             rate = behaviour.setRefreshRate;
 
-        if (profile >= 0 && PowerProfiles.profile !== profile) {
+        if (GameMode.enabled) {
+            if (profile >= 0)
+                GameMode.updateSavedPowerProfile(profile);
+        } else if (profile >= 0 && PowerProfiles.profile !== profile) {
             root.expectedProfile = profile;
             PowerProfiles.profile = profile;
         }
 
-        root.applyVisualEffects(effects);
-        if (rate)
-            root.applyRefreshRate(rate);
+        root.applyVisualEffects(effects, behaviour);
+        if (!GameMode.enabled)
+            Monitors.applyRefreshRate(rate);
 
-        return root.describe(profile, rate, effects);
+        return root.describe(GameMode.enabled ? -1 : profile, GameMode.enabled ? "" : rate, GameMode.enabled ? {} : effects);
     }
 
     function describe(profile: int, rate: string, effects: var): list<string> {
@@ -330,24 +288,7 @@ Scope {
     }
 
     function saveOriginalSettings(): void {
-        root.originalProfile = PowerProfiles.profile;
-        for (const monitor of Hypr.monitors.values) {
-            const data = monitor.lastIpcObject;
-            if (data)
-                root.originalSettings.refreshRates[data.name] = data.refreshRate;
-        }
-    }
-
-    function restoreRefreshRates(): void {
-        for (const monitor of Hypr.monitors.values) {
-            const data = monitor.lastIpcObject;
-            if (data && root.originalSettings.refreshRates[data.name]) {
-                const originalRate = root.originalSettings.refreshRates[data.name];
-
-                // See applyRefreshRate() for why position/scale are looked up fresh here
-                Hypr.extras.message(`eval local m = hl.get_monitor("${data.name}"); if m then hl.monitor({ output = "${data.name}", mode = "${data.width}x${data.height}@${originalRate}", position = m.x .. "x" .. m.y, scale = m.scale }); end`);
-            }
-        }
+        root.originalProfile = GameMode.enabled && GameMode.savedPowerProfile >= 0 ? GameMode.savedPowerProfile : PowerProfiles.profile;
     }
 
     function handleUnpluggedState(silent: bool): void {
@@ -356,6 +297,7 @@ Scope {
         if (!root.settingsModified)
             root.saveOriginalSettings();
 
+        root.lastActions = root.stripProfile(config);
         const applied = root.applyActions(config, -1);
         root.settingsModified = true;
         if (!silent)
@@ -392,6 +334,7 @@ Scope {
         if (!root.settingsModified)
             root.saveOriginalSettings();
 
+        root.lastActions = root.stripProfile(threshold);
         const applied = root.applyActions(threshold, -1);
         root.settingsModified = true;
         root.toastApplied(Tr.tr("Battery saving active"), applied);
@@ -400,7 +343,9 @@ Scope {
     // NOTE(fork): runs on every plug-in, not only after the shell changed something on unplug,
     // so plugging in always gives the "When plugged in" settings
     function handleChargingState(silent: bool): void {
-        const applied = root.applyActions(GlobalConfig.general.battery.powerManagement.onCharging, PowerProfile.Balanced);
+        const config = GlobalConfig.general.battery.powerManagement.onCharging;
+        root.lastActions = root.stripProfile(config);
+        const applied = root.applyActions(config, PowerProfile.Balanced);
 
         root.settingsModified = false;
         root.originalProfile = -1;
@@ -411,30 +356,36 @@ Scope {
 
     // NOTE(fork): applies the settings for the current plug state once the battery is known,
     // so they hold after a shell restart instead of waiting for the next plug or unplug
-    // NOTE(fork): puts back what is already in force (the current profile's behaviour, then the active battery
-    // threshold on top) after Hyprland resets it. It never changes the power profile and shows no toasts.
+    // NOTE(fork): puts back what is already in force (the active threshold, last plug actions, or
+    // the current profile's behaviour) after Hyprland resets it. It never changes the power profile
+    // and shows no toasts.
     function reapplyCurrent(): void {
-        if (!root.powerManagementEnabled)
+        if (root.powerManagementEnabled && UPower.onBattery && root.currentThresholdIndex >= 0) {
+            root.applyActions(root.stripProfile(root.powerThresholds[root.currentThresholdIndex]), -1);
             return;
-
-        const behaviour = root.behaviourFor(PowerProfiles.profile);
-        if (behaviour) {
-            root.applyActions({
-                setPowerProfile: "",
-                setRefreshRate: behaviour.setRefreshRate,
-                disableAnimations: behaviour.disableAnimations,
-                disableBlur: behaviour.disableBlur,
-                disableRounding: behaviour.disableRounding,
-                disableShadows: behaviour.disableShadows
-            }, -1);
         }
 
-        if (UPower.onBattery && root.currentThresholdIndex >= 0)
-            root.applyActions(root.powerThresholds[root.currentThresholdIndex], -1);
+        if (root.powerManagementEnabled && root.lastActions) {
+            root.applyActions(root.lastActions, -1);
+            return;
+        }
+
+        const behaviour = root.behaviourFor(PowerProfiles.profile);
+        if (behaviour)
+            root.applyActions(root.stripProfile(behaviour), -1);
     }
 
     function applyCurrentState(): void {
-        if (root.initialised || !root.powerManagementEnabled || !UPower.displayDevice.ready)
+        if (root.initialised)
+            return;
+
+        if (!root.powerManagementEnabled) {
+            root.initialised = true;
+            root.reapplyCurrent();
+            return;
+        }
+
+        if (!UPower.displayDevice.ready)
             return;
 
         root.initialised = true;
@@ -452,6 +403,8 @@ Scope {
     }
 
     onPowerManagementEnabledChanged: {
+        if (!root.powerManagementEnabled)
+            root.lastActions = null;
         root.initialised = false;
         startupTimer.restart();
     }
@@ -527,15 +480,12 @@ Scope {
             if (!behaviour)
                 return;
 
-            const applied = root.applyActions({
-                setPowerProfile: "",
-                setRefreshRate: behaviour.setRefreshRate,
-                disableAnimations: behaviour.disableAnimations,
-                disableBlur: behaviour.disableBlur,
-                disableRounding: behaviour.disableRounding,
-                disableShadows: behaviour.disableShadows
-            }, -1);
-            root.toastApplied(root.describe(PowerProfiles.profile, "", {})[0] ?? "", applied);
+            if (!GameMode.switchingProfile)
+                root.lastActions = null;
+
+            const applied = root.applyActions(root.stripProfile(behaviour), -1);
+            if (!GameMode.switchingProfile)
+                root.toastApplied(root.describe(PowerProfiles.profile, "", {})[0] ?? "", applied);
         }
 
         target: PowerProfiles
@@ -578,10 +528,65 @@ Scope {
     // monitor mode and the effect options back to what the config file says, e.g. 120Hz, so apply them again
     Connections {
         function onConfigReloaded(): void {
+            root.appliedHyprKeys = [];
             reapplyTimer.restart();
         }
 
         target: Hypr
+    }
+
+    // If game mode turns on while a power profile had Hyprland overrides active,
+    // reload Hyprland so none of those overrides leak into game mode; GameMode's onConfigReloaded
+    // then puts game mode's own options back.
+    Connections {
+        function onEnabledChanged(): void {
+            if (GameMode.enabled && root.appliedHyprKeys.length > 0) {
+                root.appliedHyprKeys = [];
+                Monitors.rememberForReload();
+                Hypr.extras.message("reload");
+            }
+        }
+
+        target: GameMode
+    }
+
+    // Re-applies the active profile's visual/Hyprland options when edited in Power & battery
+    Connections {
+        function onSetRefreshRateChanged(): void {
+            profileOptionsTimer.restart();
+        }
+
+        function onDisableAnimationsChanged(): void {
+            profileOptionsTimer.restart();
+        }
+
+        function onDisableBlurChanged(): void {
+            profileOptionsTimer.restart();
+        }
+
+        function onDisableRoundingChanged(): void {
+            profileOptionsTimer.restart();
+        }
+
+        function onDisableShadowsChanged(): void {
+            profileOptionsTimer.restart();
+        }
+
+        function onOptionsChanged(): void {
+            profileOptionsTimer.restart();
+        }
+
+        target: root.behaviourFor(PowerProfiles.profile)
+    }
+
+    Timer {
+        id: profileOptionsTimer
+
+        interval: 300
+        onTriggered: {
+            if (!GameMode.enabled)
+                root.reapplyCurrent();
+        }
     }
 
     Timer {

@@ -55,7 +55,7 @@ StyledWindow {
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
 
     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
-    readonly property real roundingScale: (GameMode.enabled && GlobalConfig.utilities.gameMode.options["decoration:rounding"] === 0 ? 0 : 1) * (1 - fsTransitionProg)
+    readonly property real roundingScale: (PowerSaving.gameMode && PowerSaving.activeBehaviour.disableRounding === "disable" ? 0 : 1) * (1 - fsTransitionProg)
     readonly property real borderRounding: contentItem.Config.border.rounding * root.roundingScale
     readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
 

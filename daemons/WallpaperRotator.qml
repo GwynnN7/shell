@@ -52,7 +52,7 @@ Scope {
     Timer {
         // A zero interval would switch wallpapers as fast as they can load
         interval: Math.max(1000, GlobalConfig.background.wallpaperCycleInterval)
-        running: GlobalConfig.background.wallpaperCycle && GlobalConfig.background.wallpaperEnabled
+        running: GlobalConfig.background.wallpaperCycle && GlobalConfig.background.wallpaperEnabled && !PowerSaving.pauseWallpaper
         repeat: true
 
         // A new interval counts from where it was set, instead of keeping the old deadline

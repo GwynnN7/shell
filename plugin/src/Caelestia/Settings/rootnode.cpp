@@ -26,12 +26,28 @@ QList<Diagnostic> RootNode::diagnostics() const {
     return m_diagnostics;
 }
 
+bool RootNode::migrateJson(QJsonObject& json) {
+    Q_UNUSED(json);
+    return false;
+}
+
 void RootNode::reloadFromFile() {
     const auto oldDiagnostics = m_diagnostics;
     m_diagnostics.clear();
 
-    const auto data = m_file->read();
-    syncJson(data ? data.value() : QJsonObject(), m_diagnostics);
+    auto json = m_file->read().value_or(QJsonObject());
+    bool migrated = false;
+    if (json.isObject()) {
+        auto obj = json.toObject();
+        migrated = migrateJson(obj);
+        if (migrated)
+            json = obj;
+    }
+
+    syncJson(json, m_diagnostics);
+
+    if (migrated)
+        m_file->write(json);
 
     if (m_diagnostics != oldDiagnostics)
         emit diagnosticsChanged();

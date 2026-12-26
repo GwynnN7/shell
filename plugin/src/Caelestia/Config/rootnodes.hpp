@@ -61,6 +61,9 @@ public:
 
     [[nodiscard]] const FontTokens* fontTokens() const;
 
+protected:
+    bool migrateJson(QJsonObject& json) override;
+
 private:
     // Binds computed values to the global token base values
     void bindTokens();

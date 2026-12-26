@@ -24,6 +24,11 @@ signals:
     void treeLoadFailed(caelestia::shell::settings::RootNode* self, const QString& error);
     void treeSaveFailed(caelestia::shell::settings::RootNode* self, const QString& error);
 
+protected:
+    // Optional hook for subclasses to rewrite legacy keys in-place before syncJson().
+    // Returning true persists the migrated JSON back to disk so warnings do not recur.
+    virtual bool migrateJson(QJsonObject& json);
+
 private:
     SettingsFile* const m_file;
     QList<Diagnostic> m_diagnostics;

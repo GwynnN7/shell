@@ -22,7 +22,7 @@ Variants {
 
         screen: modelData
         name: "plugins"
-        visible: slot.items.some(i => i.shown ?? false)
+        visible: !PowerSaving.pausePlugins && slot.items.some(i => i.shown ?? false)
         mask: Region {}
         surfaceFormat.opaque: false
 

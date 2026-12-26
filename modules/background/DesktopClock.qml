@@ -18,7 +18,7 @@ Item {
 
     property real clockScale: Config.background.desktopClock.scale
     readonly property bool bgEnabled: Config.background.desktopClock.background.enabled
-    readonly property bool blurEnabled: bgEnabled && Config.background.desktopClock.background.blur && !GameMode.enabled && PowerSaving.blur
+    readonly property bool blurEnabled: bgEnabled && Config.background.desktopClock.background.blur && PowerSaving.transparency
     readonly property bool invertColors: Config.background.desktopClock.invertColors
     readonly property bool useLightSet: (Colours.mode === Colours.Light) ? !invertColors : invertColors
     readonly property color safePrimary: useLightSet ? Colours.palette.primaryContainer : Colours.palette.primary
@@ -66,7 +66,7 @@ Item {
             visible: root.bgEnabled
             anchors.fill: parent
             radius: Tokens.rounding.extraLarge * root.clockScale
-            opacity: Config.background.desktopClock.background.opacity
+            opacity: PowerSaving.transparency ? Config.background.desktopClock.background.opacity : 1
             color: Colours.palette.surface
 
             layer.enabled: root.blurEnabled

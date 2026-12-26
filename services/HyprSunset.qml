@@ -21,6 +21,7 @@ Singleton {
 
     // Whether hyprsunset is installed. The settings row says so rather than the toggle doing nothing
     property bool available: false
+    property bool loaded: false
     property bool active: false
     property int temperature: 4000
     // A temperature waiting for the hyprctl before it to finish, so a slider pulled across the range
@@ -38,6 +39,23 @@ Singleton {
 
         root.active = on;
         root.save();
+
+        if (on)
+            root.apply();
+        else
+            root.drop();
+    }
+
+    // Like setEnabled, but does not overwrite night-mode.json. Used by power profiles and game mode
+    // so temporary overrides never clobber the user's saved night light preference across restarts
+    function setTransientEnabled(on: bool): void {
+        if (on && !root.available)
+            return;
+
+        if (on === root.active)
+            return;
+
+        root.active = on;
 
         if (on)
             root.apply();
@@ -122,9 +140,11 @@ Singleton {
                 // Nothing saved yet, or unreadable: the defaults stand
             }
 
+            root.loaded = true;
             if (root.active)
                 root.apply();
         }
+        onLoadFailed: root.loaded = true
     }
 
     Timer {

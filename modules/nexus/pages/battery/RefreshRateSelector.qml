@@ -70,11 +70,18 @@ SelectRow {
     signal rateChanged(string newValue)
 
     menuItems: root.rateItems
-    active: root.rateItems.find(item => item.value === root.value) ?? null
 
     onSelected: item => {
         if (item)
             root.rateChanged(item.value);
+    }
+
+    // Keep active synced with value/rateItems even after Menu.qml assigns root.active on click,
+    // which would otherwise break a plain binding when one selector is shared across profile tabs
+    Binding {
+        target: root
+        property: "active"
+        value: root.rateItems.find(item => item.value === root.value) ?? null
     }
 
     component RateMenuItem: MenuItem {

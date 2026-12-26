@@ -42,7 +42,7 @@ Item {
     // plate that is there at all: an opacity of 0 is asking for bare content and still gets it
     readonly property real legibleFloor: root.clash * (root.pureBlur ? 0.55 : 0.8)
     readonly property real stylePlate: root.clear ? 0 : root.material ? 1 : root.frosted ? Math.max(GlobalConfig.background.desktopWidgets.opacity, 0.55) : root.pureBlur ? GlobalConfig.background.desktopWidgets.opacity * 0.3 : GlobalConfig.background.desktopWidgets.opacity
-    property real plateOpacity: root.stylePlate > 0 ? Math.max(root.stylePlate, root.legibleFloor) : 0
+    property real plateOpacity: root.stylePlate > 0 ? (PowerSaving.transparency ? Math.max(root.stylePlate, root.legibleFloor) : 1) : 0
     // At 0 the card is its bare content on the wallpaper: the plate, its tint and hairline, the blur
     // behind it and the shadow under it all go away, and only what the widget draws itself is left
     readonly property bool plateVisible: root.plateOpacity > 0
@@ -50,7 +50,7 @@ Item {
     // "blur" and "frosted" ask for the blur by name, so they keep it where the desktop's own blur
     // toggle is off - asking for a frosted card and getting flat paint would be the toggle winning
     // over the style rather than the two agreeing
-    property bool blur: root.wallpaper !== null && root.plateVisible && !root.material && !GameMode.enabled && PowerSaving.blur && (root.pureBlur || root.frosted || GlobalConfig.background.desktopWidgets.blur)
+    property bool blur: root.wallpaper !== null && root.plateVisible && !root.material && PowerSaving.transparency && (root.pureBlur || root.frosted || GlobalConfig.background.desktopWidgets.blur)
     readonly property color plateColour: root.material ? Colours.palette.surfaceContainer : root.frosted ? Colours.palette.surfaceContainerHigh : Colours.palette.surface
     property real radius: Tokens.rounding.extraLarge
     property real padding: Tokens.padding.largeIncreased

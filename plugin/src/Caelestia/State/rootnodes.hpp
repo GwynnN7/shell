@@ -16,6 +16,9 @@ class PStateRoot : public settings::RootNode {
     STATE_GLOBAL_PROPERTY(qreal, wallpaperSpeed, 1.0)
     STATE_GLOBAL_PROPERTY(bool, doNotDisturb, false)
     STATE_GLOBAL_PROPERTY(bool, gameMode, false)
+    STATE_GLOBAL_PROPERTY(int, savedPowerProfile, -1)
+    STATE_GLOBAL_PROPERTY(int, savedDnd, -1)
+    STATE_GLOBAL_PROPERTY(int, appliedDnd, -1)
     STATE_GLOBAL_PROPERTY(bool, bluetoothStateKnown, false)
     STATE_GLOBAL_PROPERTY(bool, bluetoothEnabled, true)
     STATE_GLOBAL_PROPERTY(QStringList, recentColours, {})
@@ -31,6 +34,10 @@ class RStateRoot : public settings::RootNode {
     STATE_GLOBAL_PROPERTY(bool, gameMode, false)
     STATE_GLOBAL_PROPERTY(bool, inhibitIdle, false)
     STATE_GLOBAL_PROPERTY(qreal, inhibitingIdleSince, -1)
+    STATE_GLOBAL_PROPERTY(int, savedIdleMode, -1)
+    STATE_GLOBAL_PROPERTY(int, appliedIdleMode, -1)
+    STATE_GLOBAL_PROPERTY(int, savedNightLight, -1)
+    STATE_GLOBAL_PROPERTY(int, appliedNightLight, -1)
 
 public:
     explicit RStateRoot(const QString& path, RStateRoot* fallback = nullptr, QObject* parent = nullptr);

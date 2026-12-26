@@ -151,21 +151,24 @@ StyledRect {
         StyledText {
             Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.small
-            visible: PowerSaving.pauseGraph || PowerSaving.pauseVisualisers || PowerSaving.pauseWallpaper
+            visible: PowerSaving.pauseGraph || PowerSaving.pauseVisualisers || PowerSaving.pauseLyrics || PowerSaving.pauseWallpaper
             text: {
                 const paused = [];
                 if (PowerSaving.pauseGraph)
                     paused.push(Tr.tr("performance graph"));
                 if (PowerSaving.pauseVisualisers)
                     paused.push(Tr.tr("audio visualisers"));
+                if (PowerSaving.pauseLyrics)
+                    paused.push(Tr.tr("lyrics"));
                 if (PowerSaving.pauseWallpaper)
                     paused.push(Tr.tr("live wallpaper"));
                 if (PowerSaving.gameMode) {
                     // TRANSLATORS: %1 = list of paused shell features
                     return Tr.tr("Game mode is pausing: %1").arg(paused.join(", "));
                 }
-                // TRANSLATORS: %1 = list of paused shell features
-                return Tr.tr("Power Saver is pausing: %1").arg(paused.join(", "));
+                const profile = PowerProfiles.profile === PowerProfile.PowerSaver ? Tr.tr("Power Saver") : PowerProfiles.profile === PowerProfile.Performance ? Tr.tr("Performance") : Tr.tr("Balanced");
+                // TRANSLATORS: %1 = power profile name, %2 = list of paused shell features
+                return Tr.tr("%1 is pausing: %2").arg(profile).arg(paused.join(", "));
             }
             font: Tokens.font.label.small
             color: Colours.palette.outline

@@ -135,7 +135,7 @@ Singleton {
 
     Connections {
         function onDoNotDisturbChanged(): void {
-            if (!GlobalConfig.utilities.toasts.dndChanged)
+            if (!GlobalConfig.utilities.toasts.dndChanged || PowerSaving.switchingDnd)
                 return;
 
             if (PersistentState.doNotDisturb)
