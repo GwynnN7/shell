@@ -12,6 +12,7 @@ qml_module(caelestia-multimedia
         Visual.qml
     LIBRARIES
         Qt::Quick
+        Qt::QuickPrivate
         Qt::Multimedia
         Qt::Concurrent
         Qt::Network
