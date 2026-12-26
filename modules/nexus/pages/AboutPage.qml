@@ -13,11 +13,7 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    // Plugin support is not wired up yet; always 0 for now
-    readonly property int pluginCount: 0
-
     property string quickshellVersion
-    property string cliVersion
 
     // Hidden debug menu: tap the version under the logo 7 times to reveal it
     property bool debugUnlocked: false
@@ -33,6 +29,11 @@ PageBase {
 
     title: Tr.tr("About")
 
+    Component.onCompleted: {
+        ComponentVersions.refresh();
+        Plugins.refresh();
+    }
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -45,19 +46,6 @@ PageBase {
             command: ["quickshell", "--version"]
             stdout: StdioCollector {
                 onStreamFinished: root.quickshellVersion = text.trim().split(" ")[1] ?? ""
-            }
-        }
-
-        // Parsed from the caelestia CLI's package listing; the sh wrapper avoids a
-        // warning when the (optional) CLI isn't installed
-        Process {
-            running: true
-            command: ["sh", "-c", "caelestia --version 2>/dev/null"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const m = text.match(/caelestia-cli\S*\s+(\d+(?:\.\d+)*)/);
-                    root.cliVersion = m ? m[1] : "";
-                }
             }
         }
 
@@ -156,15 +144,41 @@ PageBase {
             text: Tr.tr("Software")
         }
 
-        InfoRow {
+        VersionRow {
             first: true
             label: Tr.trCtx("Shell", "the caelestia shell itself, not a unix shell")
-            value: CUtils.version || "…"
+            part: ComponentVersions.shell
+            installed: CUtils.version
+        }
+
+        VersionRow {
+            // SEARCH: library
+            label: Tr.trCtx("Lib", "short for library: the shared code the shell and CLI are built on")
+            part: ComponentVersions.lib
+        }
+
+        VersionRow {
+            label: Tr.trCtx("CLI", "the caelestia command line tool")
+            part: ComponentVersions.cli
         }
 
         InfoRow {
-            label: Tr.trCtx("CLI", "the caelestia command line tool")
-            value: root.cliVersion || "…"
+            readonly property bool idle: Plugins.loaded && Plugins.installed.length > 0 && !Plugins.checking
+            readonly property bool behind: Plugins.outdated.length > 0
+
+            label: Tr.tr("Plugins")
+            value: Plugins.loaded ? Tr.trN("%n installed", "%n installed", Plugins.installed.length) : "…"
+            subtext: {
+                if (Plugins.checking)
+                    return Tr.tr("Checking for updates...");
+                if (behind)
+                    return Tr.trN("%n update available: %1", "%n updates available: %1", Plugins.outdated.length).arg(Plugins.outdated.map(p => Plugins.text(p.name)).join(", "));
+                if (Plugins.errorText)
+                    return Tr.tr("Couldn't check for updates");
+                return idle ? Tr.tr("Up to date") : "";
+            }
+            trailingIcon: behind ? "update" : idle && !Plugins.errorText ? "check" : ""
+            trailingIconColour: behind ? Colours.palette.error : Colours.palette.primary
         }
 
         InfoRow {
@@ -218,5 +232,39 @@ PageBase {
                 root.debugTaps = 0;
             }
         }
+    }
+
+    // One of our own components: its version, and whether GitHub has a newer one
+    component VersionRow: InfoRow {
+        required property ComponentVersions.Part part
+        property string installed: part.version
+        readonly property bool behind: part.state === "behind"
+
+        value: {
+            if (!installed)
+                return "…";
+            return behind && part.latest && part.latest !== installed ? `${installed} → ${part.latest}` : installed;
+        }
+        subtext: {
+            switch (part.state) {
+            case "checking":
+                return Tr.tr("Checking for updates...");
+            case "current":
+                return Tr.tr("Up to date");
+            case "behind":
+                return Tr.trN("%n commit behind", "%n commits behind", part.behind);
+            case "local":
+                return Tr.tr("Local build, not on GitHub");
+            case "limited":
+                // TRANSLATORS: %1 = a time of day, e.g. 21:42
+                return Tr.tr("GitHub limit reached, try again at %1").arg(Qt.formatDateTime(ComponentVersions.limitedUntil, Units.twelveHourClock ? "h:mm AP" : "hh:mm"));
+            case "error":
+                return Tr.tr("Couldn't check for updates");
+            default:
+                return "";
+            }
+        }
+        trailingIcon: behind ? "update" : part.state === "current" ? "check" : ""
+        trailingIconColour: behind ? Colours.palette.error : Colours.palette.primary
     }
 }

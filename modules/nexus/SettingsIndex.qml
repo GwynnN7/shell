@@ -3175,7 +3175,22 @@ QtObject {
             path: [],
             title: Tr.tr("About"),
             section: Tr.tr("Software"),
+            label: Tr.tr("Lib"),
+            keywords: "library"
+        },
+        {
+            page: "about",
+            path: [],
+            title: Tr.tr("About"),
+            section: Tr.tr("Software"),
             label: Tr.tr("CLI")
+        },
+        {
+            page: "about",
+            path: [],
+            title: Tr.tr("About"),
+            section: Tr.tr("Software"),
+            label: Tr.tr("Plugins")
         },
         {
             page: "about",
