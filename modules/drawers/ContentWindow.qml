@@ -123,8 +123,10 @@ StyledWindow {
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    // The session menu goes over everything, a fullscreen window included
-    WlrLayershell.layer: sessionMenu.opened || sessionMenu.visible || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    // The session menu goes over everything, a fullscreen window included; elevate to Overlay in
+    // fullscreen when fullscreen notifications are enabled so popups appear immediately without
+    // relying on a dynamic Top -> Overlay transition mid-fullscreen.
+    WlrLayershell.layer: sessionMenu.opened || sessionMenu.visible || (fsTransitionProg > 0 && (contentItem.Config.general.showOverFullscreen || GlobalConfig.notifs.fullscreen === NotifsFullscreen.On)) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     // The sidebar's library tab has a search field, its to-do tab has add-task and scheduling
     // fields, its notepad tab is a text editor and its AI chat tab has a composer, so it takes
     // the keyboard while any is up. So
