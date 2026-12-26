@@ -196,19 +196,24 @@ QList<Gpu::GenericCard> Gpu::discoverGenericCards() {
             if (!k_hwmonRe.match(hwIt.fileName()).hasMatch()) {
                 continue;
             }
+            QStringList powerFiles;
             for (const auto name : k_powerNames) {
                 const QString candidate = hwDir + u'/' + name;
                 if (QFile::exists(candidate)) {
-                    card.powerFiles << candidate;
+                    powerFiles << candidate;
                 }
             }
+            QStringList powerCapFiles;
             for (const auto name : k_powerCapNames) {
                 const QString candidate = hwDir + u'/' + name;
                 if (QFile::exists(candidate)) {
-                    card.powerCapFiles << candidate;
+                    powerCapFiles << candidate;
                 }
             }
-            if (!card.powerFiles.isEmpty() || !card.powerCapFiles.isEmpty()) {
+            // Only pair power draw with a power cap to avoid mixing package sensors into GPU power
+            if (!powerFiles.isEmpty() && !powerCapFiles.isEmpty()) {
+                card.powerFiles = std::move(powerFiles);
+                card.powerCapFiles = std::move(powerCapFiles);
                 break;
             }
         }
@@ -427,10 +432,9 @@ void Gpu::readGenericUsage() {
         const std::optional<qreal> capW =
             capUw.has_value() ? std::optional<qreal>(*capUw / k_microwattsPerWatt) : std::nullopt;
 
-        if (powerW.has_value()) {
+        // Only count cards that report both power draw and a power cap
+        if (powerW.has_value() && capW.has_value()) {
             powerSum += *powerW;
-        }
-        if (capW.has_value()) {
             capSum += *capW;
         }
 
