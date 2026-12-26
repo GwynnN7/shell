@@ -76,7 +76,7 @@ Singleton {
         PersistentState.savedPowerProfile = -1;
     }
 
-    // Updates or clears the profile to restore when leaving game mode, so a plug/unplug
+    // Updates the profile to restore when leaving game mode, so a plug/unplug
     // event while gaming does not restore a stale pre-plug profile
     function updateSavedPowerProfile(profile: int): void {
         if (!root.enabled)

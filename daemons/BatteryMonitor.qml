@@ -344,9 +344,6 @@ Scope {
     // so plugging in always gives the "When plugged in" settings
     function handleChargingState(silent: bool): void {
         const config = GlobalConfig.general.battery.powerManagement.onCharging;
-        if (GameMode.enabled)
-            GameMode.updateSavedPowerProfile(-1);
-
         root.lastActions = root.stripProfile(config);
         const applied = root.applyActions(config, PowerProfile.Balanced);
 
