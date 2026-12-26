@@ -280,13 +280,21 @@ PageBase {
         }
 
         SelectRow {
-            last: true
             label: Tr.tr("GPU")
             subtext: Gpu.name ? Tr.tr("Monitoring: %1").arg(Gpu.name) : Tr.tr("Override for GPU type")
             menuOnTop: true
             menuItems: root.gpuItems
             active: root.gpuItems[GlobalConfig.services.gpuType]
             onSelected: item => GlobalConfig.services.gpuType = root.gpuItems.indexOf(item)
+        }
+
+        ToggleRow {
+            last: true
+            // SEARCH: gpu power effective load tdp utilization
+            text: Tr.tr("Effective GPU load")
+            subtext: Tr.tr("Weight GPU usage by current power draw relative to its power limit")
+            checked: GlobalConfig.services.effectiveGpuLoad
+            onToggled: GlobalConfig.services.effectiveGpuLoad = checked
         }
 
         // Discord rich presence

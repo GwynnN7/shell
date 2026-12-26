@@ -5,6 +5,12 @@
 #include <qfile.h>
 #include <qregularexpression.h>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <optional>
+#include <utility>
+
 #include "config/rootnodes.hpp"
 #include "config/serviceconfig.hpp"
 #include "sensorslib.hpp"
@@ -15,22 +21,38 @@ using Qt::StringLiterals::operator""_s;
 
 namespace {
 
-QStringList gpuBusyFiles() {
-    static const QRegularExpression k_cardRe(u"^card\\d+$"_s);
+constexpr qreal k_microwattsPerWatt = 1'000'000.0;
 
-    QStringList files;
-    QDirIterator it(u"/sys/class/drm"_s, QDir::Dirs | QDir::NoDotAndDotDot);
-    while (it.hasNext()) {
-        const QString path = it.next();
-        if (!k_cardRe.match(it.fileName()).hasMatch()) {
+std::optional<qreal> readDouble(const QString& path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return std::nullopt;
+    }
+    bool ok = false;
+    const qreal v = f.readAll().trimmed().toDouble(&ok);
+    f.close();
+    return ok ? std::optional<qreal>(v) : std::nullopt;
+}
+
+std::optional<qreal> readFirstDouble(const QStringList& paths, bool requirePositive = false) {
+    for (const QString& path : paths) {
+        const auto v = readDouble(path);
+        if (!v.has_value()) {
             continue;
         }
-        const QString busy = path + u"/device/gpu_busy_percent"_s;
-        if (QFile::exists(busy)) {
-            files << busy;
+        if (requirePositive ? *v > 0.0 : *v >= 0.0) {
+            return v;
         }
     }
-    return files;
+    return std::nullopt;
+}
+
+qreal computeEffectiveLoad(qreal rawUsage, std::optional<qreal> power, std::optional<qreal> powerLimit) {
+    if (!power.has_value() || !powerLimit.has_value() || *power < 0.0 || *powerLimit <= 0.0) {
+        return rawUsage;
+    }
+    const qreal factor = std::clamp(*power / *powerLimit, 0.0, 1.0);
+    return rawUsage * factor;
 }
 
 QString cleanName(QString s) {
@@ -139,12 +161,75 @@ constexpr int k_firstGenericSource = 1;
 
 } // namespace
 
+QList<Gpu::GenericCard> Gpu::discoverGenericCards() {
+    static const QRegularExpression k_cardRe(u"^card\\d+$"_s);
+    static const QRegularExpression k_hwmonRe(u"^hwmon\\d+$"_s);
+    static const std::array<QLatin1StringView, 2> k_powerNames = {
+        QLatin1StringView("power1_average"),
+        QLatin1StringView("power1_input"),
+    };
+    static const std::array<QLatin1StringView, 3> k_powerCapNames = {
+        QLatin1StringView("power1_cap"),
+        QLatin1StringView("power1_cap_default"),
+        QLatin1StringView("power1_cap_max"),
+    };
+
+    QList<GenericCard> cards;
+    QDirIterator it(u"/sys/class/drm"_s, QDir::Dirs | QDir::NoDotAndDotDot);
+    while (it.hasNext()) {
+        const QString path = it.next();
+        if (!k_cardRe.match(it.fileName()).hasMatch()) {
+            continue;
+        }
+        const QString deviceDir = path + u"/device"_s;
+        const QString busy = deviceDir + u"/gpu_busy_percent"_s;
+        if (!QFile::exists(busy)) {
+            continue;
+        }
+
+        GenericCard card;
+        card.busyFile = busy;
+
+        QDirIterator hwIt(deviceDir + u"/hwmon"_s, QDir::Dirs | QDir::NoDotAndDotDot);
+        while (hwIt.hasNext()) {
+            const QString hwDir = hwIt.next();
+            if (!k_hwmonRe.match(hwIt.fileName()).hasMatch()) {
+                continue;
+            }
+            QStringList powerFiles;
+            for (const auto name : k_powerNames) {
+                const QString candidate = hwDir + u'/' + name;
+                if (QFile::exists(candidate)) {
+                    powerFiles << candidate;
+                }
+            }
+            QStringList powerCapFiles;
+            for (const auto name : k_powerCapNames) {
+                const QString candidate = hwDir + u'/' + name;
+                if (QFile::exists(candidate)) {
+                    powerCapFiles << candidate;
+                }
+            }
+            // Only pair power draw with a power cap to avoid mixing package sensors into GPU power
+            if (!powerFiles.isEmpty() && !powerCapFiles.isEmpty()) {
+                card.powerFiles = std::move(powerFiles);
+                card.powerCapFiles = std::move(powerCapFiles);
+                break;
+            }
+        }
+
+        cards << std::move(card);
+    }
+    return cards;
+}
+
 Gpu::Gpu(QObject* parent)
     : TickingService(parent) {
-    m_busyFiles = gpuBusyFiles();
+    m_genericCards = discoverGenericCards();
 
     const auto* svc = caelestia::shell::config::ConfigSingleton::instance()->services();
     m_userType = svc->gpuType();
+    m_effectiveLoad = svc->effectiveGpuLoad();
     QObject::connect(svc, &caelestia::shell::config::ServiceConfig::gpuTypeChanged, this, [this, svc] {
         const GpuType value = svc->gpuType();
         if (value == m_userType) {
@@ -152,6 +237,14 @@ Gpu::Gpu(QObject* parent)
         }
         m_userType = value;
         resolveGpu();
+    });
+    QObject::connect(svc, &caelestia::shell::config::ServiceConfig::effectiveGpuLoadChanged, this, [this, svc] {
+        const bool value = svc->effectiveGpuLoad();
+        if (value == m_effectiveLoad) {
+            return;
+        }
+        m_effectiveLoad = value;
+        syncDisplayedPercentage();
     });
 
     resolveGpu();
@@ -173,12 +266,20 @@ qreal Gpu::percentage() const {
     return m_percentage;
 }
 
+qreal Gpu::effectivePercentage() const {
+    return m_effectivePercentage;
+}
+
 qreal Gpu::temperature() const {
     return m_temperature;
 }
 
 qreal Gpu::power() const {
     return m_power;
+}
+
+qreal Gpu::powerLimit() const {
+    return m_powerLimit;
 }
 
 void Gpu::setType(GpuType value) {
@@ -260,7 +361,7 @@ void Gpu::finishNameSource(int index, int generation, QString name) {
         if (!name.isEmpty())
             setType(GpuType::Nvidia);
         else
-            setType(m_busyFiles.isEmpty() ? GpuType::None : GpuType::Generic);
+            setType(m_genericCards.isEmpty() ? GpuType::None : GpuType::Generic);
 
         if (m_type == GpuType::None) {
             setName({});
@@ -311,26 +412,41 @@ void Gpu::runProcess(const QString& program, const QStringList& args, std::funct
 }
 
 void Gpu::readGenericUsage() {
-    qreal sum = 0.0;
+    qreal rawSum = 0.0;
+    qreal effectiveSum = 0.0;
     int count = 0;
-    for (const QString& path : std::as_const(m_busyFiles)) {
-        QFile f(path);
-        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    qreal powerSum = 0.0;
+    qreal capSum = 0.0;
+
+    for (const GenericCard& card : std::as_const(m_genericCards)) {
+        const auto busy = readDouble(card.busyFile);
+        if (!busy.has_value()) {
             continue;
         }
-        bool ok = false;
-        const qreal v = f.readAll().trimmed().toDouble(&ok);
-        f.close();
-        if (ok) {
-            sum += v;
-            ++count;
+        const qreal raw = std::clamp(*busy / 100.0, 0.0, 1.0);
+
+        const auto powerUw = readFirstDouble(card.powerFiles);
+        const auto capUw = readFirstDouble(card.powerCapFiles, true);
+        const std::optional<qreal> powerW =
+            powerUw.has_value() ? std::optional<qreal>(*powerUw / k_microwattsPerWatt) : std::nullopt;
+        const std::optional<qreal> capW =
+            capUw.has_value() ? std::optional<qreal>(*capUw / k_microwattsPerWatt) : std::nullopt;
+
+        // Only count cards that report both power draw and a power cap
+        if (powerW.has_value() && capW.has_value()) {
+            powerSum += *powerW;
+            capSum += *capW;
         }
+
+        rawSum += raw;
+        effectiveSum += computeEffectiveLoad(raw, powerW, capW);
+        ++count;
     }
-    const qreal newPerc = count > 0 ? sum / count / 100.0 : 0.0;
-    if (std::abs(newPerc - m_percentage) > 0.0001) {
-        m_percentage = newPerc;
-        emit percentageChanged();
-    }
+
+    const qreal newRaw = count > 0 ? rawSum / count : 0.0;
+    const qreal newEffective = count > 0 ? effectiveSum / count : 0.0;
+    updateUsage(newRaw, newEffective);
+    updatePower(powerSum, capSum);
 }
 
 void Gpu::startNvidiaUsage() {
@@ -340,7 +456,7 @@ void Gpu::startNvidiaUsage() {
     m_nvidiaQuerying = true;
     const int generation = m_generation;
     runProcess(u"nvidia-smi"_s,
-        { u"--query-gpu=utilization.gpu,temperature.gpu,power.draw"_s, u"--format=csv,noheader,nounits"_s },
+        { u"--query-gpu=utilization.gpu,temperature.gpu,power.draw,power.limit"_s, u"--format=csv,noheader,nounits"_s },
         [this, generation](const QByteArray& out) {
             m_nvidiaQuerying = false;
 
@@ -349,31 +465,35 @@ void Gpu::startNvidiaUsage() {
                 return;
             }
 
-            const QList<QByteArray> parts = out.trimmed().split(',');
+            const QByteArray firstLine = out.trimmed().split('\n').value(0);
+            const QList<QByteArray> parts = firstLine.split(',');
             if (parts.size() < 2) {
                 return;
             }
             bool ok1 = false;
             bool ok2 = false;
-            const qreal usage = parts.at(0).trimmed().toDouble(&ok1) / 100.0;
+            const qreal rawUsage = std::clamp(parts.at(0).trimmed().toDouble(&ok1) / 100.0, 0.0, 1.0);
             const qreal temp = parts.at(1).trimmed().toDouble(&ok2);
-            if (ok1 && std::abs(usage - m_percentage) > 0.0001) {
-                m_percentage = usage;
-                emit percentageChanged();
+
+            // Absent or "[N/A]" on boards that don't report power or power limit
+            bool okPower = false;
+            const qreal parsedPower = parts.size() > 2 ? parts.at(2).trimmed().toDouble(&okPower) : 0.0;
+            const std::optional<qreal> power =
+                okPower && parsedPower >= 0.0 ? std::optional<qreal>(parsedPower) : std::nullopt;
+
+            bool okLimit = false;
+            const qreal parsedLimit = parts.size() > 3 ? parts.at(3).trimmed().toDouble(&okLimit) : 0.0;
+            const std::optional<qreal> limit =
+                okLimit && parsedLimit > 0.0 ? std::optional<qreal>(parsedLimit) : std::nullopt;
+
+            if (ok1) {
+                updateUsage(rawUsage, computeEffectiveLoad(rawUsage, power, limit));
             }
             if (ok2 && std::abs(temp - m_temperature) > 0.05) {
                 m_temperature = temp;
                 emit temperatureChanged();
             }
-
-            // Absent or "[N/A]" on boards that don't report power
-            bool ok3 = false;
-            const qreal power = parts.size() > 2 ? parts.at(2).trimmed().toDouble(&ok3) : 0.0;
-            const qreal newPower = ok3 ? power : 0.0;
-            if (std::abs(newPower - m_power) > 0.05) {
-                m_power = newPower;
-                emit powerChanged();
-            }
+            updatePower(power.value_or(0.0), limit.value_or(0.0));
         });
 }
 
@@ -386,19 +506,41 @@ void Gpu::readGpuTemperature() {
     }
 }
 
-void Gpu::resetUsage() {
-    if (std::abs(m_percentage) > 0.0001) {
-        m_percentage = 0.0;
+void Gpu::updateUsage(qreal rawUsage, qreal effectiveUsage) {
+    m_rawPercentage = rawUsage;
+    if (std::abs(effectiveUsage - m_effectivePercentage) > 0.0001) {
+        m_effectivePercentage = effectiveUsage;
+        emit effectivePercentageChanged();
+    }
+    syncDisplayedPercentage();
+}
+
+void Gpu::updatePower(qreal power, qreal powerLimit) {
+    if (std::abs(power - m_power) > 0.05) {
+        m_power = power;
+        emit powerChanged();
+    }
+    if (std::abs(powerLimit - m_powerLimit) > 0.05) {
+        m_powerLimit = powerLimit;
+        emit powerLimitChanged();
+    }
+}
+
+void Gpu::syncDisplayedPercentage() {
+    const qreal target = m_effectiveLoad ? m_effectivePercentage : m_rawPercentage;
+    if (std::abs(target - m_percentage) > 0.0001) {
+        m_percentage = target;
         emit percentageChanged();
     }
+}
+
+void Gpu::resetUsage() {
+    updateUsage(0.0, 0.0);
     if (std::abs(m_temperature) > 0.05) {
         m_temperature = 0.0;
         emit temperatureChanged();
     }
-    if (std::abs(m_power) > 0.05) {
-        m_power = 0.0;
-        emit powerChanged();
-    }
+    updatePower(0.0, 0.0);
 }
 
 } // namespace caelestia::shell::services

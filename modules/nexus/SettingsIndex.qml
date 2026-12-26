@@ -2047,6 +2047,15 @@ QtObject {
             page: "services",
             path: [],
             title: Tr.tr("Services"),
+            section: Tr.tr("Service tuning"),
+            label: Tr.tr("Effective GPU load"),
+            subtext: Tr.tr("Weight GPU usage by current power draw relative to its power limit"),
+            keywords: "gpu power effective load tdp utilization"
+        },
+        {
+            page: "services",
+            path: [],
+            title: Tr.tr("Services"),
             section: Tr.tr("Discord rich presence"),
             label: Tr.tr("Discord rich presence"),
             subtext: Tr.tr("Album art, status text, elapsed time")
