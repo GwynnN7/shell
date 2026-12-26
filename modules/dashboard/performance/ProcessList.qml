@@ -9,6 +9,7 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
+import Caelestia.Services
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -58,11 +59,16 @@ StyledRect {
         });
         return rows.map(p => p.pid);
     }
-    // The GPU column is only worth its room when the driver reports usage per process
+    // The GPU and VRAM columns are only worth their room when the driver reports them per process
     readonly property bool hasGpu: processes.some(p => p.gpu != null)
-    // Memory bars are drawn against the heaviest row rather than all of RAM, where nearly every
-    // process would be a sliver
+    readonly property bool hasVram: processes.some(p => (p.vramBytes ?? 0) > 0)
+    // Scales per-process GPU usage by the same power/powerLimit factor Gpu uses when Effective GPU
+    // load is enabled, so the rows match the GPU card above
+    readonly property real gpuScale: GlobalConfig.services.effectiveGpuLoad && Gpu.power > 0 && Gpu.powerLimit > 0 ? Math.max(0, Math.min(1, Gpu.power / Gpu.powerLimit)) : 1
+    // Memory and VRAM bars are drawn against the heaviest row rather than all of RAM/VRAM, where
+    // nearly every process would be a sliver
     readonly property real maxMemory: Math.max(1, ...visibleProcesses.map(p => p.memoryBytes ?? 0))
+    readonly property real maxVram: Math.max(1, ...visibleProcesses.map(p => p.vramBytes ?? 0))
 
     // The installed apps' names and icons, keyed by the names a process of theirs is likely to have:
     // the desktop file's id, its window class and the program it launches. Rebuilt as the app list changes
@@ -93,10 +99,11 @@ StyledRect {
     property string killName
 
     // One width per column, shared by the header and every row so they line up
-    readonly property int cpuWidth: 76
-    readonly property int memoryWidth: 88
-    readonly property int gpuWidth: 60
-    readonly property int diskWidth: 84
+    readonly property int cpuWidth: 64
+    readonly property int memoryWidth: 84
+    readonly property int gpuWidth: 64
+    readonly property int vramWidth: 74
+    readonly property int diskWidth: 66
     readonly property int networkWidth: 84
     readonly property int actionWidth: 36
 
@@ -198,7 +205,7 @@ StyledRect {
 
     color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.large
-    implicitWidth: 860
+    implicitWidth: Math.max(860, 820 + (hasGpu ? gpuWidth + Tokens.spacing.small : 0) + (hasVram ? vramWidth + Tokens.spacing.small : 0))
     implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
 
     onVisibleChanged: {
@@ -214,6 +221,10 @@ StyledRect {
     Component.onCompleted: {
         if (visible)
             refresh();
+    }
+
+    ServiceRef {
+        service: root.visible && root.hasGpu && GlobalConfig.services.effectiveGpuLoad ? Gpu : null
     }
 
     Process {
@@ -367,6 +378,12 @@ StyledRect {
                     title: Tr.tr("GPU")
                     sortKey: "gpu"
                     columnWidth: root.gpuWidth
+                }
+                SortHeader {
+                    visible: root.hasVram
+                    title: Tr.tr("VRAM")
+                    sortKey: "vramBytes"
+                    columnWidth: root.vramWidth
                 }
                 SortHeader {
                     title: Tr.tr("Disk")
@@ -555,9 +572,18 @@ StyledRect {
             UsageCell {
                 visible: !row.confirming && root.hasGpu
                 columnWidth: root.gpuWidth
-                text: row.proc?.gpu == null ? "—" : `${Number(row.proc.gpu).toFixed(0)}%`
-                fraction: Math.min(1, (row.proc?.gpu ?? 0) / 100)
-                dim: !row.proc?.gpu
+                text: row.proc?.gpu == null ? "—" : `${Number(row.proc.gpu * root.gpuScale).toFixed(1)}%`
+                fraction: Math.min(1, (row.proc?.gpu ?? 0) * root.gpuScale / 100)
+                dim: (row.proc?.gpu ?? 0) * root.gpuScale < 0.05
+            }
+
+            UsageCell {
+                visible: !row.confirming && root.hasVram
+                columnWidth: root.vramWidth
+                text: (row.proc?.vramBytes ?? 0) === 0 ? "—" : root.formatBytes(row.proc.vramBytes)
+                fraction: (row.proc?.vramBytes ?? 0) / root.maxVram
+                barColour: Colours.palette.tertiary
+                dim: (row.proc?.vramBytes ?? 0) === 0
             }
 
             UsageCell {
