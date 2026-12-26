@@ -1075,6 +1075,10 @@ Singleton {
         });
     }
 
+    // Reads the real layout from the start: until Hyprctl has answered, a snapshot falls back to 60 Hz,
+    // and the next reload would put that back
+    Component.onCompleted: Hyprctl.update()
+
     // Hyprland occasionally lands somewhere else when several outputs move at
     // once. Re-send only what actually drifted, and only once.
     Timer {
