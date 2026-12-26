@@ -46,6 +46,7 @@ Scope {
     Component.onCompleted: {
         root.requestReloadHyprRules();
         root.applyOpaqueWindowRule();
+        startupTimer.start();
     }
 
     // NOTE(fork): the shell's own blur goes with the power settings and game mode, and with it the panels'
@@ -127,6 +128,17 @@ Scope {
 
         interval: Tokens.anim.durations.expressiveSlowEffects
         onTriggered: root.requestReloadHyprRules()
+    }
+
+    // Re-applies the drawers blur and opaque window rules once Hyprland's startup reloads have settled
+    Timer {
+        id: startupTimer
+
+        interval: 1500
+        onTriggered: {
+            root.requestReloadHyprRules();
+            root.applyOpaqueWindowRule();
+        }
     }
 
     Timer {
