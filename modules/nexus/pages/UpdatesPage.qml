@@ -706,10 +706,10 @@ PageBase {
                             if (ShellUpdater.rebuilding && ShellUpdater.state === "done")
                                 return Tr.tr("Rebuilt. Restarting the shell...");
                             if (ShellUpdater.rebuilding && ShellUpdater.state === "installing")
-                                return ShellUpdater.stage === 2 ? Tr.tr("Installing, waiting for your password...") : Tr.tr("Building the checkout...");
+                                return ShellUpdater.stage === 2 ? Tr.tr("Installing, waiting for your password...") : Tr.tr("Building...");
                             if (ShellUpdater.packaged)
                                 return Tr.tr("Stop unloads the shell; restart starts it again and opens Nexus back here");
-                            return Tr.tr("Stop unloads the shell; restart starts it again and opens Nexus back here. Rebuild first builds and installs the checkout as it is, local changes included");
+                            return Tr.tr("Stop unloads the shell; restart starts it again and opens Nexus back here. Rebuild first builds and installs the shell, lib and CLI from their checkouts, local changes included");
                         }
                         color: ShellUpdater.rebuilding && ShellUpdater.state === "error" ? Colours.palette.error : Colours.palette.outline
                         font: Tokens.font.label.small

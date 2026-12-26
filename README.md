@@ -253,7 +253,8 @@ nix run github:novae-dots/shell#with-cli
 ### Keeping up to date
 
 Updates are done from inside the session: *Settings → Updates* checks the repo, shows what is
-incoming, and can pull, rebuild, install and restart the shell for you. Uncommitted changes are
+incoming, and can pull, rebuild, install and restart the shell for you, along with the lib and the
+CLI when their checkouts are next to the shell's or where the installer keeps them. Uncommitted changes are
 stashed while it builds and put back afterwards (or left in the stash if they would clash with the
 update), and you can pick which branch to track there. The same page also updates your system
 packages and manages restore points.

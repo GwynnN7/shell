@@ -8,15 +8,22 @@
 #       Update page shows as the age of this build and of the newest one available.
 #       With local changes it also prints DIRTYFILE: per changed file, STASHSAFE:0|1 for whether
 #       they would come back cleanly after the update, and RISKFILE: for each one that would not.
+#       BEHIND: and LOG: count the lib's and the cli's commits too, and WARN: says when one of those
+#       has an update that install would leave out.
 #   shell-update.sh branches REPO
 #       Prints the branches available on origin, one BRANCH: line each, for the update page's picker.
 #   shell-update.sh install REPO BRANCH [no|stash|overwrite]
 #       Pulls BRANCH from origin, rebuilds, and installs with pkexec. Prints STEP:, WARN:, ERROR:
 #       and DONE. With local changes present: 'no' refuses, 'stash' puts them back afterwards, and
 #       'overwrite' leaves them in the stash so the update wins. Nothing is ever discarded.
+#       The lib and the cli are updated along with it, unless their checkout is on another branch or
+#       has changes of its own.
 #   shell-update.sh rebuild REPO
-#       Builds and installs the checkout as it is, local changes included, without pulling. Prints
-#       the same lines as install.
+#       Builds and installs the checkouts of the shell, the lib and the cli as they are, local changes
+#       included, without pulling. Prints the same lines as install.
+#
+# Everything is built before anything is installed, so a build that fails leaves what is installed
+# alone, and it all goes in under one password.
 #
 # The shell restarts itself after DONE; this script never does.
 
@@ -32,6 +39,7 @@ if [[ -z "$mode" || -z "$repo" || ! -d "$repo/.git" ]]; then
     exit 1
 fi
 cd "$repo" || exit 1
+repo=$PWD
 
 dirty() { [[ -n "$(git status --porcelain)" ]]; }
 
@@ -51,9 +59,174 @@ warn_libcava() {
 # Local changes to put back when something fails; only an update stashes any
 restore() { :; }
 
-# Builds the checkout as it stands and installs it, or says why not and exits
+# -- The lib and the cli --
+#
+# The shell builds against caelestia-lib and the cli shares it, so the three are kept in step.
+
+installed_ini() { echo "/usr/share/caelestia/components/caelestia-$1.ini"; }
+installed_rev() { sed -n 's/^GitRevision=//p' "$(installed_ini "$1")" 2>/dev/null; }
+
+# One from a package is the package manager's to update
+packaged() { grep -qs '^Distributor=.*(package:' "$(installed_ini "$1")"; }
+
+# Prints where the checkout of lib or cli is: next to this one, or where install-deps.sh keeps its
+# own, which an install from before the rename has under the old name
+part_dir() {
+    local data="${XDG_DATA_HOME:-$HOME/.local/share}" dir project=caelestia
+    [[ "$1" == cli ]] && project=caelestia-cli
+    dir="$(dirname "$repo")/$1"
+    # any folder can be called lib, and upstream's has the same project name
+    if [[ -e "$dir/.git" ]] && grep -qsE "^project\($project[ )]" "$dir/CMakeLists.txt" &&
+        git -C "$dir" remote -v 2>/dev/null | grep -q "novae-dots/$1"; then
+        echo "$dir"
+        return 0
+    fi
+    for dir in "$data/novae/$1" "$data/cykler-caelestia/$1"; do
+        if [[ -e "$dir/.git" ]]; then
+            echo "$dir"
+            return 0
+        fi
+    done
+    return 1
+}
+
+part_dirty() { [[ -n "$(git -C "$1" status --porcelain 2>/dev/null)" ]]; }
+
+# Prints why an update has to leave a checkout alone; fails when it does not
+part_held() {
+    local on
+    on=$(git -C "$1" rev-parse --abbrev-ref HEAD 2>/dev/null)
+    if [[ "$on" != main ]]; then
+        echo "is on $on, not main"
+    elif part_dirty "$1"; then
+        echo "has uncommitted changes"
+    elif git -C "$1" rev-parse --verify --quiet origin/main >/dev/null &&
+        ! git -C "$1" merge-base --is-ancestor HEAD origin/main 2>/dev/null &&
+        ! git -C "$1" merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
+        echo "has commits of its own"
+    else
+        return 1
+    fi
+}
+
+# The commit the installed lib or cli was built from, or the checkout's when it does not know that one
+part_base() {
+    local rev
+    rev=$(installed_rev "$1")
+    if [[ -n "$rev" ]] && git -C "$2" cat-file -e "$rev^{commit}" 2>/dev/null; then
+        echo "$rev"
+    else
+        echo HEAD
+    fi
+}
+
+# Forgets which lib a build directory was configured against, so the next configure looks again.
+# Changing the cache also makes that configure happen, which is what records the current commit.
+unpin_lib() {
+    if [[ -f "$1/CMakeCache.txt" ]]; then
+        sed -i 's/^\(caelestia_DIR:[A-Z]*\)=.*/\1=caelestia_DIR-NOTFOUND/' "$1/CMakeCache.txt"
+    fi
+}
+
+# A new lib is put here for the others to build against, until it is installed. It stays afterwards and
+# is built against for as long as the installed one is the same: ninja compiles everything again when
+# the lib's folder changes, so going back and forth would make every other update a full build.
+staged_lib="${XDG_CACHE_HOME:-$HOME/.cache}/novae/lib-staging"
+staged_now=0
+pinned_builds=()
+logs=
+cleanup() {
+    local dir
+    # nothing else that builds these should find the staged lib, which may be out of date by then
+    for dir in "${pinned_builds[@]}"; do unpin_lib "$dir"; done
+    # still set when the staged lib never got installed
+    [[ "$staged_now" == 0 ]] || rm -rf "$staged_lib"
+    [[ -z "$logs" ]] || rm -rf "$logs"
+}
+trap cleanup EXIT
+
+# Whether the staged lib is any different, to what builds against it, from the installed one. The rest
+# of what it installs does not count: the manifest changes with every commit, and only root can read
+# the file in sudoers.d
+lib_moved() {
+    local file target
+    while IFS= read -r -d '' file; do
+        target=${file#"$1"}
+        if [[ -L "$file" ]]; then
+            [[ "$(readlink "$file")" == "$(readlink "$target")" ]] || return 0
+        else
+            cmp -s "$file" "$target" || return 0
+        fi
+    done < <(find "$1"/usr/include "$1"/usr/lib* \( -type f -o -type l \) -print0)
+    return 1
+}
+
+fail_build() {
+    [[ -f "${2:-}" ]] && tail -n 5 "$2" | sed 's/^/LOG:/'
+    echo "ERROR:$1"
+    restore
+    exit 4
+}
+
+build_part() {
+    local part=$1 dir=$2 args
+    echo "STEP:building the $part"
+    args=(-S "$dir" -B "$dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+        -DDISTRIBUTOR=novae -UVERSION -UGIT_REVISION)
+    git -C "$dir" describe --tags --abbrev=0 &>/dev/null || args+=(-DVERSION=0.0.0)
+    unpin_lib "$dir/build"
+    if ! { cmake "${args[@]}" && cmake --build "$dir/build"; } >"$logs/$part.log" 2>&1; then
+        fail_build "the $part failed to build; nothing was installed" "$logs/$part.log"
+    fi
+}
+
+# Builds the lib and cli checkouts given, where wanted, then the shell, and installs what was built.
+#   build_and_install LIB_DIR LIB_WANTED CLI_DIR CLI_WANTED
 build_and_install() {
-    echo "STEP:building"
+    local lib=$1 lib_wanted=$2 cli=$3 cli_wanted=$4 config use_staged=0
+    local installs=()
+
+    if ! logs=$(mktemp -d "${TMPDIR:-/tmp}/novae-build.XXXXXX"); then
+        fail_build "could not make a temporary folder"
+    fi
+
+    if [[ "$lib_wanted" == 1 ]]; then
+        build_part lib "$lib"
+        # the last install left this behind as root's
+        rm -f "$lib/build/install_manifest.txt"
+        staged_now=1
+        rm -rf "$staged_lib"
+        if ! DESTDIR="$staged_lib" cmake --install "$lib/build" >"$logs/lib.log" 2>&1; then
+            fail_build "the lib failed to build; nothing was installed" "$logs/lib.log"
+        fi
+        installs+=("$lib/build")
+    fi
+
+    if [[ -d "$staged_lib" ]]; then
+        if ! lib_moved "$staged_lib"; then
+            use_staged=1
+        elif [[ "$staged_now" == 1 ]]; then
+            use_staged=1
+            [[ -z "$cli" ]] || cli_wanted=1
+        else
+            # the lib has been installed some other way since
+            rm -rf "$staged_lib"
+        fi
+    fi
+    if [[ "$use_staged" == 1 ]]; then
+        config=$(find "$staged_lib" -name caelestiaConfig.cmake -print -quit)
+        export caelestia_DIR="${config%/*}"
+        pinned_builds=("$repo/build")
+        [[ -z "$cli" ]] || pinned_builds+=("$cli/build")
+    fi
+
+    if [[ "$cli_wanted" == 1 ]]; then
+        build_part cli "$cli"
+        installs+=("$cli/build")
+    fi
+
+    echo "STEP:building the shell"
+    unpin_lib build
     # Checked on every run, not just when build/ is missing. A build directory
     # left over from a plain `cmake -B build` is configured for /usr/local, and
     # reusing it installs a full copy of the shell where nothing loads it, so the
@@ -61,36 +234,43 @@ build_and_install() {
     # scripts/build-env.sh.
     source "$repo/scripts/build-env.sh"
     if ! configured=$(caelestia_configure_build 2>/dev/null); then
-        echo "ERROR:cmake configure failed"
-        restore
-        exit 4
+        fail_build "cmake configure failed"
     fi
     if [[ -n $configured ]]; then
-        echo "LOG:$configured"
+        echo "LOG:${configured%%$'\n'*}"
     fi
-    if ! cmake --build build 2>&1 | tail -n 3 | sed 's/^/LOG:/'; then
-        echo "ERROR:build failed"
-        restore
-        exit 4
+    if ! { cmake -B build && cmake --build build; } >"$logs/shell.log" 2>&1; then
+        fail_build "build failed" "$logs/shell.log"
     fi
-    if [[ "${PIPESTATUS[0]}" != 0 ]]; then
-        echo "ERROR:build failed"
-        restore
-        exit 4
-    fi
+    tail -n 3 "$logs/shell.log" | sed 's/^/LOG:/'
 
     echo "STEP:installing (waiting for your password)"
-    # Pruned in the same pkexec as the install, for one password prompt: cmake never deletes, so a
-    # file the shell has dropped would stay installed and could shadow its replacement
-    if ! pkexec bash -c 'cmake --install "$1/build" >/dev/null && bash "$1/scripts/prune-install.sh" "$1/build/install_manifest.txt" >/dev/null' bash "$repo" >/dev/null 2>&1; then
+    # All in the one pkexec, for one password prompt. The shell is pruned too: cmake never deletes, so
+    # a file it has dropped would stay installed and could shadow its replacement
+    # shellcheck disable=SC2016
+    if ! pkexec bash -c '
+        set -e
+        repo=$1
+        shift
+        for dir in "$@"; do cmake --install "$dir" >/dev/null; done
+        if [ "$#" -gt 0 ]; then ldconfig; fi
+        cmake --install "$repo/build" >/dev/null
+        bash "$repo/scripts/prune-install.sh" "$repo/build/install_manifest.txt" >/dev/null
+    ' bash "$repo" "${installs[@]}" >/dev/null 2>&1; then
         echo "ERROR:install failed or was cancelled"
         restore
         exit 5
     fi
+    staged_now=0
 }
 
 case "$mode" in
 check)
+    lib=$(part_dir lib) || lib=
+    cli=$(part_dir cli) || cli=
+    for dir in "$lib" "$cli"; do
+        [[ -n "$dir" ]] && timeout 25 git -C "$dir" fetch origin main >/dev/null 2>&1 &
+    done
     if ! timeout 25 git fetch origin "$branch" >/dev/null 2>&1; then
         echo "ERROR:could not reach origin (check your connection)"
         exit 1
@@ -98,10 +278,33 @@ check)
     echo "HEAD:$(git rev-parse --short HEAD)"
     echo "BRANCH:$(git rev-parse --abbrev-ref HEAD)"
     if dirty; then echo "DIRTY:1"; else echo "DIRTY:0"; fi
-    echo "BEHIND:$(git rev-list --count "HEAD..origin/$branch" 2>/dev/null || echo 0)"
+    behind=$(git rev-list --count "HEAD..origin/$branch" 2>/dev/null || echo 0)
     echo "CURRENT:$(git log -1 --format=%cI HEAD 2>/dev/null)"
     echo "LATEST:$(git log -1 --format=%cI "origin/$branch" 2>/dev/null)"
     git log --format='LOG:%h %s' -15 "HEAD..origin/$branch" 2>/dev/null
+
+    wait
+    for part in lib cli; do
+        packaged "$part" && continue
+        dir=${!part}
+        if [[ -z "$dir" ]]; then
+            latest=$(timeout 25 git ls-remote "https://github.com/novae-dots/$part.git" refs/heads/main 2>/dev/null | cut -f1)
+            if [[ -n "$latest" && "$latest" != "$(installed_rev "$part")" ]]; then
+                echo "WARN:The $part has an update, but its checkout was not found next to the shell's, so it is left out"
+            fi
+            continue
+        fi
+        base=$(part_base "$part" "$dir")
+        missing=$(git -C "$dir" rev-list --count "$base..origin/main" 2>/dev/null || echo 0)
+        [[ "$missing" == 0 ]] && continue
+        if reason=$(part_held "$dir"); then
+            echo "WARN:The $part has an update, but its checkout $reason, so it is left out"
+            continue
+        fi
+        behind=$((behind + missing))
+        git -C "$dir" log --format="LOG:%h $part: %s" -5 "$base..origin/main" 2>/dev/null
+    done
+    echo "BEHIND:$behind"
 
     # Whether the local changes would survive being stashed over the update and restored. Worth
     # knowing before the update runs rather than after it, which is when the old flow found out.
@@ -194,45 +397,27 @@ install)
 
     warn_libcava
 
-    # The shell builds against caelestia-lib, and the cli shares it, so both come along with the
-    # shell: from the checkouts install-deps.sh keeps of novae-dots/lib and /cli. Each is only
-    # rebuilt when the pull moved it (or it was never built), and installed straight away, since
-    # what comes after it builds against the installed copy: the lib before the cli and the shell
-    stack_src="${XDG_DATA_HOME:-$HOME/.local/share}/novae"
+    # The lib and the cli come along, each only when what is installed is missing commits
+    lib= lib_wanted=0 cli= cli_wanted=0
     for part in lib cli; do
-        dir="$stack_src/$part"
-        # an install from before the rename keeps its checkouts under the old name
-        [[ -d "$dir/.git" ]] || dir="${XDG_DATA_HOME:-$HOME/.local/share}/cykler-caelestia/$part"
-        [[ -d "$dir/.git" ]] || continue
-        if [[ -n "$(git -C "$dir" status --porcelain)" ]]; then
-            echo "WARN:$dir has local changes, so it was left as it is"
+        packaged "$part" && continue
+        dir=$(part_dir "$part") || continue
+        if reason=$(part_held "$dir"); then
+            echo "WARN:the $part was left as it is: its checkout $reason"
             continue
         fi
-        before=$(git -C "$dir" rev-parse HEAD)
-        if ! timeout 60 git -C "$dir" pull --ff-only --quiet >/dev/null 2>&1; then
-            echo "WARN:could not update $dir; building the shell against what is installed"
+        if ! timeout 60 git -C "$dir" pull --ff-only --quiet origin main >/dev/null 2>&1; then
+            echo "WARN:could not update $dir; keeping the installed $part"
             continue
         fi
-        [[ "$(git -C "$dir" rev-parse HEAD)" == "$before" && -f "$dir/build/build.ninja" ]] && continue
-
-        echo "STEP:building caelestia-$part"
-        stack_args=(-S "$dir" -B "$dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-            -DDISTRIBUTOR=novae)
-        git -C "$dir" describe --tags --abbrev=0 &>/dev/null || stack_args+=(-DVERSION=0.0.0)
-        if ! cmake "${stack_args[@]}" >/dev/null 2>&1 || ! cmake --build "$dir/build" >/dev/null 2>&1; then
-            echo "ERROR:caelestia-$part failed to build"
-            restore
-            exit 4
-        fi
-        echo "STEP:installing caelestia-$part (waiting for your password)"
-        if ! pkexec sh -c 'cmake --install "$1" >/dev/null && ldconfig' sh "$dir/build" 2>/dev/null; then
-            echo "ERROR:caelestia-$part install failed or was cancelled"
-            restore
-            exit 5
+        printf -v "$part" %s "$dir"
+        base=$(part_base "$part" "$dir")
+        if [[ "$base" == HEAD || "$(git -C "$dir" rev-list --count "$base..HEAD")" != 0 ]]; then
+            printf -v "${part}_wanted" 1
         fi
     done
 
-    build_and_install
+    build_and_install "$lib" "$lib_wanted" "$cli" "$cli_wanted"
 
     if [[ "$keep_stashed" == 1 && "$stashed" == 1 ]]; then
         echo "WARN:your local changes were not put back; they are in 'git stash list' as 'shell-update'"
@@ -244,7 +429,17 @@ install)
     ;;
 rebuild)
     warn_libcava
-    build_and_install
+    # Whatever is in the checkouts, on any branch. One that is clean and already installed is skipped
+    lib= lib_wanted=0 cli= cli_wanted=0
+    for part in lib cli; do
+        packaged "$part" && continue
+        dir=$(part_dir "$part") || continue
+        printf -v "$part" %s "$dir"
+        if part_dirty "$dir" || [[ "$(git -C "$dir" rev-parse HEAD)" != "$(installed_rev "$part")" ]]; then
+            printf -v "${part}_wanted" 1
+        fi
+    done
+    build_and_install "$lib" "$lib_wanted" "$cli" "$cli_wanted"
     echo "DONE"
     ;;
 *)

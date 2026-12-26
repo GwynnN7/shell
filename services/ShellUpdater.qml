@@ -8,7 +8,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.utils
 
-// Drives the Update page: checks the repo this shell is built from for new commits on the tracked branch, and can
+// Drives the Update page: checks the repo this shell is built from, and the lib's and CLI's, for new commits, and can
 // pull, rebuild, install (through pkexec) and restart the shell, using scripts/shell-update.sh in that checkout.
 Singleton {
     id: root
@@ -97,7 +97,8 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
         installProc.running = true;
     }
 
-    // Build and install the checkout as it is, local changes included, without pulling anything
+    // Build and install the checkouts of the shell, the lib and the CLI as they are, local changes included,
+    // without pulling anything
     function rebuild(): void {
         if (busy || packaged)
             return;
@@ -209,6 +210,8 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
                     root.behind = parseInt(value) || 0;
                 else if (key === "LOG")
                     checkProc.found.push(value);
+                else if (key === "WARN")
+                    root.warnings = [...root.warnings, value];
                 else if (key === "ERROR")
                     root.errorText = value;
             }
