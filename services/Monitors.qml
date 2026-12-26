@@ -675,8 +675,17 @@ Singleton {
     }
 
     function rememberForReload(): void {
-        if (root.savedSpecs.length === 0 && !root.confirming)
-            root.savedSpecs = root.snapshotSpecs();
+        if (root.savedSpecs.length === 0 && !root.confirming) {
+            const specs = root.snapshotSpecs();
+            if (rateOverride.active) {
+                for (const spec of specs) {
+                    const orig = rateOverride.savedRates[spec.name];
+                    if (orig)
+                        spec.refreshRate = orig;
+                }
+            }
+            root.savedSpecs = specs;
+        }
     }
 
     function restoreSaved(): void {
@@ -691,6 +700,126 @@ Singleton {
             return JSON.stringify(current) !== JSON.stringify(spec);
         });
         root.sendSpecs(specs);
+    }
+
+    // Current refresh rate per monitor name, for power profiles / game mode to restore later
+    function snapshotRefreshRates(): var {
+        const rates = {};
+        for (const monitor of Hypr.monitors.values) {
+            const data = monitor.lastIpcObject;
+            if (data)
+                rates[data.name] = data.refreshRate;
+        }
+        return rates;
+    }
+
+    function lowestRefreshRate(): int {
+        let lowestRate = 60; // Default fallback
+
+        for (const monitor of Hypr.monitors.values) {
+            const data = monitor.lastIpcObject;
+            if (!data?.availableModes)
+                continue;
+
+            const supportedRates = [];
+            for (const mode of data.availableModes) {
+                const match = mode.match(/@(\d+(?:\.\d+)?)Hz/);
+                if (match) {
+                    const rate = Math.round(parseFloat(match[1]));
+                    if (!supportedRates.includes(rate))
+                        supportedRates.push(rate);
+                }
+            }
+
+            supportedRates.sort((a, b) => a - b);
+            if (supportedRates.length > 0)
+                lowestRate = Math.min(lowestRate, supportedRates[0]);
+        }
+
+        return lowestRate;
+    }
+
+    // Sets every monitor to the nearest supported refresh rate at its current resolution.
+    // rate: "auto" (lowest supported) | <number> | "" / "unchanged" / "restore" (restore base rate)
+    function applyRefreshRate(rate: var): void {
+        root.setAllRefreshRates(rate, false);
+    }
+
+    // Same as applyRefreshRate, but ignores the cached IPC refresh rate (use after a Hyprland
+    // reload where Hyprland reset the monitor mode before Quickshell refreshed its snapshot)
+    function reapplyRefreshRate(rate: var): void {
+        root.setAllRefreshRates(rate, true);
+    }
+
+    function setAllRefreshRates(rate: var, force: bool): void {
+        if (!rate || rate === "unchanged" || rate === "restore") {
+            root.restoreRefreshRates();
+            return;
+        }
+
+        const targetRate = rate === "auto" ? root.lowestRefreshRate() : Number(rate);
+        if (!(targetRate > 0))
+            return;
+
+        if (!rateOverride.active) {
+            const orig = root.snapshotRefreshRates();
+            if (Object.keys(orig).length > 0) {
+                rateOverride.savedRates = orig;
+                rateOverride.active = true;
+            }
+        }
+
+        for (const monitor of Hypr.monitors.values) {
+            const data = monitor.lastIpcObject;
+            if (!data)
+                continue;
+
+            // NOTE(fork): a profile gives one rate for every screen, and a 144 Hz panel asked for
+            // 240 has no such mode; take the nearest mode the monitor actually lists at its resolution
+            const prefix = `${data.width}x${data.height}@`;
+            let shownRate = targetRate;
+            let bestDiff = Infinity;
+            for (const mode of data?.availableModes ?? []) {
+                if (!mode.startsWith(prefix))
+                    continue;
+                const match = mode.match(/@(\d+(?:\.\d+)?)Hz/);
+                if (!match)
+                    continue;
+                const r = parseFloat(match[1]);
+                const diff = Math.abs(r - targetRate);
+                if (diff < bestDiff) {
+                    bestDiff = diff;
+                    shownRate = r;
+                }
+            }
+
+            // Already there: a mode change makes the screen flash, so leave it alone
+            if (!force && Math.abs((data.refreshRate ?? 0) - shownRate) < 0.5)
+                continue;
+
+            // NOTE(fork): position and scale come from a fresh hl.get_monitor() lookup inside the
+            // eval itself rather than Quickshell's cached IPC snapshot, which can go stale
+            Hypr.extras.message(`eval local m = hl.get_monitor("${data.name}"); if m then hl.monitor({ output = "${data.name}", mode = "${data.width}x${data.height}@${shownRate}", position = m.x .. "x" .. m.y, scale = m.scale }); end`);
+        }
+    }
+
+    function restoreRefreshRates(): void {
+        if (!rateOverride.active)
+            return;
+
+        const savedRates = rateOverride.savedRates;
+        rateOverride.savedRates = ({});
+        rateOverride.active = false;
+
+        for (const monitor of Hypr.monitors.values) {
+            const data = monitor.lastIpcObject;
+            const origRate = data ? savedRates[data.name] : undefined;
+            if (!data || !origRate)
+                continue;
+            if (Math.abs((data.refreshRate ?? 0) - origRate) < 0.5)
+                continue;
+            Hypr.extras.message(`eval local m = hl.get_monitor("${data.name}"); if m then hl.monitor({ output = "${data.name}", mode = "${data.width}x${data.height}@${origRate}", position = m.x .. "x" .. m.y, scale = m.scale }); end`);
+        }
     }
 
     // Hyprland anchors the desktop at 0,0, so slide the whole arrangement back
@@ -978,6 +1107,17 @@ Singleton {
         property var savedPositions: ({})
 
         reloadableId: "monitorArrangement"
+    }
+
+    // Refresh rates saved before the first power profile / game mode override, kept across
+    // hot-reloads so switching back to a profile with "Keep current" or "Previous" restores them
+    PersistentProperties {
+        id: rateOverride
+
+        property var savedRates: ({})
+        property bool active: false
+
+        reloadableId: "monitorsRefreshRateOverride"
     }
 
     Timer {

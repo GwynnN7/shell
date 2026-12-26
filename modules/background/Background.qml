@@ -117,7 +117,7 @@ Variants {
         // can read it as well (see modules/plugins). Described in novae-dots/plugins' CONTRIBUTING.md
         readonly property DesktopHost pluginHost: DesktopHost {
             screen: win.modelData
-            covered: insets.hidden
+            covered: insets.hidden || PowerSaving.pausePlugins
             aboveWidgets: aboveWidgetsLayer
             widgetEdges: (widgetsLoader.item as DesktopWidgets)?.topEdges ?? null
             widgetsHidden: !widgetsLoader.item || ((widgetsLoader.item as DesktopWidgets)?.rearranging ?? false) || !widgetsLoader.visible
@@ -398,7 +398,7 @@ Variants {
                 y: ceiling ? insets.barTop : parent.height - height
                 height: item ? item.maxBarHeight : 0
                 asynchronous: true
-                active: Config.background.floorEqualizer.enabled
+                active: Config.background.floorEqualizer.enabled && !PowerSaving.pauseVisualisers
                 opacity: reveal
                 visible: opacity > 0
 
@@ -628,7 +628,7 @@ Variants {
                 readonly property real room: parent.width - insets.barLeft - insets.barRight - 96
 
                 asynchronous: true
-                active: Config.background.desktopLyrics.enabled
+                active: Config.background.desktopLyrics.enabled && !PowerSaving.pauseLyrics
 
                 // Longer lines than half the screen wrap rather than push the visualiser off its sides
                 width: split && item ? Math.min(room / 2, Math.max(240, (item as DesktopLyrics).widestLine)) : room

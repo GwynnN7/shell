@@ -89,14 +89,71 @@ class GeneralProfileBehavior : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(QString, disableBlur, QString())
     CONFIG_GLOBAL_PROPERTY(QString, disableRounding, QString())
     CONFIG_GLOBAL_PROPERTY(QString, disableShadows, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, disableTransparency, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, inhibitIdle, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, enableDnd, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, nightLight, QString())
+    CONFIG_GLOBAL_PROPERTY(bool, pauseVisualisers, false)
+    CONFIG_GLOBAL_PROPERTY(bool, pauseLyrics, false)
+    CONFIG_GLOBAL_PROPERTY(bool, pauseWallpaper, false)
+    CONFIG_GLOBAL_PROPERTY(bool, reducePolling, false)
+    CONFIG_GLOBAL_PROPERTY(QVariantMap, options, {})
+};
+
+class GeneralPowerSaverBehavior : public settings::ObjectNode {
+    CONFIG_NODE(GeneralPowerSaverBehavior, settings::ObjectNode)
+
+    CONFIG_GLOBAL_PROPERTY(QString, setPowerProfile, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, setRefreshRate, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, disableAnimations, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, disableBlur, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, disableRounding, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, disableShadows, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, disableTransparency, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, inhibitIdle, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, enableDnd, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, nightLight, QString())
+    CONFIG_GLOBAL_PROPERTY(bool, pauseVisualisers, true)
+    CONFIG_GLOBAL_PROPERTY(bool, pauseLyrics, false)
+    CONFIG_GLOBAL_PROPERTY(bool, pauseWallpaper, true)
+    CONFIG_GLOBAL_PROPERTY(bool, reducePolling, true)
+    CONFIG_GLOBAL_PROPERTY(QVariantMap, options, {})
+};
+
+class GeneralGameModeBehavior : public settings::ObjectNode {
+    CONFIG_NODE(GeneralGameModeBehavior, settings::ObjectNode)
+
+    CONFIG_GLOBAL_PROPERTY(QString, setPowerProfile, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, setRefreshRate, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, disableAnimations, u"disable"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, disableBlur, u"disable"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, disableRounding, u"disable"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, disableShadows, u"disable"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, disableTransparency, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, inhibitIdle, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, enableDnd, QString())
+    CONFIG_GLOBAL_PROPERTY(QString, nightLight, QString())
+    CONFIG_GLOBAL_PROPERTY(bool, pauseVisualisers, true)
+    CONFIG_GLOBAL_PROPERTY(bool, pauseLyrics, true)
+    CONFIG_GLOBAL_PROPERTY(bool, pauseWallpaper, true)
+    CONFIG_GLOBAL_PROPERTY(bool, reducePolling, true)
+    CONFIG_GLOBAL_PROPERTY(QVariantMap, options,
+        vmap({
+            { u"general:gaps_in"_s, 0 },
+            { u"general:gaps_out"_s, 0 },
+            { u"general:border_size"_s, 1 },
+            { u"general:allow_tearing"_s, 1 },
+            { u"input:accel_profile"_s, u"flat"_s },
+        }))
 };
 
 class GeneralProfileBehaviors : public settings::ObjectNode {
     CONFIG_NODE(GeneralProfileBehaviors, settings::ObjectNode)
 
-    CONFIG_GLOBAL_SUBOBJECT(GeneralProfileBehavior, powerSaver)
+    CONFIG_GLOBAL_SUBOBJECT(GeneralPowerSaverBehavior, powerSaver)
     CONFIG_GLOBAL_SUBOBJECT(GeneralProfileBehavior, balanced)
     CONFIG_GLOBAL_SUBOBJECT(GeneralProfileBehavior, performance)
+    CONFIG_GLOBAL_SUBOBJECT(GeneralGameModeBehavior, gameMode)
 };
 
 // NOTE(fork): at a critical battery level the shell warns, then unloads itself to save what is left
@@ -114,9 +171,6 @@ class GeneralPowerManagement : public settings::ObjectNode {
     CONFIG_NODE(GeneralPowerManagement, settings::ObjectNode)
 
     CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
-    // Shell features paused while the Power Saver profile is active
-    CONFIG_GLOBAL_PROPERTY(bool, pauseGraphInPowerSaver, true)
-    CONFIG_GLOBAL_PROPERTY(bool, pauseVisualisersInPowerSaver, true)
     // NOTE(fork): keep the notch's music visualiser moving on battery, rather than only for the
     // moment after a track changes
     CONFIG_GLOBAL_PROPERTY(bool, notchVisualiserOnBattery, false)

@@ -41,8 +41,9 @@ QtObject {
     // (and up to two between the player's own readings). It counts for every song now, just less
     // often when there are no words to sweep
     property bool wordTimed: true
+    property bool paused: false
 
-    readonly property bool running: root.source.available && root.source.isPlaying
+    readonly property bool running: !root.paused && root.source.available && root.source.isPlaying
 
     // The player's own D-Bus name, when there is one to ask; the in-shell player has none
     readonly property string busName: root.source.local ? "" : (root.source.mpris?.dbusName ?? "")
@@ -56,7 +57,7 @@ QtObject {
     }
 
     readonly property Timer truth: Timer {
-        running: root.source.available && root.source.isPlaying && root.busName !== ""
+        running: root.running && root.busName !== ""
         repeat: true
         interval: 2000
         triggeredOnStart: true

@@ -13,6 +13,7 @@ Scope {
         // Restores the night light a previous session left on (see services/HyprSunset.qml)
         HyprSunset;
         GameMode;
+        PowerSaving;
         InputSettings;
         WindowSettings;
         Notifs;

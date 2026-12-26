@@ -75,10 +75,10 @@ Singleton {
             GlobalConfig.border.rounding = rounding;
     }
 
-    // Applied to every open window straight away. Game mode pins the rounding to 0 and puts its
-    // own options back on every reload, so its choice is left alone while it is on
+    // Applied to every open window straight away. When the active power/game preset disables
+    // rounding, its choice is left alone while active
     function apply(): void {
-        if (!root.loaded || GameMode.enabled)
+        if (!root.loaded || PowerSaving.activeBehaviour.disableRounding === "disable")
             return;
         Hypr.extras.applyOptions({
             "decoration:rounding": root.rounding

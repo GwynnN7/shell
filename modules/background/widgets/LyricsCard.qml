@@ -33,7 +33,7 @@ WidgetCard {
     // binding's value is never read: it exists so the assignment runs again as the track's own properties do,
     // which is the same trick the dashboard's lyric pane uses
     readonly property var trackBinding: {
-        if (lyrics.source.available)
+        if (!PowerSaving.pauseLyrics && lyrics.source.available)
             Lyrics.setTrack(lyrics.source.artist, lyrics.source.title, lyrics.source.album, lyrics.source.length, lyrics.source.spotifyId);
         else
             Lyrics.clearTrack();
@@ -45,6 +45,7 @@ WidgetCard {
     readonly property LyricsClock clock: LyricsClock {
         source: lyrics.source
         wordTimed: Lyrics.wordTimed
+        paused: PowerSaving.pauseLyrics
     }
 
     // The line being sung, or -1 before the first one and while a track's lyrics haven't started
@@ -62,7 +63,7 @@ WidgetCard {
     // MPRIS positions only move when asked, so without this the line would never advance. Paused playback
     // holds still, which costs nothing while the desktop is sitting there
     Timer {
-        running: lyrics.source.isPlaying
+        running: lyrics.source.isPlaying && !PowerSaving.pauseLyrics
         interval: GlobalConfig.dashboard.mediaUpdateInterval
         triggeredOnStart: true
         repeat: true
@@ -83,14 +84,14 @@ WidgetCard {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 64
-        visible: lyrics.classic
+        visible: lyrics.classic || PowerSaving.pauseLyrics
 
         StyledText {
             anchors.centerIn: parent
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            visible: !lyrics.source.available
+            visible: !PowerSaving.pauseLyrics && !lyrics.source.available
             text: Tr.tr("Nothing playing")
             color: Colours.palette.onSurfaceVariant
             font: Tokens.font.label.medium
@@ -103,8 +104,8 @@ WidgetCard {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            visible: lyrics.source.available && !Lyrics.hasLyrics
-            text: Lyrics.loading ? Tr.tr("Loading lyrics...") : Tr.tr("No lyrics found")
+            visible: PowerSaving.pauseLyrics || (lyrics.source.available && !Lyrics.hasLyrics)
+            text: PowerSaving.pauseLyrics ? (PowerSaving.gameMode ? Tr.tr("Lyrics paused in game mode") : Tr.tr("Lyrics paused")) : Lyrics.loading ? Tr.tr("Loading lyrics...") : Tr.tr("No lyrics found")
             color: Colours.palette.onSurfaceVariant
             font: Tokens.font.label.medium
         }
@@ -118,7 +119,7 @@ WidgetCard {
 
             anchors.fill: parent
             fadeAmount: 0.2
-            visible: lyrics.source.available && Lyrics.hasLyrics
+            visible: !PowerSaving.pauseLyrics && lyrics.source.available && Lyrics.hasLyrics
             clip: true
             // Nothing to drag through on a card: the view follows the song instead
             interactive: false
@@ -195,7 +196,7 @@ WidgetCard {
     Loader {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        active: !lyrics.classic
+        active: !lyrics.classic && !PowerSaving.pauseLyrics
         visible: active
 
         sourceComponent: lyrics.style === "line" ? lineStyle : highlightStyle

@@ -23,8 +23,96 @@ PageBase {
     // No battery (a desktop PC): everything plug/unplug/threshold-driven is meaningless, since
     // those events never happen - only a plain profile picker and what each profile does apply
     readonly property bool hasBattery: UPower.displayDevice.isLaptopBattery
-    // Which profile's behaviour the tabbed card is editing
+    // Which preset the tabbed card is editing: "powerSaver", "balanced", "performance", or "gameMode"
     property string behaviourTab: "powerSaver"
+    readonly property var activePreset: root.pm.profileBehaviors[root.behaviourTab]
+    readonly property var activeOpts: root.activePreset.options ?? ({})
+    readonly property list<string> customPresetKeys: Object.keys(root.activeOpts).filter(k => !root.isManagedOption(k, root.activeOpts[k])).sort()
+
+    function isManagedOption(key: string, val: var): bool {
+        if (key === "general:gaps_in" || key === "general:gaps_out")
+            return val === 0;
+        if (key === "general:border_size")
+            return val === 1 && (root.activeOpts["general:gaps_in"] === 0 || root.activeOpts["general:gaps_out"] === 0);
+        if (key === "general:allow_tearing")
+            return val === 0 || val === 1;
+        if (key === "input:accel_profile")
+            return val === "flat" || val === "adaptive";
+        return false;
+    }
+
+    function presetTriState(key: string, offVal: var, onVal: var): string {
+        if (!(key in root.activeOpts))
+            return "";
+        if (root.activeOpts[key] === offVal)
+            return "disable";
+        if (root.activeOpts[key] === onVal)
+            return "enable";
+        return "";
+    }
+
+    function setPresetTriState(key: string, state: string, offVal: var, onVal: var): void {
+        if (state === "disable")
+            root.setPresetOption(key, offVal);
+        else if (state === "enable")
+            root.setPresetOption(key, onVal);
+        else
+            root.removePresetOption(key);
+    }
+
+    function parseHyprValue(raw: string): var {
+        const s = raw.trim();
+        if (s === "true")
+            return true;
+        if (s === "false")
+            return false;
+        if (/^-?\d+(?:\.\d+)?$/.test(s))
+            return Number(s);
+        return s;
+    }
+
+    function setPresetOption(key: string, value: var): void {
+        const k = key.trim();
+        if (!k)
+            return;
+        const next = Object.assign({}, root.activeOpts);
+        next[k] = value;
+        root.activePreset.options = next;
+    }
+
+    function removePresetOption(key: string): void {
+        if (!(key in root.activeOpts))
+            return;
+        const next = Object.assign({}, root.activeOpts);
+        delete next[key];
+        root.activePreset.options = next;
+    }
+
+    function togglePresetGaps(enabled: bool): void {
+        const next = Object.assign({}, root.activeOpts);
+        if (enabled) {
+            next["general:gaps_in"] = 0;
+            next["general:gaps_out"] = 0;
+            if (!("general:border_size" in next))
+                next["general:border_size"] = 1;
+        } else {
+            delete next["general:gaps_in"];
+            delete next["general:gaps_out"];
+            if (next["general:border_size"] === 1)
+                delete next["general:border_size"];
+        }
+        root.activePreset.options = next;
+    }
+
+    function addCustomPresetOption(): void {
+        const key = keyInput.text.trim();
+        const raw = valueInput.text.trim();
+        if (!key || !raw)
+            return;
+        root.setPresetOption(key, root.parseHyprValue(raw));
+        keyInput.clear();
+        valueInput.clear();
+    }
 
     function idleKind(entry: var): string {
         const action = entry.idleAction;
@@ -292,40 +380,28 @@ PageBase {
             }
         }
 
-        // NOTE(fork): what the shell stops running to save power, in one place: on battery, and
-        // whenever Power Saver is on (picked by hand or switched to automatically, even with
-        // automatic power management off)
-        SectionHeader {
-            text: Tr.tr("Saving power")
-        }
-
-        ToggleRow {
+        // Battery-only notch visualiser option (per-profile shell savings live in Profile behaviours below)
+        ColumnLayout {
+            Layout.fillWidth: true
             visible: root.hasBattery
-            first: true
-            text: Tr.tr("Keep the notch visualiser moving on battery")
-            subtext: Tr.tr("Off, the bars beside the track only move for a moment after it changes, then rest as dots")
-            checked: root.pm.notchVisualiserOnBattery
-            onToggled: root.pm.notchVisualiserOnBattery = checked
+            spacing: Tokens.spacing.extraSmall / 2
+
+            SectionHeader {
+                text: Tr.tr("On battery")
+            }
+
+            ToggleRow {
+                first: true
+                last: true
+                text: Tr.tr("Keep the notch visualiser moving on battery")
+                subtext: Tr.tr("Off, the bars beside the track only move for a moment after it changes, then rest as dots")
+                checked: root.pm.notchVisualiserOnBattery
+                onToggled: root.pm.notchVisualiserOnBattery = checked
+            }
         }
 
-        ToggleRow {
-            first: !root.hasBattery
-            text: Tr.tr("Pause the performance graph in Power Saver")
-            subtext: Tr.tr("Stop recording usage history; the dashboard shows the original cards")
-            checked: root.pm.pauseGraphInPowerSaver
-            onToggled: root.pm.pauseGraphInPowerSaver = checked
-        }
-
-        ToggleRow {
-            last: true
-            text: Tr.tr("Pause visualisers and live wallpaper in Power Saver")
-            subtext: Tr.tr("Stop audio capture for the visualisers and freeze animated wallpapers")
-            checked: root.pm.pauseVisualisersInPowerSaver
-            onToggled: root.pm.pauseVisualisersInPowerSaver = checked
-        }
-
-        // Power profile behaviours: always available, battery or not, automatic management on
-        // or off - this is what a manual switch (the card up top) applies too
+        // Power profile & game mode behaviours: always available, battery or not, automatic
+        // management on or off
         SectionHeader {
             text: Tr.tr("Profile behaviours")
         }
@@ -333,8 +409,18 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.bottomMargin: Tokens.spacing.small
-            text: root.hasBattery ? Tr.tr("Applied whenever a profile is switched to, manually or automatically. The plugged in, battery and threshold settings above take priority over these") : Tr.tr("Applied whenever a profile is switched to, from the card at the top of this page")
+            text: root.hasBattery ? Tr.tr("Applied whenever a profile or game mode is active. Plugged in, battery and threshold settings take priority over power profiles; game mode switches to Performance and overrides visual effects while active") : Tr.tr("Applied whenever a profile or game mode is active. Game mode switches to Performance and overrides visual effects while active")
             color: Colours.palette.outline
+            font: Tokens.font.label.small
+            wrapMode: Text.WordWrap
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.bottomMargin: Tokens.spacing.small
+            visible: GameMode.enabled && root.behaviourTab !== "gameMode"
+            text: Tr.tr("Game mode is currently active and takes priority over settings it overrides.")
+            color: Colours.palette.primary
             font: Tokens.font.label.small
             wrapMode: Text.WordWrap
         }
@@ -359,23 +445,275 @@ PageBase {
                     text: Tr.tr("Performance"),
                     icon: "speed",
                     value: "performance"
+                },
+                {
+                    text: Tr.tr("Game mode"),
+                    icon: "gamepad",
+                    value: "gameMode"
                 }
             ]
             onPicked: v => root.behaviourTab = v
         }
 
+        // Identical layout across all four presets so switching tabs never shifts the UI.
+        // Rows without a subtext come first, followed by rows with a subtext.
         RefreshRateSelector {
             first: true
+            // SEARCH: game mode gaming refresh rate hz
             label: Tr.tr("Refresh rate")
-            showRestore: true
+            showRestore: root.behaviourTab !== "gameMode"
             showUnchanged: true
-            value: root.pm.profileBehaviors[root.behaviourTab].setRefreshRate
-            onRateChanged: v => root.pm.profileBehaviors[root.behaviourTab].setRefreshRate = v
+            value: root.activePreset.setRefreshRate
+            onRateChanged: v => root.activePreset.setRefreshRate = v
         }
 
-        EffectRows {
-            target: root.pm.profileBehaviors[root.behaviourTab]
-            lastRow: true
+        TriStateRow {
+            // SEARCH: game mode gaming animations widgets transitions fps motion
+            label: Tr.tr("Animations")
+            value: root.activePreset.disableAnimations
+            onTriStateValueChanged: v => root.activePreset.disableAnimations = v
+        }
+
+        TriStateRow {
+            // SEARCH: blur plugins effects overlay
+            label: Tr.tr("Blur")
+            value: root.activePreset.disableBlur
+            onTriStateValueChanged: v => root.activePreset.disableBlur = v
+        }
+
+        TriStateRow {
+            // SEARCH: rounding corners border radius
+            label: Tr.tr("Rounding")
+            value: root.activePreset.disableRounding
+            onTriStateValueChanged: v => root.activePreset.disableRounding = v
+        }
+
+        TriStateRow {
+            // SEARCH: shadows drop shadow
+            label: Tr.tr("Shadows")
+            value: root.activePreset.disableShadows
+            onTriStateValueChanged: v => root.activePreset.disableShadows = v
+        }
+
+        TriStateRow {
+            // SEARCH: game mode opaque opacity transparency windows widgets
+            label: Tr.tr("Transparency")
+            value: root.activePreset.disableTransparency
+            onTriStateValueChanged: v => root.activePreset.disableTransparency = v
+        }
+
+        TriStateRow {
+            // SEARCH: game mode idle inhibitor keep awake caffeine sleep lock
+            label: Tr.tr("Keep awake")
+            value: root.activePreset.inhibitIdle
+            onTriStateValueChanged: v => root.activePreset.inhibitIdle = v
+        }
+
+        TriStateRow {
+            // SEARCH: game mode dnd do not disturb notifications silence
+            label: Tr.tr("Do not disturb")
+            value: root.activePreset.enableDnd
+            onTriStateValueChanged: v => root.activePreset.enableDnd = v
+        }
+
+        TriStateRow {
+            // SEARCH: game mode night light mode hyprsunset blue filter warm colour temperature
+            label: Tr.tr("Night light")
+            subtext: HyprSunset.available ? "" : Tr.tr("Needs hyprsunset installed")
+            value: root.activePreset.nightLight
+            onTriStateValueChanged: v => root.activePreset.nightLight = v
+        }
+
+        ToggleRow {
+            // SEARCH: game mode hyprland gaps border size
+            text: Tr.tr("Remove window gaps")
+            checked: root.activeOpts["general:gaps_in"] === 0 || root.activeOpts["general:gaps_out"] === 0
+            onToggled: {
+                root.togglePresetGaps(checked);
+                checked = Qt.binding(() => root.activeOpts["general:gaps_in"] === 0 || root.activeOpts["general:gaps_out"] === 0);
+            }
+        }
+
+        TriStateRow {
+            // SEARCH: game mode gaming tearing vsync latency immediate hyprland
+            label: Tr.tr("Screen tearing")
+            subtext: Tr.tr("On enables Hyprland tearing to reduce input latency")
+            value: root.presetTriState("general:allow_tearing", 0, 1)
+            onTriStateValueChanged: v => root.setPresetTriState("general:allow_tearing", v, 0, 1)
+        }
+
+        TriStateRow {
+            // SEARCH: game mode gaming mouse acceleration flat raw input adaptive
+            label: Tr.tr("Mouse acceleration")
+            subtext: Tr.tr("Off uses the flat profile for raw input; On uses adaptive")
+            value: root.presetTriState("input:accel_profile", "flat", "adaptive")
+            onTriStateValueChanged: v => root.setPresetTriState("input:accel_profile", v, "flat", "adaptive")
+        }
+
+        ToggleRow {
+            // SEARCH: game mode visualizer cava spectrum audio beat
+            text: Tr.tr("Pause audio visualisers")
+            subtext: Tr.tr("Stop audio capture for the notch, wallpaper, floor and widget visualisers")
+            checked: root.activePreset.pauseVisualisers
+            onToggled: {
+                root.activePreset.pauseVisualisers = checked;
+                checked = Qt.binding(() => root.activePreset.pauseVisualisers);
+            }
+        }
+
+        ToggleRow {
+            // SEARCH: game mode lyrics desktop synced clock
+            text: Tr.tr("Pause lyrics")
+            subtext: Tr.tr("Unload desktop lyrics and pause lyrics widgets, timing and lookups")
+            checked: root.activePreset.pauseLyrics
+            onToggled: {
+                root.activePreset.pauseLyrics = checked;
+                checked = Qt.binding(() => root.activePreset.pauseLyrics);
+            }
+        }
+
+        ToggleRow {
+            // SEARCH: game mode live video wallpaper rotation cycle
+            text: Tr.tr("Pause live wallpaper & rotation")
+            subtext: Tr.tr("Freeze animated wallpapers and pause timed wallpaper rotation")
+            checked: root.activePreset.pauseWallpaper
+            onToggled: {
+                root.activePreset.pauseWallpaper = checked;
+                checked = Qt.binding(() => root.activePreset.pauseWallpaper);
+            }
+        }
+
+        ToggleRow {
+            last: true
+            // SEARCH: game mode polling stats cpu gpu graph update check
+            text: Tr.tr("Reduce background polling")
+            subtext: Tr.tr("Pause the performance graph, slow system stats polling and pause update checks")
+            checked: root.activePreset.reducePolling
+            onToggled: {
+                root.activePreset.reducePolling = checked;
+                checked = Qt.binding(() => root.activePreset.reducePolling);
+            }
+        }
+
+        SectionHeader {
+            text: Tr.tr("Custom Hyprland options")
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.leftMargin: Tokens.padding.largeIncreased
+            Layout.rightMargin: Tokens.padding.largeIncreased
+            Layout.bottomMargin: Tokens.spacing.small
+            text: Tr.tr("Extra Hyprland options applied while this profile is active (colon-separated key, e.g. misc:vrr = 1).")
+            color: Colours.palette.outline
+            font: Tokens.font.label.small
+            wrapMode: Text.WordWrap
+        }
+
+        ConnectedRect {
+            first: true
+            last: root.customPresetKeys.length === 0
+
+            Layout.fillWidth: true
+            implicitHeight: addOptRow.implicitHeight + Tokens.padding.medium * 2
+
+            RowLayout {
+                id: addOptRow
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.medium
+                spacing: Tokens.spacing.small
+
+                StyledTextField {
+                    id: keyInput
+
+                    Layout.fillWidth: true
+                    placeholderText: "misc:vrr"
+                    verticalPadding: Tokens.padding.small
+                    onAccepted: valueInput.forceActiveFocus()
+                }
+
+                StyledTextField {
+                    id: valueInput
+
+                    Layout.preferredWidth: Tokens.sizes.nexus.smallTextFieldWidth
+                    placeholderText: "1"
+                    verticalPadding: Tokens.padding.small
+                    onAccepted: root.addCustomPresetOption()
+                }
+
+                IconButton {
+                    icon: "add"
+                    type: IconButton.Filled
+                    disabled: !keyInput.text.trim() || !valueInput.text.trim()
+                    onClicked: root.addCustomPresetOption()
+                }
+            }
+        }
+
+        Repeater {
+            model: root.customPresetKeys
+
+            ConnectedRect {
+                id: optRow
+
+                required property string modelData
+                required property int index
+
+                Layout.fillWidth: true
+                first: false
+                last: optRow.index === root.customPresetKeys.length - 1
+                implicitHeight: optLayout.implicitHeight + Tokens.padding.medium * 2
+
+                RowLayout {
+                    id: optLayout
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: Tokens.padding.largeIncreased
+                    anchors.rightMargin: Tokens.padding.medium
+                    spacing: Tokens.spacing.small
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: optRow.modelData
+                        font: Tokens.font.body.small
+                        elide: Text.ElideRight
+                    }
+
+                    StyledTextField {
+                        id: optField
+
+                        Layout.preferredWidth: Tokens.sizes.nexus.smallTextFieldWidth
+                        verticalPadding: Tokens.padding.small
+                        text: String(root.activeOpts[optRow.modelData] ?? "")
+
+                        onEditingFinished: {
+                            const raw = optField.text.trim();
+                            if (!raw) {
+                                optField.text = String(root.activeOpts[optRow.modelData] ?? "");
+                                return;
+                            }
+                            const parsed = root.parseHyprValue(raw);
+                            if (parsed !== root.activeOpts[optRow.modelData])
+                                root.setPresetOption(optRow.modelData, parsed);
+                        }
+                    }
+
+                    IconButton {
+                        icon: "delete"
+                        type: IconButton.Text
+                        isRound: true
+                        inactiveOnColour: Colours.palette.error
+                        font: Tokens.font.icon.medium
+                        onClicked: root.removePresetOption(optRow.modelData)
+                    }
+                }
+            }
         }
 
         // Screen & lock
@@ -403,42 +741,6 @@ PageBase {
         Item {
             Layout.fillHeight: true
             Layout.fillWidth: true
-        }
-    }
-
-    // The four visual effect rows shared by the plug states and profile behaviours
-    component EffectRows: ColumnLayout {
-        id: effects
-
-        required property var target
-        property bool lastRow
-
-        Layout.fillWidth: true
-        spacing: Tokens.spacing.extraSmall / 2
-
-        TriStateRow {
-            label: Tr.tr("Animations")
-            value: effects.target.disableAnimations
-            onTriStateValueChanged: v => effects.target.disableAnimations = v
-        }
-
-        TriStateRow {
-            label: Tr.tr("Blur")
-            value: effects.target.disableBlur
-            onTriStateValueChanged: v => effects.target.disableBlur = v
-        }
-
-        TriStateRow {
-            label: Tr.tr("Rounding")
-            value: effects.target.disableRounding
-            onTriStateValueChanged: v => effects.target.disableRounding = v
-        }
-
-        TriStateRow {
-            last: effects.lastRow
-            label: Tr.tr("Shadows")
-            value: effects.target.disableShadows
-            onTriStateValueChanged: v => effects.target.disableShadows = v
         }
     }
 }

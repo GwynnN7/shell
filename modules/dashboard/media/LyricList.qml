@@ -20,7 +20,7 @@ Item {
 
     // Funny binding hack to make lyrics update
     readonly property var _: {
-        if (root.source.available)
+        if (!PowerSaving.pauseLyrics && root.source.available)
             Lyrics.setTrack(root.source.artist, root.source.title, root.source.album, root.source.length, root.source.spotifyId);
         else
             Lyrics.clearTrack();
@@ -31,6 +31,7 @@ Item {
     readonly property LyricsClock clock: LyricsClock {
         source: root.source
         wordTimed: Lyrics.wordTimed
+        paused: PowerSaving.pauseLyrics
     }
 
     readonly property LyricGlide glide: LyricGlide {
@@ -78,6 +79,8 @@ Item {
     }
 
     state: {
+        if (PowerSaving.pauseLyrics)
+            return "noLyrics";
         if (Lyrics.hasLyrics)
             return "hasLyrics";
         if (Lyrics.loading)
@@ -220,13 +223,13 @@ Item {
 
             MaterialIcon {
                 Layout.alignment: Qt.AlignHCenter
-                text: "sentiment_sad"
+                text: PowerSaving.pauseLyrics ? (PowerSaving.gameMode ? "gamepad" : "music_off") : "sentiment_sad"
                 fontStyle: Tokens.font.icon.builders.large.scale(2).build()
                 color: Colours.palette.outline
             }
 
             StyledText {
-                text: Tr.tr("No lyrics found")
+                text: PowerSaving.pauseLyrics ? (PowerSaving.gameMode ? Tr.tr("Lyrics paused in game mode") : Tr.tr("Lyrics paused")) : Tr.tr("No lyrics found")
                 color: Colours.palette.outline
                 font: Tokens.font.title.medium
             }
