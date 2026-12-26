@@ -291,4 +291,4 @@ GPL-3.0, inherited from [upstream](https://github.com/caelestia-dots/shell).
 
 ## Star history
 
-[![Star History Chart](https://api.star-history.com/svg?repos=novae-dots/shell&type=Date)](https://star-history.com/#novae-dots/shell&Date)
+[![Star History Chart](https://cykler.dev/api/star-history)](https://www.star-history.com/?repos=novae-dots%2Fshell&type=date&releases=&legend=bottom-right)
