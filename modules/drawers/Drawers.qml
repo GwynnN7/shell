@@ -23,5 +23,10 @@ Variants {
 
             screen: scope.modelData
         }
+
+        FullscreenOverlay {
+            screen: scope.modelData
+            contentWindow: content
+        }
     }
 }

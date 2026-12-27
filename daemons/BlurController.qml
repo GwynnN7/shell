@@ -20,10 +20,12 @@ Scope {
     // saving or game mode the panels are drawn solid, and in light mode the base opacity is raised, so the alpha
     // Hyprland ignores has to match what is actually drawn
     function reloadHyprRules(): void {
-        const rule = `eval hl.layer_rule({ match = { namespace = "caelestia-drawers" }, %1 = %2 })`;
-        const blur = sessionBlur || (Colours.transparency.enabled && Tokens.transparency.blurEnabled);
+        const drawersRule = `eval hl.layer_rule({ match = { namespace = "caelestia-drawers" }, %1 = %2 })`;
+        const overlayRule = `eval hl.layer_rule({ match = { namespace = "caelestia-fullscreen-overlay" }, %1 = %2 })`;
+        const baseBlur = Colours.transparency.enabled && Tokens.transparency.blurEnabled;
+        const blur = sessionBlur || baseBlur;
         const ignoreAlpha = Math.max(0, Colours.transparency.base - 0.03);
-        Hypr.extras.batchMessage([rule.arg("blur").arg(blur), rule.arg("ignore_alpha").arg(sessionBlur ? Math.min(0.15, ignoreAlpha) : ignoreAlpha)]);
+        Hypr.extras.batchMessage([drawersRule.arg("blur").arg(blur), drawersRule.arg("ignore_alpha").arg(sessionBlur ? Math.min(0.15, ignoreAlpha) : ignoreAlpha), overlayRule.arg("blur").arg(baseBlur), overlayRule.arg("ignore_alpha").arg(ignoreAlpha)]);
     }
 
     function applyOpaqueWindowRule(): void {

@@ -12,12 +12,15 @@ Item {
     id: root
 
     readonly property int spacing: Tokens.spacing.small
+    readonly property bool hasToasts: repeater.count > 0
+    // Whether this screen currently has a fullscreen window, matching NotifPopups' per-screen filtering
+    property bool fullscreen: false
     // Stack downwards from the top edge instead of upwards from the bottom one
     property bool fromTop
     property bool flag
 
     function shouldShowToast(toast: Toast): bool {
-        if (!Notifs.hasFullscreen())
+        if (!root.fullscreen)
             return true;
         if (GlobalConfig.utilities.toasts.fullscreen === "all")
             return true;

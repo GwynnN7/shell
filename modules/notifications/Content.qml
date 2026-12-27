@@ -18,30 +18,32 @@ Item {
 
     required property ScreenState screenState
     required property bool fullscreen
-    required property Item osdPanel
-    required property Item utilitiesPanel
+    property Item osdPanel: null
+    property Item utilitiesPanel: null
+    property NotifPopups externalPopups: null
     property bool osdSame: true
     property bool utilitiesSame: true
     // Which corner it sits in: the thin margin (the one against the screen frame) goes on that side
     property bool atLeft
     property bool atBottom
+    readonly property NotifPopups activePopups: externalPopups ?? popups
     // NOTE(fork): whether any popup is up on this screen, for the frame's unread dot (modules/drawers/ContentWindow.qml)
-    readonly property bool hasPopups: popups.groups.length > 0
+    readonly property bool hasPopups: activePopups.groups.length > 0
     readonly property int padding: Tokens.padding.large
-    readonly property int clampedPadding: CUtils.clamp(padding - Config.border.thickness, 0, padding)
+    readonly property int clampedPadding: externalPopups ? padding : CUtils.clamp(padding - Config.border.thickness, 0, padding)
     readonly property int nonAnimHeight: {
         if (list.count === 0)
             return 0;
 
         let height = list.layoutHeight;
 
-        if (screenState.osd && osdSame && !atBottom) {
+        if (screenState.osd && osdPanel && osdSame && !atBottom) {
             const h = osdPanel.y - clampedPadding;
             if (height > h)
                 height = h;
         }
 
-        if (screenState.utilities && utilitiesSame && !atBottom) {
+        if (screenState.utilities && utilitiesPanel && utilitiesSame && !atBottom) {
             const h = ((QsWindow.window as QsWindow)?.screen.height ?? 0) - (utilitiesPanel as Utilities.Wrapper).nonAnimHeight - Config.border.thickness * 2 - padding * 2 - Tokens.spacing.extraLarge;
             if (height > h)
                 height = h;
@@ -60,7 +62,7 @@ Item {
     NotifPopups {
         id: popups
 
-        store: Notifs.store
+        store: root.externalPopups ? null : Notifs.store
         fullscreen: root.fullscreen
     }
 
@@ -100,7 +102,7 @@ Item {
                 viewport: Qt.rect(0, view.contentY, width, view.height)
 
                 model: ScriptModel {
-                    values: [...popups.groups]
+                    values: [...root.activePopups.groups]
                 }
 
                 delegate: Component {
@@ -141,7 +143,7 @@ Item {
         }
 
         function holdPopups(): void {
-            forEachPopup(n => popups.hold(n));
+            forEachPopup(n => root.activePopups.hold(n));
         }
 
         LazyListView.trackViewport: !expanded && card.nonAnimHeight < card.implicitHeight
@@ -165,7 +167,7 @@ Item {
             if (holding)
                 holdPopups();
             else
-                forEachPopup(n => popups.release(n));
+                forEachPopup(n => root.activePopups.release(n));
         }
 
         Connections {
@@ -204,7 +206,7 @@ Item {
                 expanded: wrapper.expanded
 
                 onRequestExpand: expand => wrapper.expanded = expand
-                onSwiped: wrapper.forEachPopup(n => popups.dismiss(n))
+                onSwiped: wrapper.forEachPopup(n => root.activePopups.dismiss(n))
                 onDismissed: wrapper.forEachPopup(n => n.dismiss())
                 onClicked: event => {
                     if (GlobalConfig.notifs.actionOnClick && event.button === Qt.LeftButton && !dragged && card.single)
@@ -218,8 +220,8 @@ Item {
                     container: view
                     expanded: wrapper.expanded
                     onRequestExpand: expand => wrapper.expanded = expand
-                    onSwiped: notif => popups.dismiss(notif)
-                    onLinkActivated: notif => popups.dismiss(notif)
+                    onSwiped: notif => root.activePopups.dismiss(notif)
+                    onLinkActivated: notif => root.activePopups.dismiss(notif)
                 }
             }
         }
