@@ -207,7 +207,7 @@ Item {
                     return false;
 
                 const c = root.shellComponents;
-                return c.rootWindow.panelsAboveToplevels && c.panels && c.bar;
+                return Boolean(c.rootWindow?.panelsAboveToplevels && c.panels && c.bar);
             }
 
             sourceComponent: PanelBlobs {

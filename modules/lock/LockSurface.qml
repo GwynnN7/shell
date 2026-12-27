@@ -21,7 +21,8 @@ WlSessionLockSurface {
     required property QtObject captureScreen
 
     readonly property bool unlocking: altUnlockAnim.running
-    readonly property bool wallpaperBackgroundWanted: (Config.lock.wallpaper ?? "") !== "" || Config.lock.useWallpaper
+    readonly property var lockCfg: root.screen?.name ? GlobalConfig.forScreen(root.screen.name).lock : GlobalConfig.lock
+    readonly property bool wallpaperBackgroundWanted: (lockCfg.wallpaper ?? "") !== "" || lockCfg.useWallpaper
     // The dino game is up in this screen's notifications dock, which takes the keys from the
     // password field for as long as it lasts (see modules/lock/NotifDock.qml)
     property bool dinoPlaying: false
@@ -221,7 +222,7 @@ WlSessionLockSurface {
             id: altLayer
 
             anchors.fill: parent
-            visible: Config.lock.enabled
+            visible: GlobalConfig.lock.enabled
             opacity: root.idleHidden ? 0 : 1
 
             Behavior on opacity {

@@ -229,7 +229,7 @@ Item {
 
             const ws = view.itemAt(event.x, event.y - view.y) as Workspace;
             if (Config.bar.workspaces.windowActions && ws?.windowIconHovered) {
-                mouse.accepted = false;
+                event.accepted = false;
                 return;
             }
 

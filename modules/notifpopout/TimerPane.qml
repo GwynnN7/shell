@@ -65,7 +65,7 @@ ColumnLayout {
             // A translate rather than an x of its own: the view is anchored to fill the stack, and
             // anchors own x
             transform: Translate {
-                x: (0 - root.mode) * Tokens.spacing.extraExtraLarge
+                x: (0 - root.mode) * root.Tokens.spacing.extraExtraLarge
 
                 Behavior on x {
                     Anim {
@@ -90,7 +90,7 @@ ColumnLayout {
             // A translate rather than an x of its own: the view is anchored to fill the stack, and
             // anchors own x
             transform: Translate {
-                x: (1 - root.mode) * Tokens.spacing.extraExtraLarge
+                x: (1 - root.mode) * root.Tokens.spacing.extraExtraLarge
 
                 Behavior on x {
                     Anim {
@@ -115,7 +115,7 @@ ColumnLayout {
             // A translate rather than an x of its own: the view is anchored to fill the stack, and
             // anchors own x
             transform: Translate {
-                x: (2 - root.mode) * Tokens.spacing.extraExtraLarge
+                x: (2 - root.mode) * root.Tokens.spacing.extraExtraLarge
 
                 Behavior on x {
                     Anim {

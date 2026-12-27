@@ -220,7 +220,15 @@ component Tile: StyledRect {
     id: tile
 
     required property string modelData
-    readonly property var info: sys.fixedReading(modelData)
+    readonly property var info: sys ? sys.fixedReading(modelData) : ({
+        label: "",
+        icon: "",
+        value: 0,
+        history: [],
+        detail: "",
+        colour: Colours.palette.primary,
+        graph: false
+    })
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -306,7 +314,15 @@ component StripReading: ColumnLayout {
     id: strip
 
     required property string modelData
-    readonly property var info: sys.fixedReading(modelData)
+    readonly property var info: sys ? sys.fixedReading(modelData) : ({
+        label: "",
+        icon: "",
+        value: 0,
+        history: [],
+        detail: "",
+        colour: Colours.palette.primary,
+        graph: false
+    })
 
     Layout.fillWidth: true
     Layout.alignment: Qt.AlignVCenter

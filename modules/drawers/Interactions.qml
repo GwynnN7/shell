@@ -715,7 +715,7 @@ CustomMouseArea {
             if (root.screenState.osd) {
                 // OSD became visible, immediately check if this should be shortcut mode
                 // If showOnHover is disabled, the OSD was opened by a non-hover trigger
-                if (!Config.osd.showOnHover) {
+                if (!root.Config.osd.showOnHover) {
                     root.osdShortcutActive = true;
                 } else {
                     const inOsdArea = root.inSidePanel(root.panels.osdWrapper, root.panels.osdLeft, root.mouseX, root.mouseY);

@@ -202,7 +202,7 @@ ClipRect {
             onClicked: event => {
                 const item = workspaces.itemAt(event.x, event.y) as Workspace;
                 if (Config.bar.workspaces.windowActions && item?.windowIconHovered) {
-                    mouse.accepted = false;
+                    event.accepted = false;
                     return;
                 }
 

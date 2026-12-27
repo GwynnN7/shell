@@ -220,6 +220,10 @@ StyledListView {
                 property: "delegate"
                 value: null
             }
+            PropertyAction {
+                target: root
+                property: "model"
+            }
             ScriptAction {
                 script: {
                     root.displayText = root.search.text;

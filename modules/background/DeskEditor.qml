@@ -1061,7 +1061,7 @@ Item {
             Anim {
                 target: pages
                 property: "y"
-                from: Tokens.padding.extraLarge
+                from: root.Tokens.padding.extraLarge
                 to: 0
                 type: Anim.DefaultSpatial
             }
