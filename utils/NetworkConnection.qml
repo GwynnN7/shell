@@ -6,22 +6,17 @@ import qs.services
 /**
  * NetworkConnection
  *
- * Centralized utility for network connection logic. Provides a single source of truth
- * for connecting to wireless networks, eliminating code duplication across
- * controlcenter components and bar popouts.
+ * The one place wireless connections are started from: the network lists, the nearby map and the
+ * bar popout all go through here.
  *
  * Usage:
  * ```qml
  * import qs.utils
  *
- * // With Session object (controlcenter)
- * NetworkConnection.handleConnect(network, session);
- *
- * // Without Session object (bar popouts) - provide password dialog callback
- * NetworkConnection.handleConnect(network, null, (network) => {
- *     // Show password dialog
- *     root.passwordNetwork = network;
- *     root.showPasswordDialog = true;
+ * NetworkConnection.handleConnect(network, network => {
+ *     // Ask for the password, then call connectWithPassword
+ * }, result => {
+ *     // The attempt is over, result.success says how it went
  * });
  * ```
  */
@@ -29,88 +24,64 @@ QtObject {
     id: root
 
     /**
-     * Handle network connection with automatic disconnection if needed.
-     * If there's an active network different from the target, disconnects first,
-     * then connects to the target network.
-     *
-     * @param network The network object to connect to (must have ssid property)
-     * @param session Optional Session object (for controlcenter - must have network property with showPasswordDialog and pendingNetwork)
-     * @param onPasswordNeeded Optional callback function(network) called when password is needed (for bar popouts)
+     * Whether a network is unlocked with a plain password. Enterprise networks need more than
+     * that, and enhanced open ones need nothing.
      */
-    function handleConnect(network, session, onPasswordNeeded): void {
-        if (!network) {
-            return;
-        }
-
-        if (Nmcli.active && Nmcli.active.ssid !== network.ssid) {
-            Nmcli.disconnectFromNetwork();
-            Qt.callLater(() => {
-                root.connectToNetwork(network, session, onPasswordNeeded);
-            });
-        } else {
-            root.connectToNetwork(network, session, onPasswordNeeded);
-        }
+    function takesPassword(network): bool {
+        return network.isSecure && !/802\.1X|OWE/i.test(network.security);
     }
 
     /**
-     * Connect to a wireless network.
-     * Handles both secured and open networks, checks for saved profiles,
-     * and shows password dialog if needed.
+     * Connect to a wireless network, switching away from the current one.
+     * A locked network with no saved profile asks for its password before anything else happens,
+     * so the current connection stays up until there is something to replace it with.
      *
-     * @param network The network object to connect to (must have ssid, isSecure, bssid properties)
-     * @param session Optional Session object (for controlcenter - must have network property with showPasswordDialog and pendingNetwork)
-     * @param onPasswordNeeded Optional callback function(network) called when password is needed (for bar popouts)
+     * @param network The network object to connect to
+     * @param onPasswordNeeded Callback function(network) called when a password has to be entered
+     * @param onResult Optional callback function(result) called when the attempt ends. Not called when onPasswordNeeded is
      */
-    function connectToNetwork(network, session, onPasswordNeeded): void {
-        if (!network) {
+    function handleConnect(network, onPasswordNeeded, onResult): void {
+        if (!network)
+            return;
+
+        const ssid = network.ssid;
+        const takesPassword = root.takesPassword(network);
+
+        if (takesPassword && !Nmcli.hasSavedProfile(ssid)) {
+            onPasswordNeeded(network);
             return;
         }
 
-        if (network.isSecure) {
-            const hasSavedProfile = Nmcli.hasSavedProfile(network.ssid);
-
-            if (hasSavedProfile) {
-                Nmcli.connectToNetwork(network.ssid, "", network.bssid, null);
-            } else {
-                // Use password check with callback
-                Nmcli.connectToNetworkWithPasswordCheck(network.ssid, network.isSecure, result => {
-                    if (result.needsPassword) {
-                        // Clear pending connection if exists
-                        if (Nmcli.pendingConnection) {
-                            Nmcli.connectionCheckTimer.stop();
-                            Nmcli.immediateCheckTimer.stop();
-                            Nmcli.immediateCheckTimer.checkCount = 0;
-                            Nmcli.pendingConnection = null;
-                        }
-
-                        // Handle password dialog - use session if available, otherwise use callback
-                        if (session && session.network) {
-                            session.network.showPasswordDialog = true;
-                            session.network.pendingNetwork = network;
-                        } else if (onPasswordNeeded) {
-                            onPasswordNeeded(network);
-                        }
-                    }
-                }, network.bssid);
-            }
-        } else {
-            Nmcli.connectToNetwork(network.ssid, "", network.bssid, null);
-        }
+        // NetworkManager moves over from the current network by itself
+        Nmcli.connectWithoutPassword(ssid, result => {
+            // A saved profile can still be missing its password, or be set to always ask
+            if (!result.success && result.needsPassword && takesPassword)
+                onPasswordNeeded(network);
+            else if (onResult)
+                onResult(result);
+        });
     }
 
     /**
-     * Connect to a wireless network with a provided password.
-     * Used by password dialogs when the user has already entered a password.
+     * Connect to a wireless network with a password the user entered. If it fails, the profile
+     * made for the attempt is removed again; one that was saved before is kept.
      *
-     * @param network The network object to connect to (must have ssid, bssid properties)
+     * @param network The network object to connect to
      * @param password The password to use for connection
      * @param onResult Optional callback function(result) called with connection result
      */
     function connectWithPassword(network, password, onResult): void {
-        if (!network) {
+        if (!network)
             return;
-        }
 
-        Nmcli.connectToNetwork(network.ssid, password || "", network.bssid || "", onResult || null);
+        const ssid = network.ssid;
+        const wasSaved = Nmcli.hasSavedProfile(ssid);
+
+        Nmcli.connectWithPassword(ssid, password, network.bssid || "", result => {
+            if (!result.success && !wasSaved)
+                Nmcli.forgetNetwork(ssid);
+            if (onResult)
+                onResult(result);
+        });
     }
 }

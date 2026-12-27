@@ -62,6 +62,8 @@ Item {
     property Item hoveredWorld: null
     // The world whose detail card is open, from a right-click. Its orbit holds still while it is
     property Item pinnedWorld: null
+    // The key of the network whose card is asking for its password
+    property string passwordKey
     // The orbit being held, the phase it stopped at, and how far behind the system each orbit has
     // fallen from earlier holds, so letting go carries on from where it stopped rather than jumping
     property int heldOrbit: -1
@@ -280,7 +282,7 @@ Item {
                 out.push({
                     text: Tr.tr("Connect"),
                     primary: true,
-                    run: () => NetworkConnection.handleConnect(t)
+                    run: () => connectTo(node, pinnedWorld)
                 });
             }
             if (node.saved)
@@ -448,7 +450,17 @@ Item {
         return out;
     }
 
-    function activate(node: var): void {
+    // Asks for the password in the network's card, opening that if it is not already
+    function connectTo(node: var, world: Item): void {
+        NetworkConnection.handleConnect(node.target, () => {
+            if (!root || !world)
+                return;
+            pinnedWorld = world;
+            passwordKey = node.key;
+        });
+    }
+
+    function activate(node: var, world: Item): void {
         if (!node?.target || node.stale)
             return;
         if (Demo.on) {
@@ -466,7 +478,7 @@ Item {
                     nState.openSubPage(networkDetailsPage);
                 }
             } else {
-                NetworkConnection.handleConnect(node.target);
+                connectTo(node, world);
             }
             return;
         }
@@ -489,6 +501,7 @@ Item {
 
     onHoveredWorldChanged: updateHold()
     onPinnedWorldChanged: {
+        passwordKey = "";
         updateHold();
         if (pinnedWorld)
             detail.forceActiveFocus();
@@ -966,7 +979,7 @@ Item {
                         if (mouse.button === Qt.RightButton)
                             root.pinnedWorld = root.pinnedWorld === world ? null : world;
                         else
-                            root.activate(world.info);
+                            root.activate(world.info, world);
                     }
                 }
 
@@ -1066,6 +1079,7 @@ Item {
             readonly property real gap: root.worldSize / 2 + 16
             readonly property var rows: root.detailRows(node)
             readonly property var actions: root.detailActions(node)
+            readonly property bool asking: !!root.passwordKey && node?.key === root.passwordKey && !!node.target
 
             x: Math.max(Tokens.padding.medium, Math.min(sky.width - width - Tokens.padding.medium, leftSide ? wx - gap - width : wx + gap))
             y: Math.max(Tokens.padding.medium, Math.min(sky.height - height - Tokens.padding.medium, wy - height / 2))
@@ -1181,9 +1195,20 @@ Item {
                     }
                 }
 
+                Loader {
+                    Layout.fillWidth: true
+                    active: detail.asking
+                    visible: active
+
+                    sourceComponent: WifiPassword {
+                        network: detail.node?.target ?? null
+                        onClosed: root.passwordKey = ""
+                    }
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
-                    visible: detail.actions.length > 0
+                    visible: detail.actions.length > 0 && !detail.asking
                     spacing: Tokens.spacing.small
 
                     Repeater {

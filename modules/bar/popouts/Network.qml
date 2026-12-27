@@ -170,15 +170,18 @@ ColumnLayout {
                             Nmcli.disconnectFromNetwork();
                         } else {
                             root.connectingToSsid = networkItem.modelData.ssid;
-                            NetworkConnection.handleConnect(networkItem.modelData, null, network => {
+                            NetworkConnection.handleConnect(networkItem.modelData, network => {
+                                if (!root)
+                                    return;
                                 // Password is required - show password dialog
+                                root.connectingToSsid = "";
                                 root.passwordNetwork = network;
                                 root.showPasswordDialog = true;
                                 root.popouts.currentName = "wirelesspassword";
+                            }, () => {
+                                if (root)
+                                    root.connectingToSsid = "";
                             });
-
-                            // Clear connecting state if connection succeeds immediately (saved profile)
-                            // This is handled by the onActiveChanged connection below
                         }
                     }
                 }
