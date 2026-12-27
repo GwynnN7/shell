@@ -426,6 +426,7 @@ StyledRect {
             visible: root.visiblePids.length > 0
             clip: true
             spacing: 2
+            cacheBuffer: 0
             interactive: contentHeight > height
             keyNavigationEnabled: false
 
@@ -501,8 +502,12 @@ StyledRect {
         implicitHeight: 48 + detailsBox.height
 
         onExpandedChanged: {
-            if (expanded)
-                Qt.callLater(() => list.positionViewAtIndex(row.index, ListView.Contain));
+            if (expanded) {
+                Qt.callLater(() => {
+                    if (row.expanded && row.index >= 0 && row.index < list.count)
+                        list.positionViewAtIndex(row.index, ListView.Contain);
+                });
+            }
         }
 
         StyledRect {
@@ -716,6 +721,7 @@ StyledRect {
                 sourceComponent: ColumnLayout {
                     id: detailsCol
 
+                    property string pendingAction: ""
                     readonly property var info: row.details ?? ({})
                     readonly property color stateDotColour: {
                         switch (info.state ?? "") {
@@ -733,6 +739,13 @@ StyledRect {
                     }
 
                     spacing: Tokens.spacing.small
+
+                    Timer {
+                        id: pendingTimeout
+
+                        interval: 6000
+                        onTriggered: detailsCol.pendingAction = ""
+                    }
 
                     Flow {
                         Layout.fillWidth: true
@@ -883,7 +896,7 @@ StyledRect {
                         }
 
                         TextButton {
-                            visible: row.canEnd
+                            visible: row.canEnd && detailsCol.pendingAction === ""
                             Layout.preferredWidth: Math.ceil(implicitWidth)
                             Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
                             text: Tr.tr("End")
@@ -893,11 +906,14 @@ StyledRect {
                             inactiveOnColour: Colours.palette.error
                             horizontalPadding: Tokens.padding.medium
                             verticalPadding: Tokens.padding.extraSmall
-                            onClicked: root.endProcess(row.modelData, false)
+                            onClicked: {
+                                detailsCol.pendingAction = "end";
+                                pendingTimeout.restart();
+                            }
                         }
 
                         TextButton {
-                            visible: row.canEnd
+                            visible: row.canEnd && detailsCol.pendingAction === ""
                             Layout.preferredWidth: Math.ceil(implicitWidth)
                             Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
                             text: Tr.tr("Force quit")
@@ -907,7 +923,45 @@ StyledRect {
                             inactiveOnColour: Colours.palette.error
                             horizontalPadding: Tokens.padding.medium
                             verticalPadding: Tokens.padding.extraSmall
-                            onClicked: root.endProcess(row.modelData, true)
+                            onClicked: {
+                                detailsCol.pendingAction = "force";
+                                pendingTimeout.restart();
+                            }
+                        }
+
+                        TextButton {
+                            visible: row.canEnd && detailsCol.pendingAction !== ""
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
+                            text: Tr.tr("Cancel")
+                            font: Tokens.font.label.medium
+                            type: ButtonBase.Text
+                            inactiveOnColour: Colours.palette.onSurfaceVariant
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: {
+                                detailsCol.pendingAction = "";
+                                pendingTimeout.stop();
+                            }
+                        }
+
+                        TextButton {
+                            visible: row.canEnd && detailsCol.pendingAction !== ""
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
+                            text: detailsCol.pendingAction === "force" ? Tr.tr("Confirm Quit") : Tr.tr("Confirm End")
+                            font: Tokens.font.label.medium
+                            type: ButtonBase.Tonal
+                            inactiveColour: Qt.alpha(Colours.palette.error, 0.28)
+                            inactiveOnColour: Colours.palette.error
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: {
+                                const force = detailsCol.pendingAction === "force";
+                                detailsCol.pendingAction = "";
+                                pendingTimeout.stop();
+                                root.endProcess(row.modelData, force);
+                            }
                         }
                     }
                 }
