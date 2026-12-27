@@ -3,6 +3,7 @@
 #include <qdir.h>
 #include <qdiriterator.h>
 #include <qfile.h>
+#include <qfileinfo.h>
 #include <qregularexpression.h>
 
 #include <algorithm>
@@ -48,11 +49,19 @@ std::optional<qreal> readFirstDouble(const QStringList& paths, bool requirePosit
 }
 
 qreal computeEffectiveLoad(qreal rawUsage, std::optional<qreal> power, std::optional<qreal> powerLimit) {
-    if (!power.has_value() || !powerLimit.has_value() || *power < 0.0 || *powerLimit <= 0.0) {
-        return rawUsage;
+    return rawUsage * gpuutil::effectiveLoadFactor(power, powerLimit);
+}
+
+bool hasPrefixAndDigits(QStringView name, QLatin1StringView prefix) {
+    if (name.size() <= prefix.size() || !name.startsWith(prefix)) {
+        return false;
     }
-    const qreal factor = std::clamp(*power / *powerLimit, 0.0, 1.0);
-    return rawUsage * factor;
+    for (qsizetype i = prefix.size(); i < name.size(); ++i) {
+        if (name[i] < u'0' || name[i] > u'9') {
+            return false;
+        }
+    }
+    return true;
 }
 
 QString cleanName(QString s) {
@@ -161,9 +170,9 @@ constexpr int k_firstGenericSource = 1;
 
 } // namespace
 
-QList<Gpu::GenericCard> Gpu::discoverGenericCards() {
-    static const QRegularExpression k_cardRe(u"^card\\d+$"_s);
-    static const QRegularExpression k_hwmonRe(u"^hwmon\\d+$"_s);
+namespace gpuutil {
+
+QList<DrmCard> discoverDrmCards() {
     static const std::array<QLatin1StringView, 2> k_powerNames = {
         QLatin1StringView("power1_average"),
         QLatin1StringView("power1_input"),
@@ -174,26 +183,25 @@ QList<Gpu::GenericCard> Gpu::discoverGenericCards() {
         QLatin1StringView("power1_cap_max"),
     };
 
-    QList<GenericCard> cards;
+    QList<DrmCard> cards;
     QDirIterator it(u"/sys/class/drm"_s, QDir::Dirs | QDir::NoDotAndDotDot);
     while (it.hasNext()) {
         const QString path = it.next();
-        if (!k_cardRe.match(it.fileName()).hasMatch()) {
+        if (!hasPrefixAndDigits(it.fileName(), QLatin1StringView("card"))) {
             continue;
         }
         const QString deviceDir = path + u"/device"_s;
         const QString busy = deviceDir + u"/gpu_busy_percent"_s;
-        if (!QFile::exists(busy)) {
-            continue;
-        }
 
-        GenericCard card;
-        card.busyFile = busy;
+        DrmCard card;
+        if (QFile::exists(busy)) {
+            card.busyFile = busy;
+        }
 
         QDirIterator hwIt(deviceDir + u"/hwmon"_s, QDir::Dirs | QDir::NoDotAndDotDot);
         while (hwIt.hasNext()) {
             const QString hwDir = hwIt.next();
-            if (!k_hwmonRe.match(hwIt.fileName()).hasMatch()) {
+            if (!hasPrefixAndDigits(hwIt.fileName(), QLatin1StringView("hwmon"))) {
                 continue;
             }
             QStringList powerFiles;
@@ -218,7 +226,43 @@ QList<Gpu::GenericCard> Gpu::discoverGenericCards() {
             }
         }
 
+        if (card.busyFile.isEmpty() && card.powerFiles.isEmpty()) {
+            continue;
+        }
+
+        const QString canonical = QFileInfo(deviceDir).canonicalFilePath();
+        const qsizetype slash = canonical.lastIndexOf(u'/');
+        card.pdev = (slash >= 0 ? canonical.mid(slash + 1) : canonical).toLower();
         cards << std::move(card);
+    }
+    return cards;
+}
+
+CardPower readCardPower(const DrmCard& card) {
+    const auto powerUw = readFirstDouble(card.powerFiles);
+    const auto capUw = readFirstDouble(card.powerCapFiles, true);
+    return {
+        .watts = powerUw.has_value() ? std::optional<qreal>(*powerUw / k_microwattsPerWatt) : std::nullopt,
+        .capWatts = capUw.has_value() ? std::optional<qreal>(*capUw / k_microwattsPerWatt) : std::nullopt,
+    };
+}
+
+qreal effectiveLoadFactor(std::optional<qreal> power, std::optional<qreal> powerLimit) {
+    if (!power.has_value() || !powerLimit.has_value() || *power < 0.0 || *powerLimit <= 0.0) {
+        return 1.0;
+    }
+    return std::clamp(*power / *powerLimit, 0.0, 1.0);
+}
+
+} // namespace gpuutil
+
+QList<gpuutil::DrmCard> Gpu::discoverGenericCards() {
+    QList<gpuutil::DrmCard> cards;
+    const auto allCards = gpuutil::discoverDrmCards();
+    for (const auto& card : allCards) {
+        if (!card.busyFile.isEmpty()) {
+            cards << card;
+        }
     }
     return cards;
 }
@@ -418,28 +462,22 @@ void Gpu::readGenericUsage() {
     qreal powerSum = 0.0;
     qreal capSum = 0.0;
 
-    for (const GenericCard& card : std::as_const(m_genericCards)) {
+    for (const gpuutil::DrmCard& card : std::as_const(m_genericCards)) {
         const auto busy = readDouble(card.busyFile);
         if (!busy.has_value()) {
             continue;
         }
         const qreal raw = std::clamp(*busy / 100.0, 0.0, 1.0);
-
-        const auto powerUw = readFirstDouble(card.powerFiles);
-        const auto capUw = readFirstDouble(card.powerCapFiles, true);
-        const std::optional<qreal> powerW =
-            powerUw.has_value() ? std::optional<qreal>(*powerUw / k_microwattsPerWatt) : std::nullopt;
-        const std::optional<qreal> capW =
-            capUw.has_value() ? std::optional<qreal>(*capUw / k_microwattsPerWatt) : std::nullopt;
+        const gpuutil::CardPower power = gpuutil::readCardPower(card);
 
         // Only count cards that report both power draw and a power cap
-        if (powerW.has_value() && capW.has_value()) {
-            powerSum += *powerW;
-            capSum += *capW;
+        if (power.watts.has_value() && power.capWatts.has_value()) {
+            powerSum += *power.watts;
+            capSum += *power.capWatts;
         }
 
         rawSum += raw;
-        effectiveSum += computeEffectiveLoad(raw, powerW, capW);
+        effectiveSum += computeEffectiveLoad(raw, power.watts, power.capWatts);
         ++count;
     }
 

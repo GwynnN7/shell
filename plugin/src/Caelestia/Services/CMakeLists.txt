@@ -18,6 +18,7 @@ qml_module(caelestia-services
         lyrics.cpp
         sessionmanager.cpp
         networkusage.cpp
+        processes.cpp
         hyprdevices.cpp
         hyprextras.cpp
         discordrpc.cpp

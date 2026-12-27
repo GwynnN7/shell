@@ -23,11 +23,16 @@ StyledRect {
     id: root
 
     property real maxListHeight: 320
-    property var processes: []
+    readonly property var processes: Processes.processes
     // The same rows keyed by PID. The list is a model of PIDs alone, so a refresh only moves rows
     // that changed place, and each row looks its data up here, instead of the whole list being
     // rebuilt (and scrolled back to the top) every two seconds
-    property var byPid: ({})
+    readonly property var byPid: {
+        const map = {};
+        for (const p of processes)
+            map[p.pid] = p;
+        return map;
+    }
     property int selectedPid: -1
     // The row asking whether to end its process
     property int confirmPid: -1
@@ -49,7 +54,7 @@ StyledRect {
     }
     readonly property var visiblePids: {
         const rows = [...visibleProcesses];
-        const key = sortKey;
+        const key = sortKey === "gpu" && GlobalConfig.services.effectiveGpuLoad ? "gpuEffective" : sortKey;
         const direction = sortDescending ? -1 : 1;
         rows.sort((a, b) => {
             const av = a[key] ?? -1;
@@ -60,11 +65,8 @@ StyledRect {
         return rows.map(p => p.pid);
     }
     // The GPU and VRAM columns are only worth their room when the driver reports them per process
-    readonly property bool hasGpu: processes.some(p => p.gpu != null)
-    readonly property bool hasVram: processes.some(p => (p.vramBytes ?? 0) > 0)
-    // Scales per-process GPU usage by the same power/powerLimit factor Gpu uses when Effective GPU
-    // load is enabled, so the rows match the GPU card above
-    readonly property real gpuScale: GlobalConfig.services.effectiveGpuLoad && Gpu.power > 0 && Gpu.powerLimit > 0 ? Math.max(0, Math.min(1, Gpu.power / Gpu.powerLimit)) : 1
+    readonly property bool hasGpu: Processes.hasGpu
+    readonly property bool hasVram: Processes.hasVram
     // Memory and VRAM bars are drawn against the heaviest row rather than all of RAM/VRAM, where
     // nearly every process would be a sliver
     readonly property real maxMemory: Math.max(1, ...visibleProcesses.map(p => p.memoryBytes ?? 0))
@@ -117,7 +119,7 @@ StyledRect {
     }
 
     function refresh(): void {
-        monitorProc.running = true;
+        Processes.refresh();
     }
 
     // The installed app a process belongs to, or null
@@ -209,52 +211,25 @@ StyledRect {
     implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
 
     onVisibleChanged: {
-        if (visible)
-            refresh();
-        else {
-            monitorProc.running = false;
-            retry.stop();
+        if (!visible) {
             confirmPid = -1;
             search.text = "";
         }
     }
-    Component.onCompleted: {
-        if (visible)
-            refresh();
-    }
 
     ServiceRef {
-        service: root.visible && root.hasGpu && GlobalConfig.services.effectiveGpuLoad ? Gpu : null
+        service: root.visible ? Processes : null
     }
 
-    Process {
-        id: monitorProc
-
-        command: ["python3", Quickshell.shellPath("scripts/caelestia-process-monitor.py")]
-
-        stdout: SplitParser {
-            onRead: line => {
-                try {
-                    const rows = JSON.parse(line);
-                    const map = {};
-                    for (const p of rows)
-                        map[p.pid] = p;
-                    root.byPid = map;
-                    root.processes = rows;
-                    if (!(root.selectedPid in map))
-                        root.selectedPid = -1;
-                    if (!(root.confirmPid in map))
-                        root.confirmPid = -1;
-                } catch (e) {
-                    console.warn("Process monitor returned invalid data", e);
-                }
-            }
+    Connections {
+        function onProcessesChanged(): void {
+            if (!(root.selectedPid in root.byPid))
+                root.selectedPid = -1;
+            if (!(root.confirmPid in root.byPid))
+                root.confirmPid = -1;
         }
 
-        onExited: exitCode => {
-            if (root.visible && exitCode !== 0)
-                retry.restart();
-        }
+        target: Processes
     }
 
     Process {
@@ -270,14 +245,6 @@ StyledRect {
                 Toaster.toast(Tr.tr("Couldn't end %1").arg(root.killName), killErr.text.trim(), "error", Toast.Error);
             root.refresh();
         }
-    }
-
-    Timer {
-        id: retry
-
-        interval: 2000
-        repeat: false
-        onTriggered: root.refresh()
     }
 
     // A question left open on a row is dropped after a while, so a later click cannot end something by surprise
@@ -469,6 +436,7 @@ StyledRect {
         readonly property string icon: app?.icon ?? ""
         // An Electron process is listed by the app it belongs to; "electron" says nothing
         readonly property string title: (proc?.app && app?.name) || (proc?.name ?? "")
+        readonly property var gpuUsage: GlobalConfig.services.effectiveGpuLoad ? (proc?.gpuEffective ?? proc?.gpu) : proc?.gpu
 
         width: list.width - (list.interactive ? Tokens.padding.medium : 0)
         implicitHeight: 48
@@ -572,9 +540,9 @@ StyledRect {
             UsageCell {
                 visible: !row.confirming && root.hasGpu
                 columnWidth: root.gpuWidth
-                text: row.proc?.gpu == null ? "—" : `${Number(row.proc.gpu * root.gpuScale).toFixed(1)}%`
-                fraction: Math.min(1, (row.proc?.gpu ?? 0) * root.gpuScale / 100)
-                dim: (row.proc?.gpu ?? 0) * root.gpuScale < 0.05
+                text: row.gpuUsage == null ? "—" : `${Number(row.gpuUsage).toFixed(1)}%`
+                fraction: Math.min(1, (row.gpuUsage ?? 0) / 100)
+                dim: (row.gpuUsage ?? 0) < 0.05
             }
 
             UsageCell {

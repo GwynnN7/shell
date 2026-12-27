@@ -5,12 +5,34 @@
 #include <qqmlintegration.h>
 #include <qstringlist.h>
 
+#include <optional>
+
 #include "config/enums.hpp"
 #include "tickingservice.hpp"
 
 namespace caelestia::shell::services {
 
 using GpuType = config::GpuType::Enum;
+
+namespace gpuutil {
+
+struct DrmCard {
+    QString pdev;
+    QString busyFile;
+    QStringList powerFiles;
+    QStringList powerCapFiles;
+};
+
+struct CardPower {
+    std::optional<qreal> watts;
+    std::optional<qreal> capWatts;
+};
+
+[[nodiscard]] QList<DrmCard> discoverDrmCards();
+[[nodiscard]] CardPower readCardPower(const DrmCard& card);
+[[nodiscard]] qreal effectiveLoadFactor(std::optional<qreal> power, std::optional<qreal> powerLimit);
+
+} // namespace gpuutil
 
 class Gpu : public TickingService {
     Q_OBJECT
@@ -54,13 +76,7 @@ protected:
     void tick() override;
 
 private:
-    struct GenericCard {
-        QString busyFile;
-        QStringList powerFiles;
-        QStringList powerCapFiles;
-    };
-
-    [[nodiscard]] static QList<GenericCard> discoverGenericCards();
+    [[nodiscard]] static QList<gpuutil::DrmCard> discoverGenericCards();
 
     // Applies the user override, or probes for the type when it is Auto. Supersedes any
     // chain still in flight and drops the old name until the new source answers.
@@ -105,7 +121,7 @@ private:
 
     // /sys/class/drm cards with gpu_busy_percent (and optional hwmon power files),
     // enumerated once at construction and reused by resolution and the tick path.
-    QList<GenericCard> m_genericCards;
+    QList<gpuutil::DrmCard> m_genericCards;
 
     // Bumped per resolution so callbacks from a superseded probe are dropped
     int m_generation = 0;
