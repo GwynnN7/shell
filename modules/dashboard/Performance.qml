@@ -16,7 +16,9 @@ Item {
 
     required property ShellScreen screen
 
+    property bool current: true
     property bool processesExpanded
+    readonly property bool processesActive: current && processesExpanded
     readonly property ScreenState screenState: ShellState.forScreen(screen)
 
     readonly property bool buttonOnRight: PerformancePrefs.corner.endsWith("Right")
@@ -25,14 +27,14 @@ Item {
     // the button can sit inside it whenever it is shown
     readonly property bool buttonInBatteryCorner: !root.buttonAtBottom && root.buttonOnRight && UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery
     readonly property real cardHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight
-    readonly property real processListHeight: Math.max(150, Math.min(340, screen.height - content.implicitHeight - 320))
+    readonly property real processListHeight: Math.round(Math.max(150, Math.min(340, screen.height - content.implicitHeight - 320)))
 
-    implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : Math.max(content.implicitWidth, processesExpanded ? processList.implicitWidth : 0)
-    implicitHeight: root.cardHeight + (processesExpanded ? Tokens.spacing.small + processList.implicitHeight : 0)
+    implicitWidth: Math.ceil(placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : Math.max(content.implicitWidth, processesExpanded ? processList.implicitWidth : 0))
+    implicitHeight: Math.ceil(root.cardHeight + (processesExpanded ? Tokens.spacing.small + processList.implicitHeight : 0))
 
-    onProcessesExpandedChanged: {
+    onProcessesActiveChanged: {
         if (screenState)
-            screenState.processList = processesExpanded;
+            screenState.processList = processesActive;
     }
     Component.onDestruction: {
         if (screenState)
@@ -111,6 +113,7 @@ Item {
         width: root.implicitWidth
         height: root.processesExpanded ? implicitHeight : 0
         visible: root.processesExpanded
+        active: root.processesActive
         maxListHeight: root.processListHeight
     }
 

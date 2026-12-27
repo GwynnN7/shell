@@ -38,8 +38,8 @@ Item {
 
     visible: offsetScale < 1
     // Plain x/y bindings rather than anchors, which don't reset reliably when the edge changes live
-    x: align === PanelAlign.Start ? 0 : align === PanelAlign.End ? parent.width - width : (parent.width - width) / 2
-    y: atTop ? (-height - 5) * offsetScale : parent.height - height + (height + 5) * offsetScale
+    x: align === PanelAlign.Start ? 0 : align === PanelAlign.End ? Math.round(parent.width - width) : Math.round((parent.width - width) / 2)
+    y: atTop ? (-height - 5) * offsetScale : Math.round(parent.height - height) + (height + 5) * offsetScale
     implicitHeight: content.implicitHeight
     implicitWidth: content.implicitWidth || 854 // Hard coded fallback for first open
     opacity: 1 - offsetScale
@@ -51,8 +51,8 @@ Item {
     Loader {
         id: content
 
-        x: (parent.width - width) / 2
-        y: root.atTop ? parent.height - height : 0
+        x: Math.round((parent.width - width) / 2)
+        y: root.atTop ? Math.round(parent.height - height) : 0
 
         active: root.shouldBeActive || root.visible
 

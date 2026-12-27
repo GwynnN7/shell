@@ -9,6 +9,7 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
+import Caelestia.Services
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -22,11 +23,17 @@ StyledRect {
     id: root
 
     property real maxListHeight: 320
-    property var processes: []
+    property bool active: visible
+    readonly property var processes: Processes.processes
     // The same rows keyed by PID. The list is a model of PIDs alone, so a refresh only moves rows
     // that changed place, and each row looks its data up here, instead of the whole list being
     // rebuilt (and scrolled back to the top) every two seconds
-    property var byPid: ({})
+    readonly property var byPid: {
+        const map = {};
+        for (const p of processes)
+            map[p.pid] = p;
+        return map;
+    }
     property int selectedPid: -1
     // The row asking whether to end its process
     property int confirmPid: -1
@@ -48,7 +55,7 @@ StyledRect {
     }
     readonly property var visiblePids: {
         const rows = [...visibleProcesses];
-        const key = sortKey;
+        const key = sortKey === "gpu" && GlobalConfig.services.effectiveGpuLoad ? "gpuEffective" : sortKey;
         const direction = sortDescending ? -1 : 1;
         rows.sort((a, b) => {
             const av = a[key] ?? -1;
@@ -58,11 +65,13 @@ StyledRect {
         });
         return rows.map(p => p.pid);
     }
-    // The GPU column is only worth its room when the driver reports usage per process
-    readonly property bool hasGpu: processes.some(p => p.gpu != null)
-    // Memory bars are drawn against the heaviest row rather than all of RAM, where nearly every
-    // process would be a sliver
+    // The GPU and VRAM columns are only worth their room when the driver reports them per process
+    readonly property bool hasGpu: Processes.hasGpu
+    readonly property bool hasVram: Processes.hasVram
+    // Memory and VRAM bars are drawn against the heaviest row rather than all of RAM/VRAM, where
+    // nearly every process would be a sliver
     readonly property real maxMemory: Math.max(1, ...visibleProcesses.map(p => p.memoryBytes ?? 0))
+    readonly property real maxVram: Math.max(1, ...visibleProcesses.map(p => p.vramBytes ?? 0))
 
     // The installed apps' names and icons, keyed by the names a process of theirs is likely to have:
     // the desktop file's id, its window class and the program it launches. Rebuilt as the app list changes
@@ -93,10 +102,11 @@ StyledRect {
     property string killName
 
     // One width per column, shared by the header and every row so they line up
-    readonly property int cpuWidth: 76
-    readonly property int memoryWidth: 88
-    readonly property int gpuWidth: 60
-    readonly property int diskWidth: 84
+    readonly property int cpuWidth: 64
+    readonly property int memoryWidth: 84
+    readonly property int gpuWidth: 64
+    readonly property int vramWidth: 74
+    readonly property int diskWidth: 66
     readonly property int networkWidth: 84
     readonly property int actionWidth: 36
 
@@ -110,7 +120,7 @@ StyledRect {
     }
 
     function refresh(): void {
-        monitorProc.running = true;
+        Processes.refresh();
     }
 
     // The installed app a process belongs to, or null
@@ -187,6 +197,55 @@ StyledRect {
         return bytesPerSecond < 1024 ? "—" : `${formatBytes(bytesPerSecond)}/s`;
     }
 
+    function formatUptime(seconds: real): string {
+        const total = Math.max(0, Math.floor(seconds));
+        if (total < 60)
+            // TRANSLATORS: %1 = seconds a process has been running
+            return Tr.tr("%1s").arg(total);
+        if (total < 3600)
+            // TRANSLATORS: %1 = minutes, %2 = seconds a process has been running
+            return Tr.tr("%1m %2s").arg(Math.floor(total / 60)).arg(total % 60);
+        if (total < 86400)
+            // TRANSLATORS: %1 = hours, %2 = minutes a process has been running
+            return Tr.tr("%1h %2m").arg(Math.floor(total / 3600)).arg(Math.floor((total % 3600) / 60));
+        // TRANSLATORS: %1 = days, %2 = hours a process has been running
+        return Tr.tr("%1d %2h").arg(Math.floor(total / 86400)).arg(Math.floor((total % 86400) / 3600));
+    }
+
+    function stateLabel(code: string): string {
+        switch (code) {
+        case "R":
+            return Tr.tr("Running");
+        case "S":
+            return Tr.tr("Sleeping");
+        case "D":
+            return Tr.tr("Disk sleep");
+        case "Z":
+            return Tr.tr("Zombie");
+        case "T":
+        case "t":
+            return Tr.tr("Stopped");
+        case "I":
+            return Tr.tr("Idle");
+        default:
+            return code || "—";
+        }
+    }
+
+    function parentLabel(ppid: int): string {
+        if (ppid <= 0)
+            return "—";
+        const parent = byPid[ppid];
+        return parent ? `${parent.name} (${ppid})` : Tr.tr("PID %1").arg(ppid);
+    }
+
+    function copyToClipboard(value: string, label: string): void {
+        if (!value)
+            return;
+        Quickshell.clipboardText = value;
+        Toaster.toast(Tr.tr("%1 copied").arg(label), value.length > 80 ? value.slice(0, 80) + "…" : value, "content_copy", Toast.Success);
+    }
+
     // Busy reads warm: the usual colour, then tertiary, then error once it is pinning a core
     function heatColour(fraction: real): color {
         if (fraction >= 0.8)
@@ -198,52 +257,29 @@ StyledRect {
 
     color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.large
-    implicitWidth: 860
+    implicitWidth: Math.max(860, 820 + (hasGpu ? gpuWidth + Tokens.spacing.small : 0) + (hasVram ? vramWidth + Tokens.spacing.small : 0))
     implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
 
     onVisibleChanged: {
-        if (visible)
-            refresh();
-        else {
-            monitorProc.running = false;
-            retry.stop();
+        if (!visible) {
             confirmPid = -1;
             search.text = "";
         }
     }
-    Component.onCompleted: {
-        if (visible)
-            refresh();
+
+    ServiceRef {
+        service: root.active ? Processes : null
     }
 
-    Process {
-        id: monitorProc
-
-        command: ["python3", Quickshell.shellPath("scripts/caelestia-process-monitor.py")]
-
-        stdout: SplitParser {
-            onRead: line => {
-                try {
-                    const rows = JSON.parse(line);
-                    const map = {};
-                    for (const p of rows)
-                        map[p.pid] = p;
-                    root.byPid = map;
-                    root.processes = rows;
-                    if (!(root.selectedPid in map))
-                        root.selectedPid = -1;
-                    if (!(root.confirmPid in map))
-                        root.confirmPid = -1;
-                } catch (e) {
-                    console.warn("Process monitor returned invalid data", e);
-                }
-            }
+    Connections {
+        function onProcessesChanged(): void {
+            if (!(root.selectedPid in root.byPid))
+                root.selectedPid = -1;
+            if (!(root.confirmPid in root.byPid))
+                root.confirmPid = -1;
         }
 
-        onExited: exitCode => {
-            if (root.visible && exitCode !== 0)
-                retry.restart();
-        }
+        target: Processes
     }
 
     Process {
@@ -259,14 +295,6 @@ StyledRect {
                 Toaster.toast(Tr.tr("Couldn't end %1").arg(root.killName), killErr.text.trim(), "error", Toast.Error);
             root.refresh();
         }
-    }
-
-    Timer {
-        id: retry
-
-        interval: 2000
-        repeat: false
-        onTriggered: root.refresh()
     }
 
     // A question left open on a row is dropped after a while, so a later click cannot end something by surprise
@@ -369,6 +397,12 @@ StyledRect {
                     columnWidth: root.gpuWidth
                 }
                 SortHeader {
+                    visible: root.hasVram
+                    title: Tr.tr("VRAM")
+                    sortKey: "vramBytes"
+                    columnWidth: root.vramWidth
+                }
+                SortHeader {
                     title: Tr.tr("Disk")
                     sortKey: "diskRate"
                     columnWidth: root.diskWidth
@@ -392,6 +426,7 @@ StyledRect {
             visible: root.visiblePids.length > 0
             clip: true
             spacing: 2
+            cacheBuffer: 0
             interactive: contentHeight > height
             keyNavigationEnabled: false
 
@@ -443,182 +478,568 @@ StyledRect {
     component ProcessRow: Item {
         id: row
 
+        required property int index
         required property int modelData
         readonly property var proc: root.byPid[modelData] ?? null
         readonly property bool selected: root.selectedPid === modelData
         readonly property bool confirming: root.confirmPid === modelData
+        readonly property bool expanded: selected && !confirming
         readonly property bool canEnd: !!proc && !proc.kernel && modelData > 1
         readonly property var app: root.appFor(proc)
         readonly property string icon: app?.icon ?? ""
         // An Electron process is listed by the app it belongs to; "electron" says nothing
         readonly property string title: (proc?.app && app?.name) || (proc?.name ?? "")
+        readonly property var gpuUsage: GlobalConfig.services.effectiveGpuLoad ? (proc?.gpuEffective ?? proc?.gpu) : proc?.gpu
+        // Refresh details on demand while expanded
+        readonly property var details: {
+            if (!expanded)
+                return null;
+            CUtils.dependency(Processes.processes);
+            return Processes.details(modelData);
+        }
 
         width: list.width - (list.interactive ? Tokens.padding.medium : 0)
-        implicitHeight: 48
+        implicitHeight: 48 + detailsBox.height
+
+        onExpandedChanged: {
+            if (expanded) {
+                Qt.callLater(() => {
+                    if (row.expanded && row.index >= 0 && row.index < list.count)
+                        list.positionViewAtIndex(row.index, ListView.Contain);
+                });
+            }
+        }
 
         StyledRect {
             anchors.fill: parent
             radius: Tokens.rounding.medium
-            color: row.confirming ? Qt.alpha(Colours.palette.error, 0.14) : row.selected ? Colours.palette.secondaryContainer : "transparent"
+            color: row.expanded ? Colours.tPalette.surfaceContainerHigh : "transparent"
+        }
 
-            StateLayer {
-                id: rowLayer
+        Item {
+            id: headerArea
 
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                color: row.selected ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
-                onClicked: event => {
-                    list.forceActiveFocus();
-                    if (event.button === Qt.RightButton)
-                        root.askToEnd(row.modelData);
-                    else {
-                        root.selectedPid = row.selected ? -1 : row.modelData;
-                        if (!row.confirming)
-                            root.confirmPid = -1;
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 48
+
+            StyledRect {
+                anchors.fill: parent
+                radius: Tokens.rounding.medium
+                color: row.confirming ? Qt.alpha(Colours.palette.error, 0.14) : row.selected ? Colours.palette.secondaryContainer : "transparent"
+
+                StateLayer {
+                    id: rowLayer
+
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    color: row.selected ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
+                    onClicked: event => {
+                        list.forceActiveFocus();
+                        if (event.button === Qt.RightButton)
+                            root.askToEnd(row.modelData);
+                        else {
+                            root.selectedPid = row.selected ? -1 : row.modelData;
+                            if (!row.confirming)
+                                root.confirmPid = -1;
+                        }
                     }
                 }
-                onDoubleClicked: root.askToEnd(row.modelData)
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Tokens.padding.small
+                anchors.rightMargin: Tokens.padding.small
+                spacing: Tokens.spacing.small
+
+                StyledRect {
+                    implicitWidth: 32
+                    implicitHeight: 32
+                    radius: Tokens.rounding.full
+                    color: Colours.tPalette.surfaceContainerHighest
+
+                    IconImage {
+                        anchors.centerIn: parent
+                        visible: !!row.icon
+                        asynchronous: true
+                        implicitSize: 22
+                        source: row.icon
+                    }
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        visible: !row.icon
+                        text: row.proc?.kernel ? "memory" : row.proc?.mine ? "terminal" : "admin_panel_settings"
+                        color: Colours.palette.onSurfaceVariant
+                        fontStyle: Tokens.font.icon.small
+                    }
+                }
+
+                ColumnLayout {
+                    // Takes whatever the fixed columns leave, never more: a long command line would otherwise
+                    // widen it and push the figures out of line with the header
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    Layout.minimumWidth: 0
+                    spacing: 0
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: row.title
+                        font: Tokens.font.body.medium
+                        color: row.selected ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: row.confirming ? (row.proc?.mine ? Tr.tr("End this process? Force quit if it won't close") : Tr.tr("Owned by another user - you'll be asked for your password")) : `${row.proc?.pid ?? ""}  ·  ${row.proc?.command ?? ""}`
+                        font: Tokens.font.label.small
+                        color: row.confirming ? Colours.palette.error : row.selected ? Qt.alpha(Colours.palette.onSecondaryContainer, 0.72) : Colours.palette.outline
+                        elide: Text.ElideRight
+                    }
+                }
+
+                // The figures make way for the question while a row is asking it
+                UsageCell {
+                    visible: !row.confirming
+                    columnWidth: root.cpuWidth
+                    text: `${Number(row.proc?.cpu ?? 0).toFixed(1)}%`
+                    fraction: Math.min(1, (row.proc?.cpu ?? 0) / 100)
+                    dim: (row.proc?.cpu ?? 0) < 0.05
+                }
+
+                UsageCell {
+                    visible: !row.confirming
+                    columnWidth: root.memoryWidth
+                    text: root.formatBytes(row.proc?.memoryBytes ?? 0)
+                    fraction: (row.proc?.memoryBytes ?? 0) / root.maxMemory
+                    barColour: Colours.palette.secondary
+                    dim: (row.proc?.memoryBytes ?? 0) === 0
+                }
+
+                UsageCell {
+                    visible: !row.confirming && root.hasGpu
+                    columnWidth: root.gpuWidth
+                    text: row.gpuUsage == null ? "—" : `${Number(row.gpuUsage).toFixed(1)}%`
+                    fraction: Math.min(1, (row.gpuUsage ?? 0) / 100)
+                    dim: (row.gpuUsage ?? 0) < 0.05
+                }
+
+                UsageCell {
+                    visible: !row.confirming && root.hasVram
+                    columnWidth: root.vramWidth
+                    text: (row.proc?.vramBytes ?? 0) === 0 ? "—" : root.formatBytes(row.proc.vramBytes)
+                    fraction: (row.proc?.vramBytes ?? 0) / root.maxVram
+                    barColour: Colours.palette.tertiary
+                    dim: (row.proc?.vramBytes ?? 0) === 0
+                }
+
+                UsageCell {
+                    visible: !row.confirming
+                    columnWidth: root.diskWidth
+                    text: root.formatRate(row.proc?.diskRate ?? 0)
+                    showBar: false
+                    dim: (row.proc?.diskRate ?? 0) < 1024
+                }
+
+                UsageCell {
+                    visible: !row.confirming
+                    columnWidth: root.networkWidth
+                    text: root.formatRate(row.proc?.network ?? 0)
+                    showBar: false
+                    dim: (row.proc?.network ?? 0) < 1024
+                }
+
+                Item {
+                    visible: !row.confirming
+                    Layout.preferredWidth: root.actionWidth
+                    Layout.fillHeight: true
+
+                    IconButton {
+                        anchors.centerIn: parent
+                        visible: row.canEnd
+                        icon: "close"
+                        type: IconButton.Text
+                        opacity: row.selected || rowLayer.containsMouse || hovered ? 1 : 0.3
+                        onClicked: root.askToEnd(row.modelData)
+
+                        Behavior on opacity {
+                            Anim {}
+                        }
+                    }
+                }
+
+                TextButton {
+                    visible: row.confirming
+                    text: Tr.tr("Cancel")
+                    type: ButtonBase.Text
+                    onClicked: root.confirmPid = -1
+                }
+
+                TextButton {
+                    visible: row.confirming
+                    text: Tr.tr("End")
+                    type: ButtonBase.Filled
+                    inactiveColour: Colours.palette.error
+                    inactiveOnColour: Colours.palette.onError
+                    onClicked: root.endProcess(row.modelData, false)
+                }
+
+                TextButton {
+                    visible: row.confirming
+                    text: Tr.tr("Force quit")
+                    type: ButtonBase.Tonal
+                    inactiveColour: Colours.palette.errorContainer
+                    inactiveOnColour: Colours.palette.onErrorContainer
+                    onClicked: root.endProcess(row.modelData, true)
+                }
             }
         }
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Tokens.padding.small
-            anchors.rightMargin: Tokens.padding.small
-            spacing: Tokens.spacing.small
+        Item {
+            id: detailsBox
 
-            StyledRect {
-                implicitWidth: 32
-                implicitHeight: 32
-                radius: Tokens.rounding.full
-                color: Colours.tPalette.surfaceContainerHighest
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: headerArea.bottom
+            height: row.expanded && detailsLoader.item ? Math.ceil((detailsLoader.item as Item).implicitHeight) : 0
+            clip: true
 
-                IconImage {
-                    anchors.centerIn: parent
-                    visible: !!row.icon
-                    asynchronous: true
-                    implicitSize: 22
-                    source: row.icon
-                }
-
-                MaterialIcon {
-                    anchors.centerIn: parent
-                    visible: !row.icon
-                    text: row.proc?.kernel ? "memory" : row.proc?.mine ? "terminal" : "admin_panel_settings"
-                    color: Colours.palette.onSurfaceVariant
-                    fontStyle: Tokens.font.icon.small
-                }
+            Behavior on height {
+                Anim {}
             }
 
-            ColumnLayout {
-                // Takes whatever the fixed columns leave, never more: a long command line would otherwise
-                // widen it and push the figures out of line with the header
-                Layout.fillWidth: true
-                Layout.preferredWidth: 0
-                Layout.minimumWidth: 0
-                spacing: 0
+            Loader {
+                id: detailsLoader
 
-                StyledText {
-                    Layout.fillWidth: true
-                    text: row.title
-                    font: Tokens.font.body.medium
-                    color: row.selected ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
-                    elide: Text.ElideRight
-                }
+                anchors.left: parent.left
+                anchors.right: parent.right
+                active: row.expanded || detailsBox.height > 0
 
-                StyledText {
-                    Layout.fillWidth: true
-                    text: row.confirming ? (row.proc?.mine ? Tr.tr("End this process? Force quit if it won't close") : Tr.tr("Owned by another user - you'll be asked for your password")) : `${row.proc?.pid ?? ""}  ·  ${row.proc?.command ?? ""}`
-                    font: Tokens.font.label.small
-                    color: row.confirming ? Colours.palette.error : Colours.palette.outline
-                    elide: Text.ElideRight
-                }
-            }
+                sourceComponent: ColumnLayout {
+                    id: detailsCol
 
-            // The figures make way for the question while a row is asking it
-            UsageCell {
-                visible: !row.confirming
-                columnWidth: root.cpuWidth
-                text: `${Number(row.proc?.cpu ?? 0).toFixed(1)}%`
-                fraction: Math.min(1, (row.proc?.cpu ?? 0) / 100)
-                dim: (row.proc?.cpu ?? 0) < 0.05
-            }
+                    property string pendingAction: ""
+                    readonly property var info: row.details ?? ({})
+                    readonly property color stateDotColour: {
+                        switch (info.state ?? "") {
+                        case "R":
+                            return Colours.palette.success;
+                        case "D":
+                        case "T":
+                        case "t":
+                            return Colours.palette.tertiary;
+                        case "Z":
+                            return Colours.palette.error;
+                        default:
+                            return Colours.palette.outline;
+                        }
+                    }
 
-            UsageCell {
-                visible: !row.confirming
-                columnWidth: root.memoryWidth
-                text: root.formatBytes(row.proc?.memoryBytes ?? 0)
-                fraction: (row.proc?.memoryBytes ?? 0) / root.maxMemory
-                barColour: Colours.palette.secondary
-                dim: (row.proc?.memoryBytes ?? 0) === 0
-            }
+                    spacing: Tokens.spacing.small
 
-            UsageCell {
-                visible: !row.confirming && root.hasGpu
-                columnWidth: root.gpuWidth
-                text: row.proc?.gpu == null ? "—" : `${Number(row.proc.gpu).toFixed(0)}%`
-                fraction: Math.min(1, (row.proc?.gpu ?? 0) / 100)
-                dim: !row.proc?.gpu
-            }
+                    Timer {
+                        id: pendingTimeout
 
-            UsageCell {
-                visible: !row.confirming
-                columnWidth: root.diskWidth
-                text: root.formatRate(row.proc?.diskRate ?? 0)
-                showBar: false
-                dim: (row.proc?.diskRate ?? 0) < 1024
-            }
+                        interval: 6000
+                        onTriggered: detailsCol.pendingAction = ""
+                    }
 
-            UsageCell {
-                visible: !row.confirming
-                columnWidth: root.networkWidth
-                text: root.formatRate(row.proc?.network ?? 0)
-                showBar: false
-                dim: (row.proc?.network ?? 0) < 1024
-            }
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.ceil(implicitHeight)
+                        Layout.topMargin: Tokens.padding.medium
+                        Layout.leftMargin: Tokens.padding.medium
+                        Layout.rightMargin: Tokens.padding.medium
+                        spacing: Tokens.spacing.extraSmall
 
-            Item {
-                visible: !row.confirming
-                Layout.preferredWidth: root.actionWidth
-                Layout.fillHeight: true
+                        DetailStat {
+                            label: Tr.tr("State")
+                            value: root.stateLabel(detailsCol.info.state ?? "")
+                            dotColour: detailsCol.stateDotColour
+                            showDot: true
+                        }
+                        DetailStat {
+                            visible: !!(detailsCol.info.user)
+                            label: Tr.tr("User")
+                            value: detailsCol.info.user ?? ""
+                        }
+                        DetailStat {
+                            visible: (detailsCol.info.ppid ?? 0) > 0
+                            label: Tr.tr("Parent")
+                            value: root.parentLabel(detailsCol.info.ppid ?? 0)
+                        }
+                        DetailStat {
+                            visible: detailsCol.info.uptimeSeconds != null
+                            label: Tr.tr("Uptime")
+                            value: root.formatUptime(detailsCol.info.uptimeSeconds ?? 0)
+                        }
+                        DetailStat {
+                            visible: detailsCol.info.threads != null
+                            label: Tr.tr("Threads")
+                            value: String(detailsCol.info.threads ?? "")
+                        }
+                        DetailStat {
+                            visible: detailsCol.info.nice != null
+                            label: Tr.tr("Nice")
+                            value: String(detailsCol.info.nice ?? "")
+                        }
+                        DetailStat {
+                            visible: detailsCol.info.fdCount != null
+                            label: Tr.tr("Open FDs")
+                            value: String(detailsCol.info.fdCount ?? "")
+                        }
+                    }
 
-                IconButton {
-                    anchors.centerIn: parent
-                    visible: row.canEnd
-                    icon: "close"
-                    type: IconButton.Text
-                    opacity: row.selected || rowLayer.containsMouse || hovered ? 1 : 0.3
-                    onClicked: root.askToEnd(row.modelData)
+                    StyledRect {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Tokens.padding.medium
+                        Layout.rightMargin: Tokens.padding.medium
+                        visible: !!(detailsCol.info.exe) || !!(detailsCol.info.cwd) || !!(detailsCol.info.command) || (!!(detailsCol.info.name) && detailsCol.info.name !== row.title)
+                        implicitHeight: Math.ceil(pathsCol.implicitHeight) + Tokens.padding.small * 2
+                        radius: Tokens.rounding.small
+                        color: Colours.tPalette.surfaceContainer
 
-                    Behavior on opacity {
-                        Anim {}
+                        ColumnLayout {
+                            id: pathsCol
+
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.margins: Tokens.padding.small
+                            spacing: Tokens.spacing.extraSmall
+
+                            DetailLine {
+                                visible: !!(detailsCol.info.name) && detailsCol.info.name !== row.title
+                                label: Tr.tr("Process")
+                                value: detailsCol.info.name ?? ""
+                            }
+                            DetailLine {
+                                visible: !!(detailsCol.info.exe)
+                                label: Tr.tr("Executable")
+                                value: detailsCol.info.exe ?? ""
+                                mono: true
+                            }
+                            DetailLine {
+                                visible: !!(detailsCol.info.cwd)
+                                label: Tr.tr("Working dir")
+                                value: detailsCol.info.cwd ?? ""
+                                mono: true
+                            }
+                            DetailLine {
+                                visible: !!(detailsCol.info.command)
+                                label: Tr.tr("Command")
+                                value: detailsCol.info.command ?? ""
+                                mono: true
+                                maxLines: 4
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Tokens.padding.medium
+                        Layout.rightMargin: Tokens.padding.medium
+                        Layout.bottomMargin: Tokens.padding.medium
+                        spacing: Tokens.spacing.small
+
+                        IconTextButton {
+                            visible: !!(detailsCol.info.command)
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(implicitHeight)
+                            icon: "content_copy"
+                            text: Tr.tr("Copy command")
+                            font: Tokens.font.label.small
+                            type: ButtonBase.Tonal
+                            inactiveColour: Colours.tPalette.surfaceContainerHighest
+                            inactiveOnColour: Colours.palette.onSurface
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: root.copyToClipboard(detailsCol.info.command ?? "", Tr.tr("Command"))
+                        }
+
+                        IconTextButton {
+                            visible: !!(detailsCol.info.exe)
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(implicitHeight)
+                            icon: "folder_open"
+                            text: Tr.tr("Copy path")
+                            font: Tokens.font.label.small
+                            type: ButtonBase.Tonal
+                            inactiveColour: Colours.tPalette.surfaceContainerHighest
+                            inactiveOnColour: Colours.palette.onSurface
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: root.copyToClipboard(detailsCol.info.exe ?? "", Tr.tr("Path"))
+                        }
+
+                        IconTextButton {
+                            id: copyPidBtn
+
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(implicitHeight)
+                            icon: "tag"
+                            text: Tr.tr("Copy PID")
+                            font: Tokens.font.label.small
+                            type: ButtonBase.Tonal
+                            inactiveColour: Colours.tPalette.surfaceContainerHighest
+                            inactiveOnColour: Colours.palette.onSurface
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: root.copyToClipboard(String(row.modelData), Tr.tr("PID"))
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        TextButton {
+                            visible: row.canEnd && detailsCol.pendingAction === ""
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
+                            text: Tr.tr("End")
+                            font: Tokens.font.label.medium
+                            type: ButtonBase.Tonal
+                            inactiveColour: Qt.alpha(Colours.palette.error, 0.14)
+                            inactiveOnColour: Colours.palette.error
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: {
+                                detailsCol.pendingAction = "end";
+                                pendingTimeout.restart();
+                            }
+                        }
+
+                        TextButton {
+                            visible: row.canEnd && detailsCol.pendingAction === ""
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
+                            text: Tr.tr("Force quit")
+                            font: Tokens.font.label.medium
+                            type: ButtonBase.Tonal
+                            inactiveColour: Qt.alpha(Colours.palette.error, 0.24)
+                            inactiveOnColour: Colours.palette.error
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: {
+                                detailsCol.pendingAction = "force";
+                                pendingTimeout.restart();
+                            }
+                        }
+
+                        TextButton {
+                            visible: row.canEnd && detailsCol.pendingAction !== ""
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
+                            text: Tr.tr("Cancel")
+                            font: Tokens.font.label.medium
+                            type: ButtonBase.Text
+                            inactiveOnColour: Colours.palette.onSurfaceVariant
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: {
+                                detailsCol.pendingAction = "";
+                                pendingTimeout.stop();
+                            }
+                        }
+
+                        TextButton {
+                            visible: row.canEnd && detailsCol.pendingAction !== ""
+                            Layout.preferredWidth: Math.ceil(implicitWidth)
+                            Layout.preferredHeight: Math.ceil(Math.max(implicitHeight, copyPidBtn.implicitHeight))
+                            text: detailsCol.pendingAction === "force" ? Tr.tr("Confirm Quit") : Tr.tr("Confirm End")
+                            font: Tokens.font.label.medium
+                            type: ButtonBase.Tonal
+                            inactiveColour: Qt.alpha(Colours.palette.error, 0.28)
+                            inactiveOnColour: Colours.palette.error
+                            horizontalPadding: Tokens.padding.medium
+                            verticalPadding: Tokens.padding.extraSmall
+                            onClicked: {
+                                const force = detailsCol.pendingAction === "force";
+                                detailsCol.pendingAction = "";
+                                pendingTimeout.stop();
+                                root.endProcess(row.modelData, force);
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
 
-            TextButton {
-                visible: row.confirming
-                text: Tr.tr("Cancel")
-                type: ButtonBase.Text
-                onClicked: root.confirmPid = -1
+    component DetailStat: StyledRect {
+        id: stat
+
+        property string label
+        property string value
+        property bool showDot
+        property color dotColour: Colours.palette.outline
+
+        implicitWidth: Math.ceil(statRow.implicitWidth) + Tokens.padding.small * 2
+        implicitHeight: Math.ceil(statRow.implicitHeight) + Tokens.padding.extraSmall * 2
+        radius: Tokens.rounding.small
+        color: Colours.tPalette.surfaceContainerHighest
+
+        Row {
+            id: statRow
+
+            anchors.centerIn: parent
+            spacing: Tokens.spacing.extraSmall
+
+            StyledRect {
+                visible: stat.showDot
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: 6
+                implicitHeight: 6
+                radius: Tokens.rounding.full
+                color: stat.dotColour
             }
 
-            TextButton {
-                visible: row.confirming
-                text: Tr.tr("End")
-                type: ButtonBase.Filled
-                inactiveColour: Colours.palette.error
-                inactiveOnColour: Colours.palette.onError
-                onClicked: root.endProcess(row.modelData, false)
+            StyledText {
+                text: stat.label
+                font: Tokens.font.label.small
+                color: Colours.palette.onSurfaceVariant
             }
 
-            TextButton {
-                visible: row.confirming
-                text: Tr.tr("Force quit")
-                type: ButtonBase.Tonal
-                inactiveColour: Colours.palette.errorContainer
-                inactiveOnColour: Colours.palette.onErrorContainer
-                onClicked: root.endProcess(row.modelData, true)
+            StyledText {
+                text: stat.value
+                font: Tokens.font.label.builders.small.weight(Font.Medium).build()
+                color: Colours.palette.onSurface
             }
+        }
+    }
+
+    component DetailLine: RowLayout {
+        id: detailLine
+
+        property string label
+        property string value
+        property bool mono
+        property int maxLines: 2
+
+        Layout.fillWidth: true
+        spacing: Tokens.spacing.medium
+
+        StyledText {
+            Layout.preferredWidth: 104
+            Layout.minimumWidth: 104
+            Layout.alignment: Qt.AlignTop
+            text: detailLine.label
+            font: Tokens.font.label.small
+            color: Colours.palette.onSurfaceVariant
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            text: detailLine.value
+            font: detailLine.mono ? Tokens.font.mono.small : Tokens.font.label.small
+            color: Colours.palette.onSurface
+            wrapMode: Text.WrapAnywhere
+            maximumLineCount: detailLine.maxLines
+            elide: Text.ElideRight
         }
     }
 
