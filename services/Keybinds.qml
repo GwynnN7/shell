@@ -45,19 +45,70 @@ Singleton {
     }
     readonly property bool available: root.entries.length > 0
 
-    // Shortcuts the shell itself registers (daemons/Shortcuts.qml) rather than ones that come
-    // from variables.lua, so nothing above knows about them. Offered next to the keybinds in the
-    // key inspector; picking one writes a custom bind, since a custom bind can only run a
-    // command - `hyprctl dispatch global` fires the same global shortcut the shell listens for.
-    readonly property list<var> shellActions: [
-        {
-            id: "shell:clipboard",
-            label: Tr.tr("Clipboard history"),
-            command: "hyprctl dispatch global caelestia:clipboard",
-            // Nothing to open while the history is off, so the shortcut is not offered either
-            enabled: GlobalConfig.launcher.enableClipboard
-        },
-    ]
+    // Shortcuts the shell itself registers (daemons/Shortcuts.qml and the services) that can be
+    // given keys here, whether or not variables.lua has a kb* variable for them. The keys are kept
+    // as custom binds whose command names the shortcut, which services/Hypr.qml binds straight to it.
+    // `kb` is the variable that does the same thing in newer dotfiles: with it there, that is the
+    // one to change. `enabled` leaves out what there is nothing to do with
+    readonly property var shellActions: {
+        const panels = Tr.tr("Panels");
+        const toggles = Tr.tr("Quick toggles");
+        const action = (section, name, label, kb, enabled) => ({
+                    id: `shell:${name}`,
+                    label,
+                    section,
+                    kb: kb ?? "",
+                    command: `hyprctl dispatch global caelestia:${name}`,
+                    enabled: enabled ?? true
+                });
+        return [
+            action(panels, "sidebar", Tr.tr("Sidebar"), "kbShowSidebar"),
+            action(panels, "utilities", Tr.tr("Utilities"), "kbUtilities"),
+            action(panels, "dashboard", Tr.tr("Dashboard"), "kbDashboard"),
+            action(panels, "overview", Tr.tr("Overview"), "kbOverview"),
+            action(panels, "tray", Tr.tr("System tray")),
+            action(panels, "launcher", Tr.tr("Launcher"), "kbLauncher"),
+            action(panels, "session", Tr.tr("Session menu"), "kbSession"),
+            action(panels, "nexus", Tr.tr("Settings"), "kbSettings"),
+            action(panels, "showall", Tr.tr("All panels"), "kbShowPanels"),
+            action(panels, "todoPopout", Tr.tr("To-do"), "kbTodo"),
+            action(panels, "notepadPopout", Tr.tr("Notepad"), "kbNotepad"),
+            // Nothing to open while the history is off
+            action(panels, "clipboard", Tr.tr("Clipboard history"), "kbClipboard", GlobalConfig.launcher.enableClipboard),
+            action(panels, "emoji", Tr.tr("Emoji picker"), "kbEmoji"),
+            action(toggles, "toggleWifi", Tr.tr("Wi-Fi")),
+            action(toggles, "toggleBluetooth", Tr.tr("Bluetooth")),
+            action(toggles, "toggleMic", Tr.tr("Microphone")),
+            action(toggles, "volumeMute", Tr.tr("Sound"), "kbVolumeMute"),
+            action(toggles, "timer", Tr.tr("Timer")),
+            action(toggles, "lock", Tr.tr("Lock"), "kbLock"),
+            action(toggles, "toggleGameMode", Tr.tr("Game mode")),
+            action(toggles, "cycleKeepAwake", Tr.tr("Keep awake")),
+            action(toggles, "floatingWorkspace", Tr.tr("Floating workspace"), "kbFloatingWs"),
+            action(toggles, "floatingAll", Tr.tr("Floating everywhere")),
+            action(toggles, "toggleLiveWallpaper", Tr.tr("Live wallpaper")),
+            action(toggles, "toggleDnd", Tr.tr("Do not disturb"), "kbDoNotDisturb"),
+            action(toggles, "toggleNightLight", Tr.tr("Night light")),
+            action(toggles, "toggleDarkMode", Tr.tr("Dark mode")),
+            action(toggles, "toggleVpn", Tr.tr("VPN"), "", GlobalConfig.utilities.vpn.selectedProvider.length > 0),
+            ...Object.keys(Plugins.actions).map(id => action(Tr.tr("Plugins"), `plugin-${id}`, Plugins.actions[id].name ?? id))
+        ];
+    }
+
+    // The same in the shape of the entries above, so they are shown and changed the same way
+    readonly property var shellEntries: root.shellActions.map(a => {
+        const combos = root.customBinds.filter(b => b.command === a.command).map(b => b.combo);
+        return {
+            id: a.id,
+            label: a.label,
+            section: a.section,
+            prefix: false,
+            defaults: [],
+            combos,
+            overridden: combos.length > 0,
+            offered: combos.length > 0 || (a.enabled && !root.entries.some(e => e.id === a.kb))
+        };
+    }).filter(e => e.offered)
 
     // Arbitrary { combo, command } binds added from the settings page, on top of the fixed kb*
     // ids above - see the customBinds functions in keybinds.js for why they're parsed apart
@@ -69,7 +120,7 @@ Singleton {
     // { NORMALISED COMBO: [ids] } for the shortcuts two binds share, kb* ids and custom
     // pseudo-ids together so either kind can warn about clashing with the other
     readonly property var clashes: Lua.conflicts([...root.entries, ...root.customBinds.map((b, i) => ({
-                    id: `custom:${i}`,
+                    id: root.shellActionFor(b.command)?.id ?? `custom:${i}`,
                     combos: [b.combo]
                 }))])
 
@@ -125,16 +176,17 @@ Singleton {
             const parts = Lua.split(b.combo);
             if (parts.key === "")
                 return;
+            const text = root.shellActionFor(b.command)?.label ?? b.command;
             add(parts.key, {
                 id: `custom:${index}`,
-                label: b.command,
+                label: text,
                 combo: b.combo,
                 mods: parts.mods,
                 mask: Lua.maskOf(parts.mods),
                 key: parts.key,
                 kind: "custom",
                 index,
-                detail: b.command
+                detail: text
             });
         });
 
@@ -144,10 +196,21 @@ Singleton {
     // How many keys carry two binds under the same modifiers, for the keyboard's summary line
     readonly property int conflictCount: Object.keys(root.binds).filter(k => root.keyState(k, -1) === "conflict").length
 
+    // The shell shortcut a custom bind's command fires, or null for any other command
+    function shellActionFor(command: string): var {
+        return root.shellActions.find(a => a.command === command) ?? null;
+    }
+
+    function labelFor(id: string): string {
+        if (id.startsWith("custom:"))
+            return root.customBinds[Number(id.slice(7))]?.command ?? "";
+        return root.shellActions.find(a => a.id === id)?.label ?? Lua.label(id);
+    }
+
     // Which other binds already use this shortcut, as display labels
     function usedBy(id: string, combo: string): list<string> {
         const ids = root.clashes[Lua.normalise(combo)] ?? [];
-        return ids.filter(other => other !== id).map(other => other.startsWith("custom:") ? root.customBinds[Number(other.slice(7))]?.command ?? "" : Lua.label(other));
+        return ids.filter(other => other !== id).map(other => root.labelFor(other));
     }
 
     function addCustomBind(combo: string, command: string): void {
@@ -247,6 +310,16 @@ Singleton {
 
     // Saves the new shortcuts for one keybind. Going back to the defaults removes the override.
     function set(id: string, combos: var): void {
+        const action = root.shellActions.find(a => a.id === id);
+        if (action) {
+            const others = root.customBinds.filter(b => b.command !== action.command);
+            root.write(Lua.withCustomBinds(root.overridesText, [...others, ...combos.filter(c => c !== "").map(combo => ({
+                                combo,
+                                command: action.command
+                            }))]));
+            return;
+        }
+
         const entry = root.entries.find(e => e.id === id);
         if (!entry)
             return;
@@ -256,6 +329,10 @@ Singleton {
     }
 
     function reset(id: string): void {
+        if (id.startsWith("shell:")) {
+            root.set(id, []);
+            return;
+        }
         root.write(Lua.edit(root.overridesText, id, null));
     }
 
@@ -312,7 +389,7 @@ Singleton {
 
     // Gives a keybind that already exists another shortcut, ignoring one it already has
     function addToEntry(id: string, combo: string): void {
-        const entry = root.entries.find(e => e.id === id);
+        const entry = [...root.entries, ...root.shellEntries].find(e => e.id === id);
         if (!entry || entry.combos.some(c => Lua.normalise(c) === Lua.normalise(combo)))
             return;
 

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Caelestia
 import Caelestia.Config
+import Caelestia.I18n
 import Caelestia.Scheme
 import Caelestia.State
 import qs.components.misc
@@ -13,6 +14,10 @@ Scope {
 
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
+
+    function toastToggle(name: string, on: bool, onIcon: string, offIcon: string): void {
+        Toaster.toast(name, on ? Tr.tr("On") : Tr.tr("Off"), on ? onIcon : offIcon, Toast.Info);
+    }
 
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -306,6 +311,136 @@ Scope {
         name: "ocr"
         description: "Run OCR"
         onPressed: ShellState.runRegionTool("ocr", [])
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        // Brings the bar out if it is hidden, and opens the tray up if it is compact
+        name: "tray"
+        description: "Toggle the system tray"
+        onPressed: {
+            if (root.hasFullscreen)
+                return;
+            const screenState = ShellState.forActive();
+            screenState.tray = !screenState.tray;
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "timer"
+        description: "Toggle the timer panel"
+        onPressed: {
+            const screenState = ShellState.forActive();
+            if (screenState.sidebar && screenState.timerPane) {
+                screenState.sidebar = false;
+            } else if (!root.hasFullscreen) {
+                screenState.timerPane = true;
+                screenState.sidebar = true;
+            }
+        }
+    }
+
+    // NOTE(fork): the utilities panel's quick toggles (modules/utilities/cards/Toggles.qml) as shortcuts.
+    // The ones missing here have theirs elsewhere: do not disturb, sound, lock, floating and settings.
+    // With no button in view to show what happened, the ones that do not say so themselves toast it
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleWifi"
+        description: "Toggle Wi-Fi"
+        onPressed: {
+            root.toastToggle(Tr.tr("Wi-Fi"), !Nmcli.wifiEnabled, "wifi", "wifi_off");
+            Nmcli.toggleWifi();
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleBluetooth"
+        description: "Toggle Bluetooth"
+        onPressed: {
+            if (!QuickToggles.isAvailable("bluetooth"))
+                return;
+            root.toastToggle(Tr.tr("Bluetooth"), !QuickToggles.isOn("bluetooth"), "bluetooth", "bluetooth_disabled");
+            QuickToggles.toggle("bluetooth");
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleMic"
+        description: "Toggle the microphone"
+        onPressed: {
+            if (!QuickToggles.isAvailable("mic"))
+                return;
+            root.toastToggle(Tr.tr("Microphone"), !QuickToggles.isOn("mic"), "mic", "mic_off");
+            QuickToggles.toggle("mic");
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleGameMode"
+        description: "Toggle game mode"
+        onPressed: QuickToggles.toggle("game")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "cycleKeepAwake"
+        description: "Keep awake for longer, then off"
+        onPressed: {
+            IdleInhibitor.cycleCaffeine();
+            // TRANSLATORS: %1 = a number of minutes
+            Toaster.toast(Tr.tr("Keep awake"), IdleInhibitor.caffeineActive ? Tr.tr("On for %1 minutes").arg(IdleInhibitor.caffeineRemainingMins) : Tr.tr("Off"), "coffee", Toast.Info);
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleLiveWallpaper"
+        description: "Play or pause the live wallpaper"
+        onPressed: PersistentState.wallpaperPlaying = !PersistentState.wallpaperPlaying
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleNightLight"
+        description: "Toggle night light"
+        onPressed: {
+            if (HyprSunset.available)
+                HyprSunset.toggle();
+            else
+                Toaster.toast(Tr.tr("Night light"), Tr.tr("Needs hyprsunset installed"), "bedtime", Toast.Info);
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleDarkMode"
+        description: "Toggle dark mode"
+        onPressed: QuickToggles.toggle("darkMode")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleVpn"
+        description: "Toggle the VPN"
+        onPressed: {
+            if (QuickToggles.isAvailable("vpn"))
+                QuickToggles.toggle("vpn");
+        }
     }
 
     // NOTE(fork): one for each action a plugin adds, for its keybind (see services/Hypr.qml) or for

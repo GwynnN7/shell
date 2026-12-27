@@ -21,7 +21,10 @@ StyledRect {
     readonly property int spacing: Config.bar.tray.background ? Tokens.spacing.medium : Tokens.spacing.extraSmall
     readonly property bool compact: Config.bar.tray.compact
 
-    property bool expanded
+    // Opened by the pointer, and by the shortcut
+    property bool hovered
+    property bool pinned
+    readonly property bool expanded: hovered || pinned
 
     readonly property real nonAnimWidth: {
         if (!compact)

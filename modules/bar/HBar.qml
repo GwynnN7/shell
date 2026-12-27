@@ -68,13 +68,14 @@ RowLayout {
     }
 
     function closeTray(): void {
+        root.screenState.tray = false;
         if (!Config.bar.tray.compact)
             return;
 
         for (let i = 0; i < repeater.count; i++) {
             const tray = (repeater.itemAt(i) as EntryWrapper)?.item as HTray;
             if (tray)
-                tray.expanded = false;
+                tray.hovered = false;
         }
     }
 
@@ -108,7 +109,7 @@ RowLayout {
             // Compact tray: hovering the collapsed chevron (or its own chevron while expanded) toggles it open
             if (Config.bar.tray.compact && !(tray.expanded && !tray.expandIcon.contains(mapToItem(tray.expandIcon, x, tray.height / 2)))) {
                 popouts.hasCurrent = false;
-                tray.expanded = true;
+                tray.hovered = true;
                 return;
             }
 
@@ -235,6 +236,7 @@ RowLayout {
                         id: tray
 
                         objectName: "taskbarTray"
+                        pinned: root.screenState.tray
                     }
                 }
             }

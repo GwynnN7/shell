@@ -61,13 +61,14 @@ ColumnLayout {
     }
 
     function closeTray(): void {
+        root.screenState.tray = false;
         if (!Config.bar.tray.compact)
             return;
 
         for (let i = 0; i < repeater.count; i++) {
             const tray = (repeater.itemAt(i) as EntryWrapper)?.item as Tray;
             if (tray)
-                tray.expanded = false;
+                tray.hovered = false;
         }
     }
 
@@ -107,7 +108,7 @@ ColumnLayout {
                 }
             } else {
                 popouts.hasCurrent = false;
-                tray.expanded = true;
+                tray.hovered = true;
             }
         } else if (id === "activeWindow" && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
             popouts.currentName = id.toLowerCase();
@@ -218,6 +219,7 @@ ColumnLayout {
                         id: tray
 
                         objectName: "taskbarTray"
+                        pinned: root.screenState.tray
                     }
                 }
             }
