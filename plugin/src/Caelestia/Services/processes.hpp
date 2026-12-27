@@ -35,6 +35,7 @@ public:
     [[nodiscard]] bool hasVram() const;
 
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE [[nodiscard]] QVariantMap details(int pid) const;
 
 signals:
     void processesChanged();

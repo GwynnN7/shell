@@ -6,6 +6,7 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <pwd.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -50,6 +51,55 @@ constexpr double k_tib = 1024.0 * 1024.0 * 1024.0 * 1024.0;
 [[nodiscard]] uid_t ownUid() {
     static const uid_t k_uid = ::getuid();
     return k_uid;
+}
+
+[[nodiscard]] double clockTicksPerSecond() {
+    static const double k_ticks = [] {
+        const long v = ::sysconf(_SC_CLK_TCK);
+        return v > 0 ? static_cast<double>(v) : 100.0;
+    }();
+    return k_ticks;
+}
+
+[[nodiscard]] std::string readSymlinkTarget(const char* path) {
+    std::array<char, 4096> buf{};
+    const ssize_t len = ::readlink(path, buf.data(), buf.size() - 1);
+    if (len <= 0) {
+        return {};
+    }
+    return { buf.data(), static_cast<std::size_t>(len) };
+}
+
+[[nodiscard]] QString userNameForUid(uid_t uid) {
+    long bufSize = ::sysconf(_SC_GETPW_R_SIZE_MAX);
+    if (bufSize <= 0) {
+        bufSize = 16384;
+    }
+    std::vector<char> buf(static_cast<std::size_t>(bufSize));
+    passwd pwd{};
+    passwd* result = nullptr;
+    if (::getpwuid_r(uid, &pwd, buf.data(), buf.size(), &result) == 0 && result && result->pw_name) {
+        return QString::fromUtf8(result->pw_name);
+    }
+    return QString::number(uid);
+}
+
+[[nodiscard]] int countOpenFds(int pid) {
+    const std::string fdDirPath = "/proc/" + std::to_string(pid) + "/fd";
+    DIR* const dir = ::opendir(fdDirPath.c_str());
+    if (!dir) {
+        return -1;
+    }
+    int count = 0;
+    while (const dirent* const entry = ::readdir(dir)) {
+        if (entry->d_name[0] == '.' &&
+            (entry->d_name[1] == '\0' || (entry->d_name[1] == '.' && entry->d_name[2] == '\0'))) {
+            continue;
+        }
+        ++count;
+    }
+    ::closedir(dir);
+    return count;
 }
 
 [[nodiscard]] std::optional<std::string> readFileBytes(const char* path) {
@@ -937,6 +987,122 @@ void Processes::refresh() {
     scheduleScan(true);
 }
 
+QVariantMap Processes::details(int pid) const {
+    if (pid <= 0) {
+        return {};
+    }
+    const std::string procDir = "/proc/" + std::to_string(pid);
+    const auto statData = readFileBytes((procDir + "/stat").c_str());
+    if (!statData.has_value()) {
+        return {};
+    }
+
+    const std::string_view statView(*statData);
+    const std::size_t openParen = statView.find('(');
+    const std::size_t closeParen = statView.rfind(')');
+    if (openParen == std::string_view::npos || closeParen == std::string_view::npos || closeParen <= openParen ||
+        closeParen + 2 >= statView.size()) {
+        return {};
+    }
+
+    std::string name(statView.substr(openParen + 1, closeParen - openParen - 1));
+    const auto fields = splitWhitespace(statView.substr(closeParen + 2));
+    if (fields.size() <= 19) {
+        return {};
+    }
+
+    const std::string_view stateChar = fields[0];
+    const auto ppid = parseIntPrefix(fields[1]);
+    const auto niceVal = parseIntPrefix(fields[16]);
+    const auto threads = parseIntPrefix(fields[17]);
+    const auto startTime = parseUint64Exact(fields[19]);
+
+    std::vector<std::string_view> args;
+    std::string fullCommand;
+    if (const auto cmdData = readFileBytes((procDir + "/cmdline").c_str())) {
+        std::string_view rest(*cmdData);
+        while (!rest.empty()) {
+            const std::size_t nul = rest.find('\0');
+            const std::string_view part = nul == std::string_view::npos ? rest : rest.substr(0, nul);
+            if (!part.empty()) {
+                args.push_back(part);
+            }
+            if (nul == std::string_view::npos) {
+                break;
+            }
+            rest = rest.substr(nul + 1);
+        }
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            if (i > 0) {
+                fullCommand.push_back(' ');
+            }
+            fullCommand.append(args[i]);
+        }
+    }
+    if (fullCommand.empty()) {
+        fullCommand = name;
+    }
+
+    if (name.size() >= 15 && !args.empty()) {
+        std::string_view first = args[0];
+        const std::size_t space = first.find(' ');
+        if (space != std::string_view::npos) {
+            first = first.substr(0, space);
+        }
+        const std::size_t slash = first.rfind('/');
+        const std::string_view exeName = slash == std::string_view::npos ? first : first.substr(slash + 1);
+        if (exeName.starts_with(name)) {
+            name = std::string(exeName);
+        }
+    }
+
+    QVariantMap out;
+    out.insert(u"pid"_s, pid);
+    out.insert(u"name"_s, QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())));
+    out.insert(u"command"_s, QString::fromUtf8(fullCommand.data(), static_cast<qsizetype>(fullCommand.size())));
+    out.insert(u"state"_s, QString::fromLatin1(stateChar.data(), static_cast<qsizetype>(stateChar.size())));
+    if (ppid.has_value()) {
+        out.insert(u"ppid"_s, *ppid);
+    }
+    if (niceVal.has_value()) {
+        out.insert(u"nice"_s, *niceVal);
+    }
+    if (threads.has_value()) {
+        out.insert(u"threads"_s, *threads);
+    }
+
+    if (const std::string exe = readSymlinkTarget((procDir + "/exe").c_str()); !exe.empty()) {
+        out.insert(u"exe"_s, QString::fromUtf8(exe.data(), static_cast<qsizetype>(exe.size())));
+    }
+    if (const std::string cwd = readSymlinkTarget((procDir + "/cwd").c_str()); !cwd.empty()) {
+        out.insert(u"cwd"_s, QString::fromUtf8(cwd.data(), static_cast<qsizetype>(cwd.size())));
+    }
+
+    struct stat st{};
+    if (::stat(procDir.c_str(), &st) == 0) {
+        out.insert(u"user"_s, userNameForUid(st.st_uid));
+    }
+
+    if (startTime.has_value()) {
+        if (const auto uptimeData = readFileBytes("/proc/uptime")) {
+            const auto parts = splitWhitespace(*uptimeData);
+            if (!parts.empty()) {
+                if (const auto sysUptime = parseDoubleExact(parts[0])) {
+                    const double startedSec = static_cast<double>(*startTime) / clockTicksPerSecond();
+                    out.insert(u"uptimeSeconds"_s, std::max(0.0, *sysUptime - startedSec));
+                }
+            }
+        }
+    }
+
+    const int fds = countOpenFds(pid);
+    if (fds >= 0) {
+        out.insert(u"fdCount"_s, fds);
+    }
+
+    return out;
+}
+
 void Processes::start() {
     m_running = true;
     m_warmedUp = false;
@@ -1250,6 +1416,7 @@ Processes::SnapshotResult Processes::takeSnapshot(SnapshotState state, int gener
     for (const auto& proc : rows) {
         QVariantMap map;
         map.insert(u"pid"_s, proc.pid);
+        map.insert(u"ppid"_s, proc.ppid);
         map.insert(u"name"_s, QString::fromUtf8(proc.name.data(), static_cast<qsizetype>(proc.name.size())));
         map.insert(u"command"_s, proc.command);
         map.insert(u"kernel"_s, proc.kernel);
