@@ -15,11 +15,23 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property var plugin: PluginCatalog.find(PluginCatalog.selected) ?? PluginCatalog.plugins[0]
+    readonly property var found: PluginCatalog.find(PluginCatalog.selected)
+    // One added from a link is gone from the list once it is removed, so the page keeps what it was
+    // showing while it closes, rather than turning into another plugin's
+    property var last: PluginCatalog.plugins[0]
+    readonly property var plugin: found ?? last
     readonly property bool installed: PluginCatalog.installed(plugin.id)
     readonly property string progress: PluginCatalog.progress(plugin.id)
     readonly property color tint: plugin.tint
 
+    Component.onCompleted: if (found)
+        last = found
+    onFoundChanged: {
+        if (found)
+            last = found;
+        else if (last?.id === PluginCatalog.selected)
+            nState.closeSubPage();
+    }
 
     title: plugin.name
     isSubPage: true
@@ -114,7 +126,7 @@ PageBase {
                     TextButton {
                         text: root.progress || (root.installed ? Tr.tr("Remove") : Tr.tr("Install"))
                         type: root.installed || root.progress ? TextButton.Tonal : TextButton.Filled
-                        disabled: root.progress !== "" || !PluginCatalog.available(root.plugin.id)
+                        disabled: root.progress !== "" || !root.found || !PluginCatalog.available(root.plugin.id)
                         onClicked: PluginCatalog.setInstalled(root.plugin.id, !root.installed)
                     }
                 }
@@ -163,6 +175,60 @@ PageBase {
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Where one that is not from the store came from
+        ConnectedRect {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            visible: root.plugin.external
+            first: true
+            last: true
+            implicitHeight: source.implicitHeight + Tokens.padding.large * 2
+
+            RowLayout {
+                id: source
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: Tokens.padding.large
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                spacing: Tokens.spacing.large
+
+                MaterialIcon {
+                    text: "link"
+                    color: Colours.palette.error
+                    fontStyle: Tokens.font.icon.large
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: Tr.tr("Added from a link, and not checked by novae")
+                        font: Tokens.font.body.small
+                        wrapMode: Text.Wrap
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: root.plugin.sourceUrl ? `${root.plugin.sourceUrl} · ${root.plugin.sourceCommit.slice(0, 7)}` : Tr.tr("Where it came from is not known any more, so it cannot be updated")
+                        color: Colours.palette.outline
+                        font: Tokens.font.label.small
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+
+                TextButton {
+                    visible: root.plugin.sourceUrl !== ""
+                    text: Tr.tr("View code")
+                    type: TextButton.Tonal
+                    onClicked: Qt.openUrlExternally(root.plugin.sourceUrl)
                 }
             }
         }

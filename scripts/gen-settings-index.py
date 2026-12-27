@@ -105,6 +105,9 @@ MANUAL_ENTRIES: dict[str, list[tuple[str, str, str, str]]] = {
         ("", "Desktop widget position", "Drag the desktop widgets and app icons to a corner", "wallpaper icons corner"),
         ("", "Reset layout", "Put every panel back where it started", "default restore"),
     ],
+    "PluginsPage": [
+        ("", "Add from a link", "Install a plugin from anyone's git repository", "external url github custom third party plugin"),
+    ],
     "KeybindsPage": [
         ("", "Keyboard shortcuts", "View and change the Hyprland keybinds", "keybind hotkey shortcut binding hypr"),
     ],

@@ -11,7 +11,8 @@ import qs.utils
 
 // NOTE(fork): the plugins that live outside the shell, in novae-dots/plugins. Each is a folder with a
 // plugin.json saying what it is and which of its files go where; scripts/caelestia-plugins.py fetches,
-// installs and removes them, and this keeps the result and starts what is installed.
+// installs and removes them, and this keeps the result and starts what is installed. One can also be
+// added from anybody else's repository, and is then only updated from there.
 //
 // Nothing in the shell knows a plugin by name, beyond where to put what it had before it moved out.
 // The places one can add to are slots: some hold an item that is drawn there
@@ -35,7 +36,13 @@ Singleton {
     property bool settled
     property string errorText
 
-    // The job running now, and the ones after it: [action, id]
+    // What is in the repository somebody asked to add from (see probe()), as manifests with a `source`,
+    // and `taken` when the name cannot be used
+    property var found: []
+    property string probeError
+    readonly property bool probing: [job, ...queue].some(j => j?.[0] === "probe")
+
+    // The job running now, and the ones after it: [action, id, ...anything else it is given]
     property var job: null
     property var queue: []
     // Plugins just installed, whose service is still to be asked to set itself up
@@ -108,8 +115,11 @@ Singleton {
 
     function hasUpdate(id: string): bool {
         const mine = installedOne(id);
-        const theirs = catalog.find(p => p.id === id);
-        return !!mine && !mine.local && !!theirs && theirs.rev !== mine.rev;
+        if (!mine || mine.local)
+            return false;
+        // One from elsewhere is only ever updated from there, even if the store gets one of that name
+        const latest = mine.source ? mine.latest : catalog.find(p => p.id === id)?.rev;
+        return !!latest && latest !== mine.rev;
     }
 
     // Whether this shell is new enough for it
@@ -224,6 +234,26 @@ Singleton {
         enqueue("install", id);
     }
 
+    // Downloads someone's repository to see what is in it, without installing or running any of it
+    function probe(url: string): void {
+        found = [];
+        probeError = "";
+        if (url.trim())
+            enqueue("probe", url.trim());
+    }
+
+    function forgetFound(): void {
+        found = [];
+        probeError = "";
+    }
+
+    // Installs one of those, as it was when it was shown
+    function add(plugin: var): void {
+        toSetUp[plugin.id] = true;
+        fresh[plugin.id] = true;
+        enqueue("add", plugin.id, [plugin.source.url, plugin.source.commit]);
+    }
+
     function update(id: string): void {
         enqueue("install", id);
     }
@@ -243,10 +273,10 @@ Singleton {
             enqueue("remove", id);
     }
 
-    function enqueue(action: string, id: string): void {
+    function enqueue(action: string, id: string, extra: var): void {
         if ([job, ...queue].some(j => j?.[0] === action && j?.[1] === id))
             return;
-        queue = [...queue, [action, id]];
+        queue = [...queue, [action, id, ...(extra ?? [])]];
         next();
     }
 
@@ -284,16 +314,29 @@ Singleton {
 
         settled = true;
 
-        const name = text(find(id)?.name ?? id);
+        // Shown where the address was typed. It is not the store that could not be reached
+        if (action === "probe") {
+            found = result?.found ?? [];
+            probeError = errorText;
+            errorText = "";
+            job = null;
+            next();
+            return;
+        }
+
+        const name = text((find(id) ?? found.find(p => p.id === id))?.name ?? id);
         if (errorText) {
             delete toSetUp[id];
             delete fresh[id];
             console.warn(lc, `${action} ${id}: ${errorText}`);
             if (id)
                 Toaster.toast(action === "remove" ? Tr.tr("%1 not removed").arg(name) : Tr.tr("%1 not installed").arg(name), errorText, "error", Toast.Error);
+            // Said in the toast, and nothing to do with the store either
+            if (action === "add")
+                errorText = "";
         } else if (action === "remove") {
             Toaster.toast(Tr.tr("%1 removed").arg(name), Tr.tr("Its settings are kept for next time"), "extension_off", Toast.Info);
-        } else if (action === "install" && typeof services[id]?.setUp !== "function") {
+        } else if ((action === "install" || action === "add") && typeof services[id]?.setUp !== "function") {
             Toaster.toast(Tr.tr("%1 installed").arg(name), "", find(id)?.icon ?? "extension", Toast.Success);
         }
 

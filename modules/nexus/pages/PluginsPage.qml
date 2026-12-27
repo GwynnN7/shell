@@ -259,6 +259,15 @@ PageBase {
             icon: "celebration"
             text: Tr.tr("You've installed everything here.")
         }
+
+        SectionHeader {
+            text: Tr.tr("Add from a link")
+        }
+
+        AddFromLink {
+            Layout.fillWidth: true
+            onOpened: id => root.open(id)
+        }
     }
 
     component FestiveTile: Rectangle {

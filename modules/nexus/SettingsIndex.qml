@@ -3324,6 +3324,15 @@ QtObject {
         },
 
         {
+            page: "plugins",
+            path: [],
+            title: Tr.tr("Plugins"),
+            label: Tr.tr("Add from a link"),
+            subtext: Tr.tr("Install a plugin from anyone's git repository"),
+            keywords: "external url github custom third party plugin"
+        },
+
+        {
             page: "about",
             path: [],
             title: Tr.tr("About"),

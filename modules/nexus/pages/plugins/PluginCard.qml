@@ -164,6 +164,10 @@ ConnectedRect {
                         return Tr.tr("Local copy");
                     if (!Plugins.supported(root.plugin.id))
                         return Tr.tr("Needs a newer shell");
+                    // Its author is only what it says itself, so where it came from is shown instead
+                    if (root.plugin.external)
+                        // TRANSLATORS: %1 = the address a plugin was added from, such as github.com/name/repository
+                        return root.plugin.sourceUrl ? Tr.tr("From %1").arg(root.plugin.sourceUrl.replace("https://", "")) : Tr.tr("Not from the store");
                     // TRANSLATORS: %1 = who made a plugin
                     return root.plugin.author ? Tr.tr("By %1").arg(root.plugin.author) : "";
                 }

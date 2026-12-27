@@ -4,8 +4,8 @@ import Quickshell
 import Caelestia.I18n
 import qs.services
 
-// NOTE(fork): every plugin Nexus -> Plugins offers, which are the ones in novae-dots/plugins and any in
-// the local folder. Installing one downloads it (services/Plugins.qml), and its settings are kept when
+// NOTE(fork): every plugin Nexus -> Plugins offers, which are the ones in novae-dots/plugins, any added
+// from somebody else's repository and any in the local folder. Installing one downloads it (services/Plugins.qml), and its settings are kept when
 // it is removed. Nothing here has to know about a new one.
 Singleton {
     id: root
@@ -50,15 +50,26 @@ Singleton {
                 id: p.id,
                 name: Plugins.text(p.name),
                 icon: p.icon,
-                category: categories.some(c => c.id === p.category) ? p.category : "tools",
+                category: categoryOf(p),
                 tint: p.tint ?? "#90caf9",
                 summary: Plugins.text(p.summary),
                 description: Plugins.text(p.description),
                 features: (p.features ?? []).map(f => Plugins.text(f)),
                 usage: Plugins.text(p.usage ?? ""),
                 author: p.author ?? "",
-                local: p.local ?? false
+                local: p.local ?? false,
+                // Where it was added from, for one that is not from the store
+                sourceUrl: p.source?.url ?? "",
+                sourceCommit: p.source?.commit ?? "",
+                external: !!p.source
             }))
+
+    // The banner is for the store's own, so a festive one from elsewhere is listed with the rest
+    function categoryOf(plugin: var): string {
+        if (plugin.source && plugin.category === "festive")
+            return "fun";
+        return categories.some(c => c.id === plugin.category && c.id !== "all") ? plugin.category : "tools";
+    }
 
     function find(id: string): var {
         return plugins.find(p => p.id === id) ?? null;
