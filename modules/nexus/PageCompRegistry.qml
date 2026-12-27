@@ -21,6 +21,7 @@ import qs.modules.nexus.pages.plugins
 import qs.modules.nexus.pages.services
 import qs.modules.nexus.pages.updates
 import qs.modules.nexus.pages.wallandstyle
+import qs.modules.nexus.pages.windowrules
 import qs.modules.nexus.pages.panels.taskbar
 
 QtObject {
@@ -210,6 +211,20 @@ QtObject {
                 }
                 Component {
                     AppInfo {}
+                }
+            }
+        },
+        Component {
+            // NOTE(fork): Window rules
+            StackPage {
+                Component {
+                    WindowRulesPage {}
+                }
+                Component {
+                    AddWindowRulePage {}
+                }
+                Component {
+                    WindowRulePage {}
                 }
             }
         },

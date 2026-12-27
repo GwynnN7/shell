@@ -81,6 +81,7 @@ are grouped by area below.
 | **Customisable control centre** | Choose, order and resize the utilities cards in a live preview, and drag hidden toggles back out of the tray | *Nexus → Panels → Utilities* | [▶](https://cykler.dev/caelestia/demos/control-centre) |
 | **Dashboard grid** | Lay out the dashboard's home page as a grid of resizable cards, quick toggles, sliders and widgets, edited in place, with tiles that reshape to their content | Hold a tile on the dashboard | [▶](https://cykler.dev/caelestia/demos/dashboard-layout) |
 | **Session menu** | A dial that opens out of the power button over a blurred desktop: point, drag or use the keys to lock, log out, sleep, hibernate, reboot or shut down, with the actions and their order up to you | Power button, *Nexus → Panels → Session menu* | [▶](https://cykler.dev/caelestia/demos/session-menu) |
+| **Window rules** | Set how each app's windows open: floating or tiled, size, position, workspace, screen, opacity and more | *Nexus → Window rules* | - |
 | **Hot corners** | Give each screen corner its own action | *Nexus → Panels → Hot corners* | [▶](https://cykler.dev/caelestia/demos/hot-corners) |
 
 ### Screenshots

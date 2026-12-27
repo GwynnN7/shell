@@ -11,10 +11,16 @@ Item {
     property int lastPageIdx
     property int animOff
     property Item currentItem
+    // NOTE(fork): counts the loads, so a page that is still being made when the next one is asked
+    // for is thrown away once it is done. It used to be left behind under the one after it, which
+    // happened when the settings were opened straight on a page
+    property int loadCount
 
     function loadPage(idx: int): void {
         if (currentItem)
             currentItem.destroy();
+        currentItem = null;
+        const load = ++loadCount;
 
         const comp = PageCompRegistry.compFor(idx);
         const incubator = comp.incubateObject(container, {
@@ -22,6 +28,10 @@ Item {
         });
 
         const attach = () => {
+            if (load !== root.loadCount) {
+                incubator.object.destroy();
+                return;
+            }
             incubator.object.anchors.fill = container;
             currentItem = incubator.object;
         };

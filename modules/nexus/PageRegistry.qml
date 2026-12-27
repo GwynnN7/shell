@@ -75,6 +75,15 @@ QtObject {
             category: "shell"
         },
         {
+            // NOTE(fork): how each app's windows open
+            key: "windowrules",
+            label: Tr.tr("Window rules"),
+            icon: "select_window",
+            description: Tr.tr("How each app's windows open"),
+            category: "shell",
+            keywords: "windowrule float floating tile size position special workspace opacity pin"
+        },
+        {
             key: "services",
             label: Tr.tr("Services"),
             icon: "build",

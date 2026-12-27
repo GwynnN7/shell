@@ -30,6 +30,8 @@ QtObject {
     property string selectedWallpaperCategory
     property BluetoothDevice selectedBtDevice
     property DesktopEntry selectedApp
+    // NOTE(fork): the id of the window rule being changed
+    property string selectedWindowRule
     property int editingVpnIndex: -1
     property string selectedNetworkSsid
     property string selectedEthernetInterface
