@@ -54,12 +54,14 @@ Singleton {
             title: Tr.tr("Nexus — %1").arg(PageRegistry.pages[nexus.nState.currentPageIdx]?.label ?? "")
 
             Component.onCompleted: {
+                const moved = PageRegistry.moved[startPage];
+                const subPages = startSubPages.length > 0 ? startSubPages : moved?.path ?? [];
                 if (startPage)
-                    nexus.nState.currentPageIdx = Math.max(0, PageRegistry.indexOfKey(startPage));
+                    nexus.nState.currentPageIdx = Math.max(0, PageRegistry.indexOfKey(moved?.page ?? startPage));
                 // The page may already be built by now, so it is rebuilt to take the sub-pages in,
                 // the way a settings search result on the open page is
-                if (startSubPages.length > 0) {
-                    nexus.nState.subPageIdxStack = [...startSubPages];
+                if (subPages.length > 0) {
+                    nexus.nState.subPageIdxStack = [...subPages];
                     nexus.nState.reloadPage();
                 }
             }

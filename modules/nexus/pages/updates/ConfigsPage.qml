@@ -20,6 +20,7 @@ PageBase {
     property string pendingImport: ""
 
     title: Tr.tr("Configs")
+    isSubPage: true
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter

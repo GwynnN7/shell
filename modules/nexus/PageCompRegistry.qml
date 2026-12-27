@@ -19,7 +19,9 @@ import qs.modules.nexus.pages.network
 import qs.modules.nexus.pages.panels
 import qs.modules.nexus.pages.plugins
 import qs.modules.nexus.pages.services
+import qs.modules.nexus.pages.updates
 import qs.modules.nexus.pages.wallandstyle
+import qs.modules.nexus.pages.windowrules
 import qs.modules.nexus.pages.panels.taskbar
 
 QtObject {
@@ -213,6 +215,20 @@ QtObject {
             }
         },
         Component {
+            // NOTE(fork): Window rules
+            StackPage {
+                Component {
+                    WindowRulesPage {}
+                }
+                Component {
+                    AddWindowRulePage {}
+                }
+                Component {
+                    WindowRulePage {}
+                }
+            }
+        },
+        Component {
             // Services
             StackPage {
                 Component {
@@ -343,11 +359,7 @@ QtObject {
                 Component {
                     UpdatesPage {}
                 }
-            }
-        },
-        Component {
-            // Config export and import
-            StackPage {
+                // Config export and import
                 Component {
                     ConfigsPage {}
                 }

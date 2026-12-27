@@ -81,6 +81,9 @@ Singleton {
     property var failures: ({})
 
     readonly property bool busy: job !== null
+    // Whether the repository is being asked for newer versions, and the installed ones it has one of
+    readonly property bool checking: [job, ...queue].some(j => j?.[0] === "refresh")
+    readonly property var outdated: installed.filter(p => hasUpdate(p.id))
     readonly property var running: installed.filter(p => p.api <= root.api)
     // Everything there is to show, installed or not
     readonly property var known: [...installed, ...catalog.filter(c => !installed.some(p => p.id === c.id))]

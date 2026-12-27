@@ -208,7 +208,7 @@ PageBase {
             last: true
             label: Tr.tr("Animation speed")
             subtext: Tr.tr("How long the shell's own animations take, as a multiple of the usual; lower is quicker")
-            value: Config.appearance.anim.durations.scale
+            value: GlobalConfig.appearance.anim.durations.scale
             from: 0.1
             to: 2
             stepSize: 0.05

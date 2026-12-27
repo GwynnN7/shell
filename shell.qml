@@ -67,8 +67,10 @@ ShellRoot {
             VPN;
     }
 
+    // NOTE(fork): only when the system has no copy of its own. A second version of the family numbers
+    // its glyphs differently, and text laid out before this loads would be drawn with the wrong ones
     FontLoader {
-        source: Quickshell.shellPath("assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf")
+        source: Qt.fontFamilies().includes("Google Sans Flex") ? "" : Quickshell.shellPath("assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf")
     }
 
     Binding {
@@ -106,12 +108,12 @@ ShellRoot {
     // Both sit behind the same switch, so with lock.enabled off there is no lock screen to show
     // and none to edit
     Loader {
-        active: Config.lock.enabled
+        active: GlobalConfig.lock.enabled
         sourceComponent: Lock {}
     }
     // NOTE(fork): the lock screen layout editor, opened from Nexus
     Loader {
-        active: Config.lock.enabled
+        active: GlobalConfig.lock.enabled
         sourceComponent: LockEditor {}
     }
 

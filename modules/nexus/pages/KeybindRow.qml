@@ -22,6 +22,9 @@ ConnectedRect {
     // One icon per section, the same leading-icon treatment every other settings row already
     // has (see RowButton) - Keybinds was the one page that never got it
     readonly property var sectionIcons: ({
+            [Tr.tr("Panels")]: "dock_to_right",
+            [Tr.tr("Quick toggles")]: "toggle_on",
+            [Tr.tr("Plugins")]: "extension",
             "Workspaces": "workspaces",
             "Window Group": "select_window",
             "Window Actions": "fullscreen",

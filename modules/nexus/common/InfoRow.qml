@@ -16,6 +16,8 @@ ConnectedRect {
     property alias value: value.text
     property string icon
     property color iconColour: Colours.palette.onSurfaceVariant
+    property string trailingIcon
+    property color trailingIconColour: Colours.palette.onSurfaceVariant
     property Component leadingComponent: icon ? iconComp : null
 
     searchLabel: root.label
@@ -77,6 +79,13 @@ ConnectedRect {
             color: Colours.palette.onSurfaceVariant
             font: Tokens.font.body.small
             elide: Text.ElideRight
+        }
+
+        MaterialIcon {
+            visible: root.trailingIcon
+            text: root.trailingIcon
+            color: root.trailingIconColour
+            fontStyle: Tokens.font.icon.small
         }
     }
 }

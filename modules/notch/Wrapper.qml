@@ -442,7 +442,7 @@ Item {
     // Hyprland sends nothing while a floating window is dragged or resized, so its position is
     // only known again on the next window event - polled lightly while it could matter
     Timer {
-        running: Config.notch.enabled && root.emptyWorkspace && (root.monitor?.activeWorkspace?.toplevels?.values.length ?? 0) > 0
+        running: root.notchEnabled && root.emptyWorkspace && (root.monitor?.activeWorkspace?.toplevels?.values.length ?? 0) > 0
         interval: 1000
         repeat: true
         onTriggered: Hyprland.refreshToplevels()
@@ -459,7 +459,7 @@ Item {
     // as long as it is held), so it is only held this way on mains power. On battery the pill's own placeholder
     // pattern covers the first moments, and the analyser starts when a pill with a visualiser actually appears.
     ServiceRef {
-        service: Config.notch.enabled && root.playing && (!PowerSaving.onBattery || GlobalConfig.general.battery.powerManagement.notchVisualiserOnBattery) && !PowerSaving.pauseVisualisers && PowerSaving.animations ? Audio.cava : null
+        service: root.notchEnabled && root.playing && (!PowerSaving.onBattery || GlobalConfig.general.battery.powerManagement.notchVisualiserOnBattery) && !PowerSaving.pauseVisualisers && PowerSaving.animations ? Audio.cava : null
     }
 
     Behavior on rotation {
@@ -491,7 +491,7 @@ Item {
         // reveal is what sizes the pill for the whole of it, not just while the pointer is over it
         // NOTE(fork): nor while it is hidden or on its way in: the content reloads as it comes back,
         // and the width growing back while it slid in carried it sideways as it landed
-        enabled: !root.morphing && root.offsetScale < 0.001 && !(Config.notch.compact && (root.pillHovered || (content.item?.trackProg ?? 0) > 0))
+        enabled: !root.morphing && root.offsetScale < 0.001 && !(root.Config.notch.compact && (root.pillHovered || (content.item?.trackProg ?? 0) > 0))
 
         Anim {}
     }

@@ -32,7 +32,7 @@ ColumnLayout {
     readonly property var groups: {
         const q = search.text.trim().toLowerCase();
         const sections = new Map();
-        for (const e of Keybinds.entries) {
+        for (const e of [...Keybinds.entries, ...Keybinds.shellEntries]) {
             if (q && !`${e.label} ${e.combos.map(c => Keybinds.pretty(c)).join(" ")}`.toLowerCase().includes(q))
                 continue;
             if (!sections.has(e.section))
@@ -141,14 +141,18 @@ ColumnLayout {
 
         Repeater {
             model: ScriptModel {
-                values: Keybinds.customBinds
+                // The ones for the shell's own shortcuts have rows of their own above
+                values: Keybinds.customBinds.map((b, at) => ({
+                            combo: b.combo,
+                            command: b.command,
+                            at
+                        })).filter(b => !Keybinds.shellActionFor(b.command))
             }
 
             CustomKeybindRow {
-                // index is filled in directly since this already declares its own
-                // "required property int index"
                 required property var modelData
 
+                bindIndex: modelData.at
                 combo: modelData.combo
                 command: modelData.command
             }

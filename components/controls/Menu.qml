@@ -34,12 +34,22 @@ MouseArea {
     // on the other side instead rather than clipping off-screen.
     readonly property bool preferAbove: thisSideY === Menu.Bottom
     readonly property real itemTopY: {
-        watcher.transform;
-        return attachTo.mapToItem(parent, 0, 0).y;
+        if (!expanded && opacity === 0)
+            return 0;
+        const p = parent;
+        if (!p || !attachTo)
+            return 0;
+        CUtils.dependency(watcher.transform);
+        return attachTo.mapToItem(p, 0, 0).y;
     }
     readonly property real itemBottomY: {
-        watcher.transform;
-        return attachTo.mapToItem(parent, 0, attachTo.height).y;
+        if (!expanded && opacity === 0)
+            return 0;
+        const p = parent;
+        if (!p || !attachTo)
+            return 0;
+        CUtils.dependency(watcher.transform);
+        return attachTo.mapToItem(p, 0, attachTo.height).y;
     }
     readonly property real spaceAbove: itemTopY
     readonly property real spaceBelow: (parent?.height ?? 0) - itemBottomY

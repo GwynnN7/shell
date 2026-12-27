@@ -125,12 +125,9 @@ StyledWindow {
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     // The session menu goes over everything, a fullscreen window included
     WlrLayershell.layer: sessionMenu.opened || sessionMenu.visible || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
-    // The sidebar's library tab has a search field, its to-do tab has add-task and scheduling
-    // fields, its notepad tab is a text editor and its AI chat tab has a composer, so it takes
-    // the keyboard while any is up. So
-    // does the timer panel, which has a field whether or not a tab is up behind it, and an empty
-    // notification dock, where space starts the dino game
-    WlrLayershell.keyboardFocus: sessionMenu.opened ? WlrKeyboardFocus.Exclusive : screenState.launcher || (screenState.dashboard && screenState.processList) || (screenState.sidebar && (screenState.notifPopoutTabKey !== "notifications" || screenState.timerPane || screenState.dinoGame || Notifs.list.length === 0)) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // The sidebar takes the keyboard for the fields in its tabs, the game in its empty
+    // notification dock, and Alt+Left and Alt+Right to move between the tabs
+    WlrLayershell.keyboardFocus: sessionMenu.opened ? WlrKeyboardFocus.Exclusive : screenState.launcher || (screenState.dashboard && screenState.processList) || screenState.sidebar ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: sessionMenu.opened ? null : hasFullscreen ? emptyRegion : regions
 
@@ -239,7 +236,7 @@ StyledWindow {
     StyledRect {
         anchors.fill: parent
         visible: authBg.hosting
-        color: Qt.alpha("black", 0.45 * NotchIsland.authProg)
+        color: Qt.alpha("black", 0.45 * Math.max(0, NotchIsland.authProg))
     }
 
     // NOTE(fork): plugins that hang something off the frame, inside the bar and the border. Drawn here,

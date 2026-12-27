@@ -15,6 +15,9 @@ PersistentProperties {
     property bool utilities
     property bool sidebar
     property bool overview
+    // NOTE(fork): the tray's shortcut has the bar out and the tray open, until it is pressed again or
+    // the pointer has been to the bar and left
+    property bool tray
     // NOTE(fork): Alt+Tab is cycling through the windows in the overview, and the address of the one
     // it is on (see modules/switcher/Switcher.qml). Empty when it is not
     property string switchPick

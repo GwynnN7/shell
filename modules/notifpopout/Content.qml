@@ -62,6 +62,11 @@ Item {
             root.screenState.notifPopoutTabKey = key;
     }
 
+    // Round to the other end past the last one
+    function cycleTab(delta: int): void {
+        root.showTab((root.tab + delta + root.tabs.length) % root.tabs.length);
+    }
+
     // Turning the tab that is on show off, or a remembered tab left over from before, leaves the
     // tab bar with no tab it can accept
     function closeHiddenTab(): void {
@@ -144,10 +149,24 @@ Item {
     // a key handler on the dock, because the to-do tab keeps the window's focus item and a key
     // handler on the dock never gets the focus it would need to see the press
     Shortcut {
-        enabled: Config.sidebar.dinoGame && root.tab === 0 && root.shown && root.notifCount === 0 && !root.dinoShown
+        enabled: root.Config.sidebar.dinoGame && root.tab === 0 && root.shown && root.notifCount === 0 && !root.dinoShown
         sequence: "Space"
 
         onActivated: root.screenState.dinoGame = true
+    }
+
+    Shortcut {
+        enabled: root.shown && !root.panelShown && !root.timerShown
+        sequence: "Alt+Right"
+
+        onActivated: root.cycleTab(1)
+    }
+
+    Shortcut {
+        enabled: root.shown && !root.panelShown && !root.timerShown
+        sequence: "Alt+Left"
+
+        onActivated: root.cycleTab(-1)
     }
 
     StyledRect {

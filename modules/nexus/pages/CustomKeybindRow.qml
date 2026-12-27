@@ -15,11 +15,12 @@ import qs.modules.nexus.common
 ConnectedRect {
     id: root
 
-    required property int index
+    // Its place in Keybinds.customBinds
+    required property int bindIndex
     required property string combo
     required property string command
 
-    readonly property var clashing: Keybinds.usedBy(`custom:${root.index}`, root.combo)
+    readonly property var clashing: Keybinds.usedBy(`custom:${root.bindIndex}`, root.combo)
 
     Layout.fillWidth: true
     implicitHeight: content.implicitHeight + Tokens.padding.medium * 2
@@ -48,7 +49,7 @@ ConnectedRect {
                 Layout.fillWidth: true
                 combo: root.combo
                 removable: false
-                onChanged: c => Keybinds.setCustomBind(root.index, c, root.command)
+                onChanged: c => Keybinds.setCustomBind(root.bindIndex, c, root.command)
             }
 
             MaterialIcon {
@@ -64,7 +65,7 @@ ConnectedRect {
                 icon: "close"
                 inactiveOnColour: Colours.palette.error
                 font: Tokens.font.icon.medium
-                onClicked: Keybinds.removeCustomBind(root.index)
+                onClicked: Keybinds.removeCustomBind(root.bindIndex)
             }
         }
 
@@ -86,7 +87,7 @@ ConnectedRect {
 
             onEditingFinished: {
                 if (text !== root.command)
-                    Keybinds.setCustomBind(root.index, root.combo, text);
+                    Keybinds.setCustomBind(root.bindIndex, root.combo, text);
             }
         }
     }

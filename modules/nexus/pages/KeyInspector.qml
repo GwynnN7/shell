@@ -44,11 +44,10 @@ ConnectedRect {
         const all = Keybinds.entries.filter(e => !e.prefix);
         return (q === "" ? all : all.filter(e => e.label.toLowerCase().includes(q))).slice(0, 60);
     }
-    // The shell's own shortcuts, which have no kb* variable to rebind: picking one writes a
-    // custom bind that fires the same global shortcut (see Keybinds.shellActions)
+    // The shell's own shortcuts, which have no kb* variable to rebind (see Keybinds.shellActions)
     readonly property var shellActions: {
         const q = root.actionQuery.trim().toLowerCase();
-        return Keybinds.shellActions.filter(a => (a.enabled ?? true) && (q === "" || a.label.toLowerCase().includes(q)));
+        return Keybinds.shellEntries.filter(a => q === "" || a.label.toLowerCase().includes(q));
     }
     readonly property var apps: root.appQuery.trim() === "" ? [] : Apps.search(root.appQuery.trim()).slice(0, 12)
 
@@ -67,11 +66,7 @@ ConnectedRect {
             return;
 
         if (root.mode === "action") {
-            const shellAction = Keybinds.shellActions.find(a => a.id === root.actionId);
-            if (shellAction)
-                Keybinds.addCustomBind(root.combo, shellAction.command);
-            else
-                Keybinds.addToEntry(root.actionId, root.combo);
+            Keybinds.addToEntry(root.actionId, root.combo);
         } else if (root.mode === "command")
             Keybinds.addCustomBind(root.combo, root.command.trim());
         else

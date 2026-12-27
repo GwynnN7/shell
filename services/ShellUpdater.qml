@@ -8,7 +8,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.utils
 
-// Drives the Update page: checks the repo this shell is built from for new commits on the tracked branch, and can
+// Drives the Update page: checks the repo this shell is built from, and the lib's and CLI's, for new commits, and can
 // pull, rebuild, install (through pkexec) and restart the shell, using scripts/shell-update.sh in that checkout.
 Singleton {
     id: root
@@ -31,6 +31,8 @@ Singleton {
     property string state: "idle"
     property string errorText
     property string currentStep
+    // Whether the run in progress, or the last one, was a rebuild of the checkout rather than an update
+    property bool rebuilding
     // Which step of an update is running, for the Update page's step bar: 0 pull, 1 build,
     // 2 install, 3 restart, -1 when no update has run. failedStage is the step it stopped on.
     property int stage: -1
@@ -64,9 +66,10 @@ Singleton {
     // caelestia-cli releases have no `shell -r`, or relaunch with `-n` before the old instance has gone (which
     // silently skips the relaunch), and ~/.local/bin is often missing from the PATH the shell was started with -
     // any of which left the Update page stuck on "Restarting the shell" for good.
-    // Asks every instance to quit, one at a time, for up to five seconds, then force kills whatever is left
+    // Asks every instance to quit, one at a time, for up to five seconds, then force kills whatever is left. An
+    // instance that freezes on its way out never answers `qs kill`, which waits for it, so that has a limit of its own
     readonly property string stopScript: `pids() { qs -c caelestia list -j 2>/dev/null | grep -o '"pid": *[0-9]*' | grep -o '[0-9]*$'; }
-i=0; while [ "$i" -lt 50 ] && [ -n "$(pids)" ]; do qs -c caelestia kill >/dev/null 2>&1; sleep 0.1; i=$((i + 1)); done
+end=$(($(date +%s) + 5)); while [ "$(date +%s)" -lt "$end" ] && [ -n "$(pids)" ]; do timeout 2 qs -c caelestia kill >/dev/null 2>&1; sleep 0.1; done
 for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
     readonly property string startScript: "qs -c caelestia -n -d >/dev/null 2>&1"
 
@@ -85,6 +88,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
             return;
 
         reset();
+        rebuilding = false;
         state = "installing";
         currentStep = "";
         stage = 0;
@@ -93,11 +97,28 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
         installProc.running = true;
     }
 
+    // Build and install the checkouts of the shell, the lib and the CLI as they are, local changes included,
+    // without pulling anything
+    function rebuild(): void {
+        if (busy || packaged)
+            return;
+
+        reset();
+        rebuilding = true;
+        state = "installing";
+        currentStep = "";
+        stage = 1;
+        failedStage = -1;
+        installProc.command = ["bash", script, "rebuild", repoPath];
+        installProc.running = true;
+    }
+
     function check(): void {
         if (busy)
             return;
 
         reset();
+        rebuilding = false;
         if (packaged) {
             state = "idle";
             return;
@@ -189,6 +210,8 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
                     root.behind = parseInt(value) || 0;
                 else if (key === "LOG")
                     checkProc.found.push(value);
+                else if (key === "WARN")
+                    root.warnings = [...root.warnings, value];
                 else if (key === "ERROR")
                     root.errorText = value;
             }
@@ -264,7 +287,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
                 root.state = "error";
                 root.failedStage = root.stage;
                 if (!root.errorText)
-                    root.errorText = Tr.tr("The update did not finish.");
+                    root.errorText = root.rebuilding ? Tr.tr("The rebuild did not finish.") : Tr.tr("The update did not finish.");
             }
         }
     }
@@ -273,7 +296,7 @@ for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
         id: restartTimer
 
         interval: 2500
-        onTriggered: root.restart()
+        onTriggered: root.rebuilding ? root.restartAndReopen("updates") : root.restart()
     }
 
     // Still here well after a restart was asked for, so it didn't happen: say so rather than claim to be restarting

@@ -60,6 +60,10 @@ Singleton {
     readonly property string securityKeyMgmt: "802-11-wireless-security.key-mgmt"
     readonly property string securityPsk: "802-11-wireless-security.psk"
     readonly property string keyMgmtWpaPsk: "wpa-psk"
+    readonly property string keyMgmtSae: "sae"
+    // Seconds nmcli waits for a connection to come up. A wrong password can take NetworkManager
+    // several tries to give up on, and its own limit is a minute and a half
+    readonly property string connectTimeout: "45"
     readonly property string connectionParamType: "type"
     readonly property string connectionParamConName: "con-name"
     readonly property string connectionParamIfname: "ifname"
@@ -475,6 +479,20 @@ Singleton {
         });
     }
 
+    // Connects to an open network or one with a saved profile. The callback gets nmcli's own
+    // verdict once the attempt is over, however long that takes
+    function connectWithoutPassword(ssid: string, callback: var): void {
+        executeCommand(["-w", root.connectTimeout, root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", ssid], callback);
+    }
+
+    // The same with a password. A profile that is already there is kept and only given the password
+    function connectWithPassword(ssid: string, password: string, bssid: string, callback: var): void {
+        if (root.savedConnections.includes(ssid))
+            activateConnectionWithPassword(ssid, password, callback);
+        else
+            createConnectionWithPassword(ssid, bssid.toUpperCase(), password, callback);
+    }
+
     function createConnectionWithPassword(ssid: string, bssidUpper: string, password: string, callback: var): void {
         checkAndDeleteConnection(ssid, () => {
             // The PSK is left out here and given to `connection up` on stdin, NetworkManager then
@@ -482,7 +500,8 @@ Singleton {
             const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid];
             if (bssidUpper)
                 cmd.push(root.connectionParamBssid, bssidUpper);
-            cmd.push(root.securityKeyMgmt, root.keyMgmtWpaPsk);
+            // WPA2/WPA3 mixed networks take wpa-psk, ones with only WPA3 do not
+            cmd.push(root.securityKeyMgmt, findNetwork(ssid)?.security === "WPA3" ? root.keyMgmtSae : root.keyMgmtWpaPsk);
 
             executeCommand(cmd, result => {
                 if (result.success) {
@@ -531,7 +550,7 @@ Singleton {
     // Same as activateConnection, but answers NetworkManager's secrets request with the given
     // password through a passwd-file read from stdin
     function activateConnectionWithPassword(connectionName: string, password: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "up", connectionName, "passwd-file", "/dev/stdin"], result => {
+        executeCommand(["-w", root.connectTimeout, root.nmcliCommandConnection, "up", connectionName, "passwd-file", "/dev/stdin"], result => {
             if (callback)
                 callback(result);
         }, `${root.securityPsk}:${password}\n`);

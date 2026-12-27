@@ -68,7 +68,7 @@ Item {
     property color displayForeground: accentForeground
     readonly property color foreground: colours.onSurface
     readonly property var action: selected >= 0 ? actions[selected] ?? null : null
-    readonly property string fontFamily: face.name
+    readonly property string fontFamily: "Google Sans Flex"
 
     signal dismissed
     signal actionRequested(string action)
@@ -161,10 +161,9 @@ Item {
         }
     }
 
+    // Only when nothing has provided the family yet; see the FontLoader in shell.qml
     FontLoader {
-        id: face
-
-        source: Qt.resolvedUrl("../../assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf")
+        source: Qt.fontFamilies().includes("Google Sans Flex") ? "" : Qt.resolvedUrl("../../assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf")
     }
 
     Timer {

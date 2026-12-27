@@ -1914,6 +1914,201 @@ QtObject {
         },
 
         {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            label: Tr.tr("Add an app"),
+            subtext: Tr.tr("Pick an open window or an installed app"),
+            keywords: "windowrule float floating size position special workspace hyprland"
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            label: Tr.tr("Use this rule")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Which windows"),
+            label: Tr.tr("Window class"),
+            subtext: Tr.tr("What the app calls its windows. * stands for anything")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Which windows"),
+            label: Tr.tr("Title contains"),
+            subtext: Tr.tr("Only the windows with this in their title as they open")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("Layout")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("Copy from the open window"),
+            subtext: Tr.tr("Float it at the size and position its window has now")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("Set the size")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("Width"),
+            subtext: Tr.tr("Percent of the screen")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("Height"),
+            subtext: Tr.tr("Percent of the screen")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("Position")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("From the left"),
+            subtext: Tr.tr("Percent of the screen")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("From the top"),
+            subtext: Tr.tr("Percent of the screen")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("How it opens"),
+            label: Tr.tr("Pin"),
+            subtext: Tr.tr("Keep it in view on every workspace")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Where it opens"),
+            label: Tr.tr("Workspace")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Where it opens"),
+            label: Tr.tr("Workspace number")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Where it opens"),
+            label: Tr.tr("Open in the background"),
+            subtext: Tr.tr("Stay on the workspace you are on")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Where it opens"),
+            label: Tr.tr("Screen")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Where it opens"),
+            label: Tr.tr("Don't take focus"),
+            subtext: Tr.tr("Leave the keyboard with the window you are in")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("While it is open"),
+            label: Tr.tr("Keep the screen awake")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("While it is open"),
+            label: Tr.tr("Hide from screen sharing"),
+            subtext: Tr.tr("Blacked out in screenshots, recordings and calls")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Looks"),
+            label: Tr.tr("Set the opacity")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Looks"),
+            label: Tr.tr("Opacity"),
+            subtext: Tr.tr("Percent")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Looks"),
+            label: Tr.tr("No blur")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Looks"),
+            label: Tr.tr("No shadow")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Looks"),
+            label: Tr.tr("No animations")
+        },
+        {
+            page: "windowrules",
+            path: [],
+            title: Tr.tr("Window rules"),
+            section: Tr.tr("Looks"),
+            label: Tr.tr("Square corners")
+        },
+
+        {
             page: "services",
             path: [],
             title: Tr.tr("Services"),
@@ -3100,10 +3295,18 @@ QtObject {
             label: Tr.tr("Branch"),
             keywords: "git channel version update"
         },
+        {
+            page: "updates",
+            path: [],
+            title: Tr.tr("Updates"),
+            section: Tr.tr("Shell"),
+            label: Tr.tr("Configs"),
+            subtext: Tr.tr("Export and import shell settings")
+        },
 
         {
-            page: "configs",
-            path: [],
+            page: "updates",
+            path: [1],
             title: Tr.tr("Configs"),
             section: Tr.tr("Export"),
             label: Tr.tr("Export configuration"),
@@ -3111,8 +3314,8 @@ QtObject {
             keywords: "backup archive share copy save"
         },
         {
-            page: "configs",
-            path: [],
+            page: "updates",
+            path: [1],
             title: Tr.tr("Configs"),
             section: Tr.tr("Import"),
             label: Tr.tr("Import configuration"),
@@ -3167,7 +3370,22 @@ QtObject {
             path: [],
             title: Tr.tr("About"),
             section: Tr.tr("Software"),
+            label: Tr.tr("Lib"),
+            keywords: "library"
+        },
+        {
+            page: "about",
+            path: [],
+            title: Tr.tr("About"),
+            section: Tr.tr("Software"),
             label: Tr.tr("CLI")
+        },
+        {
+            page: "about",
+            path: [],
+            title: Tr.tr("About"),
+            section: Tr.tr("Software"),
+            label: Tr.tr("Plugins")
         },
         {
             page: "about",

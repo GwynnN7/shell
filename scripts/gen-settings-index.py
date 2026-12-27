@@ -49,6 +49,7 @@ PAGES: dict[str, list[str]] = {
     ],
     "layout": ["LayoutPage"],
     "apps": ["AppsPage", "AllApps", "AppInfo"],
+    "windowrules": ["WindowRulesPage", "AddWindowRulePage", "WindowRulePage"],
     "services": ["ServicesPage", "NotificationsPage", "DiscordPage", "NotificationSourcesPage"],
     "network": [
         "NetworkPage", "EthernetDetailPage", "AddNetworkPage", "NetworkDetailPage",
@@ -61,8 +62,7 @@ PAGES: dict[str, list[str]] = {
     "keybinds": ["KeybindsPage"],
     "power": ["BatteryPage"],
     "language": ["LanguageAndRegion", "WeatherLocation"],
-    "updates": ["UpdatesPage"],
-    "configs": ["ConfigsPage"],
+    "updates": ["UpdatesPage", "ConfigsPage"],
     "plugins": ["PluginsPage", "PluginDetailPage"],
     "about": ["AboutPage"],
 }
@@ -74,6 +74,7 @@ NEEDS_SELECTION = {
     "PluginDetailPage": "PluginsPage",
     "WallpaperCategory": "WallpaperSelect",
     "AppInfo": "AllApps",
+    "WindowRulePage": "WindowRulesPage",
     "EthernetDetailPage": "NetworkPage",
     "NetworkDetailPage": "NetworkPage",
     "AddVpnPage": "NetworkPage",

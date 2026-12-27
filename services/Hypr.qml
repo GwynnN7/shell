@@ -82,6 +82,15 @@ Singleton {
     }
     property var heldBinds: ({})
 
+    // NOTE(fork): the binds added on the Keybinds page (services/Keybinds.qml), made here so they work
+    // whatever the user's Hyprland config looks like. One that names a shell shortcut goes straight
+    // to it rather than through a process. A string, so it only changes when they do
+    readonly property string customBinds: Keybinds.customBinds.map(b => {
+        const shortcut = b.command.match(/^hyprctl dispatch global (caelestia:[\w-]+)$/)?.[1];
+        const action = shortcut ? `hl.dsp.global(${luaString(shortcut)})` : `hl.dsp.exec_cmd(${luaString(b.command)})`;
+        return `eval pcall(hl.unbind, ${luaString(b.combo)}) hl.bind(${luaString(b.combo)}, ${action})`;
+    }).join("\n")
+
     signal configReloaded
 
     function dispatch(request: string): void {
@@ -119,8 +128,9 @@ Singleton {
     }
 
     // Defensive escaping since Hyprland doesn't perform sanitization
+    // A ";" is escaped too, since Hyprland splits a batch of requests on every one
     function luaString(value: string): string {
-        return '"' + value.replace(/[\x00-\x1f\\"]/g, c => "\\" + c.charCodeAt(0).toString().padStart(3, "0")) + '"';
+        return '"' + value.replace(/[\x00-\x1f\\";]/g, c => "\\" + c.charCodeAt(0).toString().padStart(3, "0")) + '"';
     }
 
     function focusWorkspace(ws: var): void {
@@ -450,6 +460,9 @@ Singleton {
         // onPluginBindsChanged below). The old bind goes first, as above
         for (const id in pluginBinds)
             confs.push(`eval pcall(hl.unbind, "${pluginBinds[id]}") hl.bind("${pluginBinds[id]}", hl.dsp.global("caelestia:plugin-${id}"))`);
+        // Last, so a bind the user made wins over any of the above on the same keys
+        if (customBinds)
+            confs.push(...customBinds.split("\n"));
         if (!gesturesRegistered) {
             gesturesRegistered = true;
 
@@ -496,6 +509,11 @@ Singleton {
         if (Object.keys(pluginBinds).some(id => heldBinds[id] !== pluginBinds[id]))
             reloadDynamicConfs();
         heldBinds = pluginBinds;
+    }
+    // One taken away needs no undoing here: the page reloads Hyprland, which starts from its config
+    onCustomBindsChanged: {
+        if (customBinds)
+            reloadDynamicConfs();
     }
     Component.onCompleted: reloadDynamicConfs()
 
@@ -551,7 +569,10 @@ Singleton {
                 Hyprland.refreshToplevels();
             } else if (n.includes("workspace")) {
                 Hyprland.refreshWorkspaces();
-            } else if (n.includes("window") || n.includes("group") || ["pin", "fullscreen", "changefloatingmode", "minimize"].includes(n)) {
+            } else if (n === "fullscreen") {
+                Hyprland.refreshToplevels();
+                Hyprland.refreshWorkspaces();
+            } else if (n.includes("window") || n.includes("group") || ["pin", "changefloatingmode", "minimize"].includes(n)) {
                 Hyprland.refreshToplevels();
             }
         }
