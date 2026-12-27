@@ -15,7 +15,8 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property var found: PluginCatalog.find(PluginCatalog.selected)
+    readonly property string selected: PluginCatalog.selected
+    readonly property var found: PluginCatalog.find(selected)
     // One added from a link is gone from the list once it is removed, so the page keeps what it was
     // showing while it closes, rather than turning into another plugin's
     property var last: PluginCatalog.plugins[0]
@@ -29,7 +30,7 @@ PageBase {
     onFoundChanged: {
         if (found)
             last = found;
-        else if (last?.id === PluginCatalog.selected)
+        else if (last?.id === selected)
             nState.closeSubPage();
     }
 
