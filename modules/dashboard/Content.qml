@@ -101,8 +101,14 @@ Item {
             implicitHeight: Math.ceil(currentItem?.implicitHeight ?? 0)
 
             contentX: Math.round(currentItem?.x ?? 0)
-            contentWidth: row.implicitWidth
+            // Prevent Flickable from clamping contentX while the pane narrows
+            contentWidth: Math.max(row.implicitWidth, Math.round(currentItem?.x ?? 0) + width)
             contentHeight: row.implicitHeight
+
+            onMovementEnded: {
+                if (!swipe.swiping && !swipe.wheelActive)
+                    contentX = Qt.binding(() => Math.round(currentItem?.x ?? 0));
+            }
 
             onContentXChanged: {
                 if (!moving || !currentItem || swipe.swiping || swipe.wheelActive)
@@ -334,6 +340,8 @@ Item {
 
                 Performance {
                     screen: root.screen
+                    // Only poll the process list while this tab is active
+                    current: root.screenState.dashboard && root.dashboardTabs[view.currentIndex]?.component === performanceComponent
                 }
             }
 

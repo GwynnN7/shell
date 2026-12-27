@@ -23,6 +23,7 @@ StyledRect {
     id: root
 
     property real maxListHeight: 320
+    property bool active: visible
     readonly property var processes: Processes.processes
     // The same rows keyed by PID. The list is a model of PIDs alone, so a refresh only moves rows
     // that changed place, and each row looks its data up here, instead of the whole list being
@@ -218,7 +219,7 @@ StyledRect {
     }
 
     ServiceRef {
-        service: root.visible ? Processes : null
+        service: root.active ? Processes : null
     }
 
     Connections {

@@ -952,6 +952,12 @@ void Processes::stop() {
     ++m_generation;
     m_timer->stop();
     m_state = {};
+    if (!m_processes.isEmpty() || m_hasGpu || m_hasVram) {
+        m_processes.clear();
+        m_hasGpu = false;
+        m_hasVram = false;
+        emit processesChanged();
+    }
 }
 
 void Processes::scheduleScan(bool publish) {

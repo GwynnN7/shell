@@ -16,7 +16,9 @@ Item {
 
     required property ShellScreen screen
 
+    property bool current: true
     property bool processesExpanded
+    readonly property bool processesActive: current && processesExpanded
     readonly property ScreenState screenState: ShellState.forScreen(screen)
 
     readonly property bool buttonOnRight: PerformancePrefs.corner.endsWith("Right")
@@ -30,9 +32,9 @@ Item {
     implicitWidth: Math.ceil(placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : Math.max(content.implicitWidth, processesExpanded ? processList.implicitWidth : 0))
     implicitHeight: Math.ceil(root.cardHeight + (processesExpanded ? Tokens.spacing.small + processList.implicitHeight : 0))
 
-    onProcessesExpandedChanged: {
+    onProcessesActiveChanged: {
         if (screenState)
-            screenState.processList = processesExpanded;
+            screenState.processList = processesActive;
     }
     Component.onDestruction: {
         if (screenState)
@@ -111,6 +113,7 @@ Item {
         width: root.implicitWidth
         height: root.processesExpanded ? implicitHeight : 0
         visible: root.processesExpanded
+        active: root.processesActive
         maxListHeight: root.processListHeight
     }
 
