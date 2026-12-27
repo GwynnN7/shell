@@ -848,8 +848,8 @@ Item {
 
                     sx: modelData[0]
                     sy: modelData[1]
-                    index: handle.modelData.index
-                    shown: !handle.held && reveal.progress > 0
+                    index: handle?.modelData?.index ?? -1
+                    shown: !(handle?.held ?? true) && reveal.progress > 0
                 }
             }
 

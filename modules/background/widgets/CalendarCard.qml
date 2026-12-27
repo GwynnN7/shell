@@ -278,7 +278,7 @@ WidgetCard {
                     StyledRect {
                         required property int index
 
-                        x: index === 0 ? Tokens.padding.small : strip.width - width - Tokens.padding.small
+                        x: index === 0 ? Tokens.padding.small : (strip?.width ?? 0) - width - Tokens.padding.small
                         anchors.verticalCenter: parent.verticalCenter
                         implicitWidth: Tokens.padding.extraSmall * 1.5
                         implicitHeight: Tokens.padding.extraSmall * 1.5
@@ -348,6 +348,14 @@ WidgetCard {
             clip: true
 
             Component.onCompleted: updateDayWidth()
+
+            Connections {
+                function onLanguageChanged(): void {
+                    agendaList.updateDayWidth();
+                }
+
+                target: Tr
+            }
 
             TextMetrics {
                 id: dayMetrics

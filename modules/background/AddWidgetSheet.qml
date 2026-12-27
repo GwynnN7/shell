@@ -415,10 +415,11 @@ Item {
         // not built its card yet still holds exactly the room that card will need
         readonly property real previewWidth: root.tileWidth - Tokens.padding.small * 2
         readonly property real cardWidth: WidgetCatalog.widthFor(tile.kind, tile.variant) * WidgetGrid.unit - WidgetGrid.gap
-        // NOTE(fork): once the card is built, the height it measured itself at (by the desktop's rule,
-        // see WidgetPreview.qml), so the tile - and the ghost dragged out of it - is the shape the card
-        // will be on the desktop rather than the catalog's starting guess
-        readonly property int cells: preview.item?.effectiveCells ?? WidgetCatalog.heightFor(tile.kind, tile.variant)
+        // NOTE(fork): once the card is built, remember the height it measured itself at (by the
+        // desktop's rule, see WidgetPreview.qml) instead of binding directly to preview.item, so
+        // unloading an offscreen tile cannot synchronously resize it inside its `live` binding.
+        property int measuredCells: 0
+        readonly property int cells: tile.measuredCells > 0 ? tile.measuredCells : WidgetCatalog.heightFor(tile.kind, tile.variant)
         readonly property real cardHeight: tile.cells * WidgetGrid.unit - WidgetGrid.gap
         readonly property real previewHeight: tile.cardHeight * Math.min(1, tile.previewWidth / tile.cardWidth)
 
@@ -430,6 +431,9 @@ Item {
         implicitHeight: tile.previewHeight + Tokens.padding.small * 2
         radius: Tokens.rounding.large
         color: tile.current ? Colours.palette.secondaryContainer : Colours.palette.surfaceContainerLow
+
+        onKindChanged: tile.measuredCells = 0
+        onVariantChanged: tile.measuredCells = 0
 
         Behavior on color {
             CAnim {}
@@ -466,14 +470,29 @@ Item {
             Loader {
                 id: preview
 
+                function syncCells(): void {
+                    const c = (item as WidgetPreview)?.effectiveCells ?? 0;
+                    if (c > 0)
+                        tile.measuredCells = c;
+                }
+
                 anchors.fill: parent
                 active: tile.live
                 asynchronous: true
                 opacity: status === Loader.Ready ? 1 : 0
+                onLoaded: Qt.callLater(preview.syncCells)
 
                 sourceComponent: WidgetPreview {
                     kind: tile.kind
                     variant: tile.variant
+                }
+
+                Connections {
+                    function onEffectiveCellsChanged(): void {
+                        Qt.callLater(preview.syncCells);
+                    }
+
+                    target: preview.item
                 }
 
                 Behavior on opacity {

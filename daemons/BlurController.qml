@@ -136,7 +136,7 @@ Scope {
 
         property int step: 0
 
-        interval: step === 0 ? 200 : 600
+        interval: step === 0 ? 250 : 1250
         onTriggered: {
             root.requestReloadHyprRules();
             root.applyOpaqueWindowRule();

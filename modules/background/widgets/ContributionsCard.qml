@@ -224,6 +224,8 @@ WidgetCard {
 
     // The week: seven squares sharing the width, each as tall as it is wide
     Item {
+        id: weekBar
+
         readonly property real cell: Math.max(2, (width - 6 * gh.gap) / 7)
 
         Layout.fillWidth: true
@@ -240,11 +242,11 @@ WidgetCard {
                 border.width: gh.hovered === index ? 1 : 0
                 border.color: Colours.palette.primary
 
-                x: index * (parent.cell + gh.gap)
+                x: index * ((weekBar?.cell ?? 0) + gh.gap)
                 y: 0
-                width: parent.cell
-                height: parent.cell
-                radius: Math.min(Tokens.rounding.medium, parent.cell / 3)
+                width: weekBar?.cell ?? 0
+                height: weekBar?.cell ?? 0
+                radius: Math.min(Tokens.rounding.medium, (weekBar?.cell ?? 0) / 3)
                 color: gh.levelColour(modelData.level)
 
                 // Clearing only our own index, so moving between two squares doesn't blank it
@@ -377,9 +379,9 @@ WidgetCard {
                     required property var modelData
                     required property int index
 
-                    width: weekSquares.cell
-                    height: weekSquares.cell
-                    radius: Math.min(Tokens.rounding.small, weekSquares.cell / 3)
+                    width: weekSquares?.cell ?? 0
+                    height: weekSquares?.cell ?? 0
+                    radius: Math.min(Tokens.rounding.small, (weekSquares?.cell ?? 0) / 3)
                     color: gh.levelColour(modelData.level)
                     // Today, outlined so the end of the week is obvious, and the square under the pointer the
                     // same way the other square views mark it
@@ -621,9 +623,9 @@ WidgetCard {
 
                     x: yearGrid.gridLeft + week.index * yearGrid.pitch
                     y: yearGrid.gridTop + index * yearGrid.pitch
-                    width: yearGrid.cell
-                    height: yearGrid.cell
-                    radius: Math.min(Tokens.rounding.small, yearGrid.cell / 3)
+                    width: yearGrid?.cell ?? 0
+                    height: yearGrid?.cell ?? 0
+                    radius: Math.min(Tokens.rounding.small, (yearGrid?.cell ?? 0) / 3)
                     color: gh.levelColour(modelData.level)
                     border.width: today || gh.yearHovered === modelData ? 1 : 0
                     border.color: Colours.palette.primary
@@ -679,9 +681,9 @@ WidgetCard {
             StyledRect {
                 required property int index
 
-                implicitWidth: yearGrid.cell
-                implicitHeight: yearGrid.cell
-                radius: Math.min(Tokens.rounding.small, yearGrid.cell / 3)
+                implicitWidth: yearGrid?.cell ?? 0
+                implicitHeight: yearGrid?.cell ?? 0
+                radius: Math.min(Tokens.rounding.small, (yearGrid?.cell ?? 0) / 3)
                 color: gh.levelColour(index)
             }
         }
