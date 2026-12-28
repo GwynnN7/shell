@@ -232,6 +232,7 @@ PageBase {
 
             z: 1
             first: true
+            last: true
             removable: false
             values: root.tabs
             onItemMoved: (from, to) => GlobalConfig.dashboard.tabOrder = DashboardTabs.moved(root.tabs, Config.dashboard.tabOrder, from, to)

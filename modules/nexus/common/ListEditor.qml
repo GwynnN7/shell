@@ -15,6 +15,8 @@ ListView {
 
     property alias values: valuesModel.values
     property bool first
+    // Whether nothing follows the list in its group, such as a button to add to it
+    property bool last
     // Whether a row has a delete button. Off for a list of things that are all always there, which are only shown or hidden
     property bool removable: true
     // Sizes a row can be set to, as { value, label } in the order a press on the row's size button steps through. Empty
@@ -117,6 +119,7 @@ ListView {
         property real lastMoveY
 
         property real topRadius: root?.first && DelegateModel.itemsIndex === 0 ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
+        property real bottomRadius: root?.last && DelegateModel.itemsIndex === root.count - 1 ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
         property real radiusLerpProg
 
         function lerpRadius(a: real, b: real): real {
@@ -159,6 +162,12 @@ ListView {
             }
         }
 
+        Behavior on bottomRadius {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+
         StyledRect {
             id: placeholder
 
@@ -167,6 +176,8 @@ ListView {
             radius: Tokens.rounding.extraSmall
             topLeftRadius: item.topRadius
             topRightRadius: item.topRadius
+            bottomLeftRadius: item.bottomRadius
+            bottomRightRadius: item.bottomRadius
             opacity: 0
         }
 
@@ -255,6 +266,8 @@ ListView {
                 radius: itemBg.radius
                 topLeftRadius: itemBg.topLeftRadius
                 topRightRadius: itemBg.topRightRadius
+                bottomLeftRadius: itemBg.bottomLeftRadius
+                bottomRightRadius: itemBg.bottomRightRadius
                 level: 3
                 opacity: 0
             }
@@ -267,6 +280,8 @@ ListView {
                 radius: item.lerpRadius(Tokens.rounding.extraSmall, Tokens.rounding.large)
                 topLeftRadius: item.lerpRadius(item.topRadius, Tokens.rounding.large)
                 topRightRadius: item.lerpRadius(item.topRadius, Tokens.rounding.large)
+                bottomLeftRadius: item.lerpRadius(item.bottomRadius, Tokens.rounding.large)
+                bottomRightRadius: item.lerpRadius(item.bottomRadius, Tokens.rounding.large)
             }
 
             MouseArea {
@@ -282,6 +297,8 @@ ListView {
                     radius: itemBg.radius
                     topLeftRadius: itemBg.topLeftRadius
                     topRightRadius: itemBg.topRightRadius
+                    bottomLeftRadius: itemBg.bottomLeftRadius
+                    bottomRightRadius: itemBg.bottomRightRadius
                     color: Colours.palette.onSurface
                     opacity: parent.containsMouse && !item.held ? 0.08 : 0
 
