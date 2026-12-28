@@ -18,6 +18,8 @@ Item {
     required property var tabs
 
     readonly property alias count: bar.count
+    readonly property int openIndex: Math.max(0, Math.min(root.screenState.dashboardTab, bar.count - 1))
+    readonly property Item openTab: bar.count > 0 ? bar.itemAt(openIndex) : null
 
     implicitHeight: bar.implicitHeight + bar.anchors.topMargin + indicator.implicitHeight + indicator.anchors.topMargin + separator.implicitHeight
 
@@ -29,8 +31,9 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: Tokens.sizes.dashboard.tabIndicatorSpacing
 
+        // NOTE(fork): only ever told which tab is open, never asked: it moves its own index along when
+        // tabs are added or removed before it, which is not the user going to another tab
         currentIndex: root.screenState.dashboardTab
-        onCurrentIndexChanged: root.screenState.dashboardTab = currentIndex
 
         implicitHeight: contentHeight
         background: null
@@ -42,20 +45,23 @@ Item {
             orientation: ListView.Horizontal
             interactive: false
             spacing: 0
-            currentIndex: bar.currentIndex
+            currentIndex: 0
             implicitHeight: currentItem?.implicitHeight ?? 0
         }
 
         Repeater {
+            // NOTE(fork): by position, so a reorder only changes what each tab says. The bar does not
+            // keep up with tabs that are moved. A list of positions rather than how many there are, as
+            // a new number makes every tab again, and the bar goes back to its first while it does
             model: ScriptModel {
-                values: root.tabs
+                values: root.tabs.map((_, i) => i)
             }
 
             delegate: Tab {
-                required property var modelData
+                required property int modelData
 
-                iconName: modelData.iconName
-                text: modelData.text
+                iconName: root.tabs[modelData]?.iconName ?? ""
+                text: root.tabs[modelData]?.text ?? ""
             }
         }
     }
@@ -67,7 +73,7 @@ Item {
         anchors.topMargin: 5
 
         implicitWidth: {
-            const tab = bar.currentItem;
+            const tab = root.openTab;
             if (tab)
                 return tab.implicitWidth;
             const width = (root.nonAnimWidth - bar.spacing * (bar.count - 1)) / bar.count;
@@ -76,10 +82,10 @@ Item {
         implicitHeight: 3
 
         x: {
-            const tab = bar.currentItem;
+            const tab = root.openTab;
             const width = (root.nonAnimWidth - bar.spacing * (bar.count - 1)) / bar.count;
             const tabWidth = tab?.implicitWidth ?? width;
-            return width * bar.currentIndex + (width - tabWidth) / 2;
+            return width * root.openIndex + (width - tabWidth) / 2;
         }
 
         clip: true
@@ -118,7 +124,7 @@ Item {
         id: tab
 
         required property string iconName
-        readonly property bool current: TabBar.tabBar.currentItem === this
+        readonly property bool current: TabBar.index === root.openIndex
 
         // Uniform width across all tabs
         width: bar.count > 0 ? (bar.width - bar.spacing * (bar.count - 1)) / bar.count : implicitWidth

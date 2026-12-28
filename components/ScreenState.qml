@@ -73,6 +73,9 @@ PersistentProperties {
     property string notifPopoutTabKey: "notifications"
     // Dashboard state
     property int dashboardTab
+    // NOTE(fork): the same tab by its id, which is what is remembered: reordering or hiding tabs
+    // changes which one an index means. Set this one to open a particular tab
+    property string dashboardTabId
     property date dashboardDate: new Date()
 
     signal deskDragDropped

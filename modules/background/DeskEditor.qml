@@ -286,9 +286,9 @@ Item {
             root.releasePanel(root.heldPanel);
         root.heldPanel = want;
         s.deskEditPanel = want;
-        // The dashboard's tiles are edited on its first tab
+        // The dashboard's tiles are edited on its home tab, wherever that has been put
         if (want === "dashboard")
-            s.dashboardTab = 0;
+            s.dashboardTabId = "dashboard";
 
         const iw = ShellState.componentsFor(root.screen)?.interactionWrapper ?? null;
         switch (want) {

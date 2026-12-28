@@ -15,6 +15,30 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
+    // The dashboard's tabs as they are ordered, with the option that shows each one
+    readonly property var tabs: DashboardTabs.sorted([
+        {
+            id: "dashboard",
+            label: Tr.tr("Dashboard"),
+            toggle: "showDashboard"
+        },
+        {
+            id: "media",
+            label: Tr.tr("Media"),
+            toggle: "showMedia"
+        },
+        {
+            id: "performance",
+            label: Tr.tr("Performance"),
+            toggle: "showPerformance"
+        },
+        {
+            id: "weather",
+            label: Tr.tr("Weather"),
+            toggle: "showWeather"
+        }
+    ], Config.dashboard.tabOrder)
+
     readonly property list<string> alignNames: [
         Tr.trCtx("Left", "panel alignment"),
         Tr.trCtx("Centre", "panel alignment"),
@@ -197,30 +221,21 @@ PageBase {
             text: Tr.tr("Tabs")
         }
 
-        ToggleRow {
+        ListEditor {
+            function labelFor(item: var): string {
+                return item.label;
+            }
+
+            function toggledFor(item: var): bool {
+                return Config.dashboard[item.toggle];
+            }
+
+            z: 1
             first: true
-            text: Tr.tr("Dashboard")
-            checked: Config.dashboard.showDashboard
-            onToggled: GlobalConfig.dashboard.showDashboard = checked
-        }
-
-        ToggleRow {
-            text: Tr.tr("Media")
-            checked: Config.dashboard.showMedia
-            onToggled: GlobalConfig.dashboard.showMedia = checked
-        }
-
-        ToggleRow {
-            text: Tr.tr("Performance")
-            checked: Config.dashboard.showPerformance
-            onToggled: GlobalConfig.dashboard.showPerformance = checked
-        }
-
-        ToggleRow {
-            last: true
-            text: Tr.tr("Weather")
-            checked: Config.dashboard.showWeather
-            onToggled: GlobalConfig.dashboard.showWeather = checked
+            removable: false
+            values: root.tabs
+            onItemMoved: (from, to) => GlobalConfig.dashboard.tabOrder = DashboardTabs.moved(root.tabs, Config.dashboard.tabOrder, from, to)
+            onItemToggled: (index, checked) => GlobalConfig.dashboard[root.tabs[index].toggle] = checked
         }
 
         // Performance widgets

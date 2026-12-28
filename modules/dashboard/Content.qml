@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.components
 import qs.components.filedialog
+import qs.services
 
 Item {
     id: root
@@ -19,38 +20,72 @@ Item {
     readonly property var dashboardTabs: {
         const allTabs = [
             {
+                id: "dashboard",
                 component: dashComponent,
                 iconName: "dashboard",
                 text: Tr.tr("Dashboard"),
                 enabled: Config.dashboard.showDashboard
             },
             {
+                id: "media",
                 component: mediaComponent,
                 iconName: "queue_music",
                 text: Tr.tr("Media"),
                 enabled: Config.dashboard.showMedia
             },
             {
+                id: "performance",
                 component: performanceComponent,
                 iconName: "speed",
                 text: Tr.tr("Performance"),
                 enabled: Config.dashboard.showPerformance
             },
             {
+                id: "weather",
                 component: weatherComponent,
                 iconName: "cloud",
                 text: Tr.tr("Weather"),
                 enabled: Config.dashboard.showWeather
             }
         ];
-        return allTabs.filter(tab => tab.enabled);
+        return DashboardTabs.sorted(allTabs.filter(tab => tab.enabled), Config.dashboard.tabOrder);
     }
 
     readonly property real nonAnimWidth: dashboardTabs.length > 0 ? Math.ceil(view.implicitWidth) + viewWrapper.anchors.margins * 2 : 0
     readonly property real nonAnimHeight: dashboardTabs.length > 0 ? Math.ceil(tabs.implicitHeight) + tabs.anchors.topMargin + Math.ceil(view.implicitHeight) + viewWrapper.anchors.margins * 2 : 0
 
+    // Goes to the remembered tab, or remembers the one that took its place if it is gone
+    function restoreTab(): void {
+        const index = root.dashboardTabs.findIndex(tab => tab.id === root.screenState.dashboardTabId);
+        if (index >= 0)
+            root.screenState.dashboardTab = index;
+        else
+            root.rememberTab();
+    }
+
+    function rememberTab(): void {
+        const tabs = root.dashboardTabs;
+        if (tabs.length > 0)
+            root.screenState.dashboardTabId = tabs[Math.max(0, Math.min(root.screenState.dashboardTab, tabs.length - 1))].id;
+    }
+
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
+
+    onDashboardTabsChanged: restoreTab()
+    Component.onCompleted: restoreTab()
+
+    Connections {
+        function onDashboardTabChanged(): void {
+            root.rememberTab();
+        }
+
+        function onDashboardTabIdChanged(): void {
+            root.restoreTab();
+        }
+
+        target: root.screenState
+    }
 
     Tabs {
         id: tabs
@@ -287,8 +322,9 @@ Item {
                 Repeater {
                     id: repeater
 
+                    // By position, like the tab bar's, so that the two always agree on which is which
                     model: ScriptModel {
-                        values: root.dashboardTabs
+                        values: root.dashboardTabs.map((_, i) => i)
                     }
 
                     onCountChanged: {
@@ -304,14 +340,13 @@ Item {
                     delegate: Loader {
                         id: paneLoader
 
-                        required property int index
-                        required property var modelData
+                        required property int modelData
 
                         Layout.alignment: Qt.AlignTop
                         Layout.preferredWidth: Math.ceil((item as Item)?.implicitWidth ?? 0)
                         Layout.preferredHeight: Math.ceil((item as Item)?.implicitHeight ?? 0)
 
-                        sourceComponent: modelData.component
+                        sourceComponent: root.dashboardTabs[modelData]?.component ?? null
                     }
                 }
             }
