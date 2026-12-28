@@ -2,12 +2,12 @@ pragma Singleton
 
 import QtQml
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import Caelestia
 import Caelestia.Config
 import qs.components.misc
 import qs.services
-import Quickshell.Io
 
 Singleton {
     id: root
