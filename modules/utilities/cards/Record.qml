@@ -254,6 +254,8 @@ StyledRect {
             spacing: Tokens.spacing.medium
 
             StyledRect {
+                id: recBadge
+
                 radius: Tokens.rounding.full
                 color: Recorder.paused ? Colours.palette.tertiary : Colours.palette.error
 
@@ -275,7 +277,7 @@ StyledRect {
                 }
 
                 SequentialAnimation on opacity {
-                    running: !Recorder.paused
+                    running: !Recorder.paused && recBadge.visible && PowerSaving.animations
                     alwaysRunToEnd: true
                     loops: Animation.Infinite
 

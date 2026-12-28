@@ -812,6 +812,7 @@ Item {
             return top + (bottom - top) * root.toolbarLowness;
         }
 
+        visible: root.progress > 0
         opacity: root.progress
         enabled: root.open
         implicitWidth: toolbarRow.implicitWidth + Tokens.padding.small * 2

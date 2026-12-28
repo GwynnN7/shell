@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
+import qs.services
 
 Item {
     id: root
@@ -331,7 +332,7 @@ Item {
     }
 
     SequentialAnimation {
-        running: true
+        running: root.visible && PowerSaving.animations
         loops: Animation.Infinite
 
         PauseAnimation {

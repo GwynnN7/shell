@@ -182,14 +182,17 @@ Item {
                 loudest = Math.max(loudest, raw);
                 next[i] = Math.min(1, Math.max(0, root.shape(raw)));
             }
-            root.levels = next;
-
-            if (root.colourMode === "chroma" && PowerSaving.animations)
-                root.hueShift = (root.hueShift + PowerSaving.frameMs / 20000) % 1;
-
             if (loudest > root.silenceLevel) {
                 root.hearing = true;
                 silenceTimer.restart();
+            }
+
+            // Skip rebuilding bar/wave bindings when completely faded out in silence
+            if (root.opacity > 0 || loudest > root.silenceLevel) {
+                root.levels = next;
+
+                if (root.colourMode === "chroma" && PowerSaving.animations)
+                    root.hueShift = (root.hueShift + PowerSaving.frameMs / 20000) % 1;
             }
         }
     }
@@ -221,7 +224,7 @@ Item {
         }
 
         anchors.fill: parent
-        visible: root.style === "bars"
+        visible: root.style === "bars" && root.opacity > 0
 
         Repeater {
             model: root.barCount
@@ -264,6 +267,7 @@ Item {
     Loader {
         anchors.fill: parent
         active: root.style !== "bars"
+        visible: root.opacity > 0
         asynchronous: true
 
         sourceComponent: VisualiserWave {

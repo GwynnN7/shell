@@ -139,9 +139,12 @@ WidgetCard {
             }
 
             Image {
+                readonly property int decodeEdge: Math.ceil(Math.max(width, height, 64) * (media.Window.window?.devicePixelRatio ?? 1) / 64) * 64
+
                 anchors.fill: parent
                 asynchronous: true
                 fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(decodeEdge, decodeEdge)
                 source: media.source.coverSource
             }
         }
@@ -259,9 +262,12 @@ WidgetCard {
             }
 
             Image {
+                readonly property int decodeEdge: Math.ceil(Math.max(width, height, 64) * (media.Window.window?.devicePixelRatio ?? 1) / 64) * 64
+
                 anchors.fill: parent
                 asynchronous: true
                 fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(decodeEdge, decodeEdge)
                 source: media.source.coverSource
             }
         }

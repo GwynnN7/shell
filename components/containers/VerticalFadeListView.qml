@@ -16,6 +16,7 @@ StyledListView {
 
     property real topFadeOpacity: root.fadeOpacity(true)
     property real bottomFadeOpacity: root.fadeOpacity(false)
+    readonly property bool fadeActive: root.topFadeOpacity < 1 || root.bottomFadeOpacity < 1
 
     // 1 leaves that edge fully opaque (no fade), 0 is the fade at full strength
     function fadeOpacity(isStart: bool): real {
@@ -33,7 +34,7 @@ StyledListView {
     flickableDirection: Flickable.VerticalFlick
     orientation: ListView.Vertical
 
-    layer.enabled: true
+    layer.enabled: root.fadeActive
     layer.effect: Mask {
         maskSource: mask
 
@@ -42,7 +43,9 @@ StyledListView {
 
             anchors.fill: parent
             visible: false
-            layer.enabled: true
+            layer.enabled: root.fadeActive
+            // 1D vertical gradient only needs 1 px width
+            layer.textureSize: Qt.size(1, Math.min(256, Math.max(1, Math.round(height))))
 
             gradient: Gradient {
                 orientation: Gradient.Vertical

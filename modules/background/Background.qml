@@ -683,7 +683,7 @@ Variants {
             height: desk.height
             radius: deskEditor.cardRadius / Math.max(0.01, deskEditor.cardScale)
             visible: false
-            layer.enabled: true
+            layer.enabled: deskEditor.progress > 0
         }
 
         DeskEditor {

@@ -22,7 +22,7 @@ Item {
     property bool spinning: Players.active?.isPlaying ?? false
 
     // Slight glow to separate from bg
-    layer.enabled: true
+    layer.enabled: PowerSaving.shadows
     layer.effect: MultiEffect {
         shadowEnabled: true
         blurMax: 1
