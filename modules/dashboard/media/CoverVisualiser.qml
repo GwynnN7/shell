@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Shapes
-import Quickshell
 import M3Shapes
 import Caelestia
 import Caelestia.Config
@@ -16,17 +14,16 @@ Item {
     id: root
 
     required property MediaSource source
+    property bool active: true
 
     readonly property real centerX: width / 2
     readonly property real centerY: height / 2
     readonly property real spacing: Tokens.spacing.medium
     readonly property real maxMagnitude: (implicitWidth - cover.implicitWidth) / 2 - spacing
 
-    ServiceRef {
-        service: PowerSaving.pauseVisualisers || !PowerSaving.animations ? null : Audio.cava
-    }
-
     readonly property int barCount: GlobalConfig.services.visualiserBars
+    readonly property real barStrokeWidth: 360 / barCount - Tokens.spacing.small / 4
+    readonly property bool roundCap: Tokens.rounding.scale !== 0
     // The bars read these snapshots rather than the analyser and the cover's rotation directly. Reading those
     // straight made every bar recompute (and the whole ring be rebuilt) on each analyser update and on every frame
     // of the cover's spin; the timer refreshes the levels at the shared decorative rate, and the edge distances only
@@ -50,11 +47,15 @@ Item {
         edges = next;
     }
 
+    ServiceRef {
+        service: !root.active || PowerSaving.pauseVisualisers || !PowerSaving.animations ? null : Audio.cava
+    }
+
     Timer {
         interval: PowerSaving.frameMs
         repeat: true
         triggeredOnStart: true
-        running: root.visible
+        running: root.active && root.visible
         onTriggered: {
             root.refreshEdges();
 
@@ -67,47 +68,34 @@ Item {
         }
     }
 
-    Shape {
-        anchors.fill: parent
-        asynchronous: true
-        preferredRendererType: Shape.CurveRenderer
-        data: bars.instances
-    }
+    // Render radial bars as rotated rectangles instead of Shape.CurveRenderer, which
+    // allocates a new offscreen curve texture on every visualiser frame update
+    Repeater {
+        model: root.barCount
 
-    Variants {
-        id: bars
-
-        model: Array.from({
-            length: GlobalConfig.services.visualiserBars
-        }, (_, i) => i)
-
-        ShapePath {
+        Item {
             id: bar
 
-            required property int modelData
-            readonly property real value: root.levels[modelData] ?? 1e-2
+            required property int index
+            readonly property real value: root.levels[index] ?? 1e-2
+            readonly property real shapeEdgeDist: root.edges[index] ?? 0
 
-            readonly property real angle: modelData * 2 * Math.PI / GlobalConfig.services.visualiserBars
-            readonly property real dist: shapeEdgeDist + value * root.maxMagnitude
-            readonly property real shapeEdgeDist: root.edges[modelData] ?? 0
-            readonly property real cos: Math.cos(angle)
-            readonly property real sin: Math.sin(angle)
+            x: root.centerX
+            y: root.centerY
+            rotation: index * 360 / root.barCount
 
-            asynchronous: true
-            capStyle: root.Tokens.rounding.scale === 0 ? ShapePath.SquareCap : ShapePath.RoundCap
-            strokeWidth: 360 / GlobalConfig.services.visualiserBars - root.Tokens.spacing.small / 4
-            strokeColor: Colours.palette.primary
+            Rectangle {
+                x: bar.shapeEdgeDist - root.barStrokeWidth / 2
+                y: -root.barStrokeWidth / 2
+                width: bar.value * root.maxMagnitude + root.barStrokeWidth
+                height: root.barStrokeWidth
+                radius: root.roundCap ? height / 2 : 0
+                antialiasing: true
+                color: Colours.palette.primary
 
-            startX: root.centerX + shapeEdgeDist * cos
-            startY: root.centerY + shapeEdgeDist * sin
-
-            PathLine {
-                x: root.centerX + bar.dist * bar.cos
-                y: root.centerY + bar.dist * bar.sin
-            }
-
-            Behavior on strokeColor {
-                CAnim {}
+                Behavior on color {
+                    CAnim {}
+                }
             }
         }
     }
@@ -118,7 +106,7 @@ Item {
         anchors.centerIn: parent
         shape.shape: MaterialShape.Cookie9Sided
         source: root.source.coverSource
-        spinning: root.source.isPlaying
+        spinning: root.active && root.source.isPlaying
         implicitWidth: Tokens.sizes.dashboard.mediaCoverArtSize
         implicitHeight: Tokens.sizes.dashboard.mediaCoverArtSize
     }

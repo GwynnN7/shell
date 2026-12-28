@@ -16,7 +16,7 @@ import qs.services
 // each one's own volume. The list is the audio service's streams, so whatever PipeWire reports -
 // a browser, a game, the in-shell player - turns up here, and the level set on a row stays with
 // that app rather than with the output device.
-ClipRect {
+StyledRect {
     id: root
 
     readonly property bool vertical: PersistentState.appVolumesVertical

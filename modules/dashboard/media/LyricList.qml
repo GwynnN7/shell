@@ -17,6 +17,7 @@ Item {
     id: root
 
     required property MediaSource source
+    property bool active: true
 
     // Funny binding hack to make lyrics update
     readonly property var _: {
@@ -31,7 +32,7 @@ Item {
     readonly property LyricsClock clock: LyricsClock {
         source: root.source
         wordTimed: Lyrics.wordTimed
-        paused: PowerSaving.pauseLyrics
+        paused: PowerSaving.pauseLyrics || !root.active
     }
 
     readonly property LyricGlide glide: LyricGlide {
@@ -43,7 +44,7 @@ Item {
     // The lines with their word timings, so a line can be swept rather than lit whole
     property var lyricList: Lyrics.lines
 
-    readonly property bool maskNeeded: lyrics.opacity > 0
+    readonly property bool maskNeeded: root.active && lyrics.opacity > 0
 
     layer.enabled: root.maskNeeded
     layer.effect: Mask {

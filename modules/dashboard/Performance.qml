@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -128,7 +130,9 @@ Item {
                 id: graphCard
 
                 active: Config.dashboard.performance.showCpu || (Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) || Config.dashboard.performance.showMemory || Config.dashboard.performance.showNetwork || Config.dashboard.performance.showStorage
-                sourceComponent: ResourceGraph {}
+                sourceComponent: ResourceGraph {
+                    active: root.current
+                }
             }
 
             WrappedLoader {
@@ -210,7 +214,9 @@ Item {
                         id: networkCard
 
                         active: Config.dashboard.performance.showNetwork
-                        sourceComponent: NetworkCard {}
+                        sourceComponent: NetworkCard {
+                            active: root.current
+                        }
                     }
 
                     WrappedLoader {

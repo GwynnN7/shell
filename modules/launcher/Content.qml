@@ -204,8 +204,10 @@ Item {
             }
 
             function onLauncherChanged(): void {
-                if (!root.screenState.launcher) {
+                if (root.screenState.launcher) {
                     search.text = "";
+                    search.takeSearchRequest();
+                } else {
                     root.screenState.launcherClipboardMode = false;
                 }
             }

@@ -86,8 +86,7 @@ Item {
         Anim on waveProgress {
             id: waveProgAnim
 
-            running: true
-            paused: root.wavePaused || wave.amplitudeMultiplier === 0
+            running: root.visible && PowerSaving.animations && !root.wavePaused && wave.amplitudeMultiplier > 0
             from: 0
             to: 1
             duration: 2000

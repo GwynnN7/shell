@@ -8,6 +8,7 @@ Item {
     id: root
 
     required property MediaSource source
+    property bool active: true
 
     ColumnLayout {
         id: layout
@@ -40,6 +41,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             source: root.source
+            active: root.active
         }
     }
 }

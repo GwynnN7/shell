@@ -14,6 +14,8 @@ import qs.utils
 StyledRect {
     id: root
 
+    property bool active: true
+
     readonly property bool showCpu: Config.dashboard.performance.showCpu
     readonly property bool showGpu: Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None
     readonly property bool showMemory: Config.dashboard.performance.showMemory
@@ -117,17 +119,26 @@ StyledRect {
     implicitWidth: Tokens.sizes.dashboard.perfHeroCardWidth * 2 + Tokens.spacing.medium
     implicitHeight: Tokens.sizes.dashboard.perfNetworkCardHeight + Tokens.sizes.dashboard.perfBattHeight / 2 + root.topInset
 
+    onActiveChanged: {
+        if (active) {
+            updateNetMax();
+            graph.requestPaint();
+        }
+    }
     onViewSamplesChanged: {
         updateNetMax();
-        graph.requestPaint();
+        if (active)
+            graph.requestPaint();
     }
-    onHiddenChanged: graph.requestPaint()
-    onSeriesChanged: graph.requestPaint()
+    onHiddenChanged: if (active) graph.requestPaint()
+    onSeriesChanged: if (active) graph.requestPaint()
 
     Component.onCompleted: updateNetMax()
 
     Connections {
         function onRevisionChanged(): void {
+            if (!root.active)
+                return;
             root.updateNetMax();
             graph.requestPaint();
         }
@@ -259,8 +270,8 @@ StyledRect {
                     anchors.fill: parent
                     anchors.topMargin: Tokens.padding.medium
 
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
+                    onWidthChanged: if (root.active) requestPaint()
+                    onHeightChanged: if (root.active) requestPaint()
 
                     onPaint: {
                         const ctx = getContext("2d");
