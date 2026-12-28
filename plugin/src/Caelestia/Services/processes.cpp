@@ -1,5 +1,8 @@
 #include "processes.hpp"
 
+#include <qdbusconnection.h>
+#include <qdbusconnectioninterface.h>
+#include <qdbusreply.h>
 #include <qprocess.h>
 #include <qstandardpaths.h>
 #include <qtconcurrentrun.h>
@@ -985,6 +988,64 @@ void Processes::refresh() {
     }
     m_timer->stop();
     scheduleScan(true);
+}
+
+namespace {
+
+[[nodiscard]] int readParentPid(int pid) {
+    if (pid <= 1) {
+        return 0;
+    }
+    const std::string statPath = "/proc/" + std::to_string(pid) + "/stat";
+    const auto statData = readFileBytes(statPath.c_str());
+    if (!statData.has_value()) {
+        return 0;
+    }
+    const std::string_view statView(*statData);
+    const std::size_t closeParen = statView.rfind(')');
+    if (closeParen == std::string_view::npos || closeParen + 2 >= statView.size()) {
+        return 0;
+    }
+    const auto fields = splitWhitespace(statView.substr(closeParen + 2));
+    if (fields.size() < 2) {
+        return 0;
+    }
+    return parseIntPrefix(fields[1]).value_or(0);
+}
+
+[[nodiscard]] bool isAncestor(int childPid, int ancestorPid) {
+    int cur = childPid;
+    for (int depth = 0; depth < 6 && cur > 1; ++depth) {
+        cur = readParentPid(cur);
+        if (cur == ancestorPid) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+int Processes::dbusServicePid(const QString& service) const {
+    if (service.isEmpty()) {
+        return 0;
+    }
+    auto* const iface = QDBusConnection::sessionBus().interface();
+    if (!iface) {
+        return 0;
+    }
+    const QDBusReply<uint> reply = iface->servicePid(service);
+    return reply.isValid() ? static_cast<int>(reply.value()) : 0;
+}
+
+bool Processes::sameProcessTree(int pidA, int pidB) const {
+    if (pidA <= 0 || pidB <= 0) {
+        return false;
+    }
+    if (pidA == pidB) {
+        return true;
+    }
+    return isAncestor(pidA, pidB) || isAncestor(pidB, pidA);
 }
 
 QVariantMap Processes::details(int pid) const {

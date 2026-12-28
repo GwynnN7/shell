@@ -293,6 +293,7 @@ PageBase {
         ToggleRow {
             Layout.fillWidth: true
             first: true
+            last: root.isDisabled
             text: Tr.tr("Enabled")
             font: Tokens.font.body.medium
             horizontalPadding: Tokens.padding.largeIncreased

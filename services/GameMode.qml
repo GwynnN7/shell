@@ -9,6 +9,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.State
 import qs.services
+import qs.utils
 
 Singleton {
     id: root
@@ -26,6 +27,31 @@ Singleton {
     // second toast on top of ours
     property bool switchingProfile: false
     readonly property int savedPowerProfile: PersistentState.savedPowerProfile
+
+    // NOTE(fork): every executable in here is run with "on" when game mode is turned on and "off" when it
+    // is turned off, in order of name. Not when the shell starts with it already on
+    readonly property string hooksDir: `${Paths.config}/game-mode.d`
+    // How long one of them gets (s), so that one that hangs does not hold up the rest
+    readonly property int hookTimeout: 30
+    readonly property string hookRunner: `
+        failed=0
+        for hook in "$1"/*; do
+            [ -f "$hook" ] && [ -x "$hook" ] || continue
+            timeout -k 5 "$3" "$hook" "$2" >/dev/null || { echo "$hook $2: exit code $?" >&2; failed=1; }
+        done
+        exit $failed`
+    // What to run them with once they are done with what they are running with now
+    property string nextHookState
+
+    // One run at a time: an "off" overtaken by a slow "on" would leave things as they are in game mode
+    function runHooks(state: string): void {
+        if (hookProc.running) {
+            root.nextHookState = state;
+            return;
+        }
+        hookProc.command = ["sh", "-c", root.hookRunner, "game-mode-hooks", root.hooksDir, state, root.hookTimeout.toString()];
+        hookProc.running = true;
+    }
 
     function setDynamicConfs(): void {
         const effects = {};
@@ -92,6 +118,8 @@ Singleton {
 
         if (!root.initialised)
             return;
+
+        root.runHooks(root.enabled ? "on" : "off");
 
         if (root.enabled) {
             root.applyPowerProfile();
@@ -207,6 +235,23 @@ Singleton {
         target: Hypr
     }
 
+    Process {
+        id: hookProc
+
+        stderr: SplitParser {
+            onRead: line => console.warn(`Game mode script: ${line}`)
+        }
+        onExited: code => {
+            if (code !== 0)
+                Toaster.toast(Tr.tr("Game mode script failed"), Tr.tr("One of the scripts in %1 ended with an error").arg(root.hooksDir), "error", Toast.Error);
+
+            const next = root.nextHookState;
+            root.nextHookState = "";
+            if (next)
+                Qt.callLater(root.runHooks, next);
+        }
+    }
+
     IpcHandler {
         function isEnabled(): bool {
             return root.enabled;
@@ -222,6 +267,14 @@ Singleton {
 
         function disable(): void {
             root.enabled = false;
+        }
+
+        // Runs the scripts without touching game mode, to try them out
+        function runHooks(state: string): string {
+            if (state !== "on" && state !== "off")
+                return "The state has to be on or off";
+            root.runHooks(state);
+            return `Running the scripts in ${root.hooksDir} with "${state}"`;
         }
 
         target: "gameMode"

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
@@ -133,6 +134,7 @@ PageBase {
 
             z: 1
             first: true
+            last: !addCard.visible
             removable: false
             values: root.cardRows
             onItemMoved: (from, to) => GlobalConfig.utilities.cards.order.move(root.cardIndex(from), root.cardIndex(to))
@@ -143,6 +145,8 @@ PageBase {
         // Puts back a card that is missing from the order list, which is what a config written before the card
         // existed ends up with; without this there is no row to switch on and no way to add one
         DialogSelectButton {
+            id: addCard
+
             rootParent: root.flickable
             icon: "add"
             label: Tr.tr("Add card")

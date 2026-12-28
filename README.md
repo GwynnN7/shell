@@ -168,7 +168,8 @@ Plugins are installed and removed in *Nexus → Plugins*, where each one also ha
 - **Special workspaces switch**: closes them and moves their windows over ([▶](https://cykler.dev/caelestia/demos/special-workspaces))
 - **Settings search**: finds individual options, not just pages
 - **Window rounding, window opacity and animation speed** (*Nexus → Wallpaper & style*)
-- **Game mode**: one toggle that turns off animations, blur, gaps and mouse acceleration, and pauses the shell's effects, visualisers, live wallpaper and frequent polling
+- **Game mode**: one toggle that turns off animations, blur, gaps and mouse acceleration, and pauses the shell's effects, visualisers, live wallpaper and frequent polling. Executables in `~/.config/caelestia/game-mode.d/` are run with `on` or `off` as it changes; `caelestia shell gameMode runHooks on` tries them out
+- **Dashboard tabs in any order**: drag them around or switch them off (*Nexus → Panels → Dashboard*), or drag them right on the dashboard in the desktop editor
 - **Bluetooth battery** in the bar's popout and as a widget
 - **Desktop portals (Wormhole)**: Material 3 portal dialogs for files, screen sharing, app choice and permissions, enabled from *Nexus → Plugins* (needs git, CMake, Qt 6, PipeWire and Wayland development packages)
 - **Sidebar options**: full height, reveal on hover, swipe back through tabs and close when the pointer leaves
@@ -282,6 +283,9 @@ This fork is only worth anything because of the people below.
   caelestia-powermenu by [@DevMagician543](https://github.com/DevMagician543).
 - **workspace preview** and **proccess list** - based on [caelestia](https://github.com/luca-saggese/caelestia) by [@luca-saggese](https://github.com/luca-saggese)
 - **Widgets Inspiration** - based on [lucid](https://github.com/Sn3akyy1/lucid) by [@Sn3akyy1](https://github.com/Sn3akyy1)
+- **Game mode scripts**, **reorderable dashboard tabs** and a **lyrics crash fix** - based on
+  [caelestia-debian-build](https://gitlab.com/caelestia-debian-build/shell) by Yamil Jaskolowski, with the
+  crash fix by [@Aviralansh](https://github.com/Aviralansh).
 - **[Wormhole](https://github.com/AstraSuite/Wormhole)** - Material 3 `xdg-desktop-portal` backend by
   [@dim-ghub](https://github.com/dim-ghub) and the AstraSuite contributors.
 

@@ -78,6 +78,7 @@ PageBase {
         }
 
         StepperRow {
+            last: true
             label: Tr.tr("Drag threshold")
             subtext: Tr.tr("Pixels dragged before the sidebar opens")
             value: Config.sidebar.dragThreshold

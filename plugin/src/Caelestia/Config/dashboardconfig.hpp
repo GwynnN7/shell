@@ -72,6 +72,10 @@ class DashboardConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showMedia, true)
     CONFIG_PROPERTY(bool, showPerformance, true)
     CONFIG_PROPERTY(bool, showWeather, true)
+    // NOTE(fork): the order of the tabs, first to last, as ids separated by ';' (dashboard, media,
+    // performance, weather). One left out goes after the rest. A string for the same reason as
+    // calendarTypes below. Settings > Panels > Dashboard > Tabs writes it
+    CONFIG_PROPERTY(QString, tabOrder, u"dashboard;media;performance;weather"_s)
     CONFIG_PROPERTY(bool, showClockSeconds, false)
     // MaterialShape name (M3Shapes) the dashboard's profile picture is clipped to - resolved against
     // the enum in modules/dashboard/dash/User.qml, the same way Config.lock.profileShape is on the

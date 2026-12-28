@@ -202,6 +202,7 @@ PageBase {
         }
 
         ToggleRow {
+            last: true
             text: Tr.tr("Replace popups")
             subtext: Tr.tr("Skip the corner popup for what the notch has shown; notifications still wait in the notification centre")
             checked: Config.notch.notifsTakeOver
@@ -333,6 +334,7 @@ PageBase {
         }
 
         StepperRow {
+            first: true
             label: Tr.tr("Notification duration")
             // TRANSLATORS: ms is the millisecond unit, leave it untranslated
             subtext: Tr.tr("How long a notification stays in the notch (ms)")
@@ -358,6 +360,7 @@ PageBase {
 
         StepperRow {
             first: true
+            last: true
             label: Tr.tr("Show duration")
             // TRANSLATORS: ms is the millisecond unit, leave it untranslated
             subtext: Tr.tr("How long the pill stays up after a track change (ms)")

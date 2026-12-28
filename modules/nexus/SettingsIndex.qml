@@ -445,34 +445,6 @@ QtObject {
             page: "panels",
             path: [1],
             title: Tr.tr("Dashboard"),
-            section: Tr.tr("Tabs"),
-            label: Tr.tr("Dashboard")
-        },
-        {
-            page: "panels",
-            path: [1],
-            title: Tr.tr("Dashboard"),
-            section: Tr.tr("Tabs"),
-            label: Tr.tr("Media")
-        },
-        {
-            page: "panels",
-            path: [1],
-            title: Tr.tr("Dashboard"),
-            section: Tr.tr("Tabs"),
-            label: Tr.tr("Performance")
-        },
-        {
-            page: "panels",
-            path: [1],
-            title: Tr.tr("Dashboard"),
-            section: Tr.tr("Tabs"),
-            label: Tr.tr("Weather")
-        },
-        {
-            page: "panels",
-            path: [1],
-            title: Tr.tr("Dashboard"),
             section: Tr.tr("Performance widgets"),
             label: Tr.tr("Graph view"),
             subtext: Tr.tr("One graph with 2 minutes of history. Off uses the original cards")

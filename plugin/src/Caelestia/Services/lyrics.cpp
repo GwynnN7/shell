@@ -621,6 +621,9 @@ int Lyrics::newRequestId() {
 }
 
 void Lyrics::cancelInFlight() {
+    // NOTE(fork): aborting a reply runs its finished handler there and then. With its id still the
+    // current one, that would start the next source's request and add it to the list being walked here
+    newRequestId();
     for (auto it = m_pendingReplies.begin(); it != m_pendingReplies.end(); ++it) {
         const auto& replies = it.value();
         for (const auto& ptr : replies) {

@@ -294,6 +294,8 @@ Singleton {
 
     function finish(output: string): void {
         const [action, id] = job;
+        // An update is an install over the one already there
+        const updating = action === "install" && isInstalled(id);
         let result = null;
         try {
             result = JSON.parse(output.trim().split("\n").pop());
@@ -332,12 +334,14 @@ Singleton {
             delete fresh[id];
             console.warn(lc, `${action} ${id}: ${errorText}`);
             if (id)
-                Toaster.toast(action === "remove" ? Tr.tr("%1 not removed").arg(name) : Tr.tr("%1 not installed").arg(name), errorText, "error", Toast.Error);
+                Toaster.toast(action === "remove" ? Tr.tr("%1 not removed").arg(name) : updating ? Tr.tr("%1 not updated").arg(name) : Tr.tr("%1 not installed").arg(name), errorText, "error", Toast.Error);
             // Said in the toast, and nothing to do with the store either
             if (action === "add")
                 errorText = "";
         } else if (action === "remove") {
             Toaster.toast(Tr.tr("%1 removed").arg(name), Tr.tr("Its settings are kept for next time"), "extension_off", Toast.Info);
+        } else if (updating) {
+            Toaster.toast(Tr.tr("%1 updated").arg(name), "", find(id)?.icon ?? "extension", Toast.Success);
         } else if ((action === "install" || action === "add") && typeof services[id]?.setUp !== "function") {
             Toaster.toast(Tr.tr("%1 installed").arg(name), "", find(id)?.icon ?? "extension", Toast.Success);
         }
