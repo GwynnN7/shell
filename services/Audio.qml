@@ -213,6 +213,98 @@ Singleton {
         return stream.properties["application.name"] || stream.description || stream.name || Tr.trCtx("Unknown application", "unknown application audio stream");
     }
 
+    // Match an MPRIS player to its PipeWire audio stream: exact PID / process-tree first,
+    // falling back to normalized application metadata when audio comes from an unrelated process.
+    function findStreamForPlayer(player): PwNode {
+        if (!player || root.streams.length === 0)
+            return null;
+
+        const playerPid = Processes.dbusServicePid(player.dbusName ?? "");
+        const candidates = [];
+
+        if (playerPid > 0) {
+            let bestPidScore = 0;
+            for (const stream of root.streams) {
+                if (!stream?.ready || !stream?.audio || !stream.isSink)
+                    continue;
+                const streamPid = Number(stream.properties?.["application.process.id"] ?? 0);
+                if (streamPid <= 0)
+                    continue;
+                const score = streamPid === playerPid ? 200 : Processes.sameProcessTree(streamPid, playerPid) ? 150 : 0;
+                if (score > bestPidScore) {
+                    bestPidScore = score;
+                    candidates.length = 0;
+                    candidates.push(stream);
+                } else if (score > 0 && score === bestPidScore) {
+                    candidates.push(stream);
+                }
+            }
+        }
+
+        const norm = s => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (candidates.length === 0) {
+            const lastSeg = s => {
+                const parts = (s ?? "").split(".");
+                return norm(parts[parts.length - 1]);
+            };
+            const rawDbus = (player.dbusName ?? "").replace(/^org\.mpris\.MediaPlayer2\./, "").replace(/\.instance\d+(_\d+)?$/i, "");
+            const playerTokens = [];
+            for (const t of [norm(player.desktopEntry), lastSeg(player.desktopEntry), norm(player.identity), norm(rawDbus), lastSeg(rawDbus)]) {
+                if (t && !playerTokens.includes(t))
+                    playerTokens.push(t);
+            }
+            if (playerTokens.length === 0)
+                return null;
+
+            let bestScore = 0;
+            for (const stream of root.streams) {
+                if (!stream?.ready || !stream?.audio || !stream.isSink)
+                    continue;
+                const props = stream.properties ?? ({});
+                const bin = (props["application.process.binary"] ?? "").replace(/-bin$/i, "");
+                const streamTokens = [
+                    norm(props["application.icon-name"]),
+                    lastSeg(props["application.icon-name"]),
+                    norm(props["application.name"]),
+                    norm(props["application.id"]),
+                    lastSeg(props["application.id"]),
+                    norm(bin),
+                    norm(stream.description),
+                    norm(stream.name)
+                ].filter(Boolean);
+
+                let score = 0;
+                for (const pt of playerTokens) {
+                    for (const st of streamTokens) {
+                        if (pt === st)
+                            score = Math.max(score, 100);
+                        else if (pt.length >= 3 && st.length >= 3 && (pt.includes(st) || st.includes(pt)))
+                            score = Math.max(score, 50);
+                    }
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    candidates.length = 0;
+                    candidates.push(stream);
+                } else if (score > 0 && score === bestScore) {
+                    candidates.push(stream);
+                }
+            }
+        }
+
+        if (candidates.length <= 1)
+            return candidates[0] ?? null;
+
+        // Disambiguate multiple streams from the same player by track title
+        const titleNorm = norm(player.trackTitle);
+        if (titleNorm.length >= 4) {
+            const titleHit = candidates.find(s => norm(s.properties?.["media.name"]).includes(titleNorm));
+            if (titleHit)
+                return titleHit;
+        }
+        return candidates[0];
+    }
+
     function refreshNodes(): void {
         const newSinks = [];
         const newSources = [];

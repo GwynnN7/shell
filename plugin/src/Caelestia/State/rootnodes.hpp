@@ -21,6 +21,7 @@ class PStateRoot : public settings::RootNode {
     STATE_GLOBAL_PROPERTY(int, appliedDnd, -1)
     STATE_GLOBAL_PROPERTY(bool, bluetoothStateKnown, false)
     STATE_GLOBAL_PROPERTY(bool, bluetoothEnabled, true)
+    STATE_GLOBAL_PROPERTY(bool, appVolumesVertical, false)
     STATE_GLOBAL_PROPERTY(QStringList, recentColours, {})
 
 public:

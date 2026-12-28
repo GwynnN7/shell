@@ -36,6 +36,8 @@ public:
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE [[nodiscard]] QVariantMap details(int pid) const;
+    Q_INVOKABLE [[nodiscard]] int dbusServicePid(const QString& service) const;
+    Q_INVOKABLE [[nodiscard]] bool sameProcessTree(int pidA, int pidB) const;
 
 signals:
     void processesChanged();
