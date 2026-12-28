@@ -19,9 +19,10 @@ struct VideoTypes {
 const VideoTypes& videoTypes() {
     static const VideoTypes k_types = [] {
         VideoTypes types;
-        const auto formats = QMediaFormat().supportedFileFormats(QMediaFormat::Decode);
-        for (const auto format : formats) {
-            const auto mimeType = QMediaFormat(format).mimeType();
+        // Iterate QMediaFormat's static FileFormat enum instead of supportedFileFormats(Decode),
+        // which loads the FFmpeg backend at startup
+        for (int format = 0; format <= QMediaFormat::LastFileFormat; ++format) {
+            const auto mimeType = QMediaFormat(static_cast<QMediaFormat::FileFormat>(format)).mimeType();
             if (!mimeType.name().startsWith(u"video/"))
                 continue;
 

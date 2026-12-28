@@ -1,13 +1,13 @@
 #include "visualsource.hpp"
 
-#include <algorithm>
-
 #include <qcoreevent.h>
 #include <qmimedatabase.h>
 #include <qquickwindow.h>
 #include <qscopeguard.h>
 #include <qvideoframe.h>
 #include <qvideosink.h>
+
+#include <algorithm>
 
 #include "imagecache.hpp"
 #include "ktxencoder.hpp"
@@ -24,20 +24,18 @@ constexpr qreal k_minRate = 0.1;
 
 VisualSource::VisualSource(QObject* parent)
     : QObject(parent) {
-    m_player.setLoops(QMediaPlayer::Infinite);
-    m_player.setPlaybackRate(m_playbackRate);
-    QObject::connect(&m_player, &QMediaPlayer::mediaStatusChanged, this, &VisualSource::onMediaStatusChanged);
-
     m_rateAnim.setDuration(k_easeDuration);
     QObject::connect(&m_rateAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& rate) {
         m_easeRate = rate.toReal();
-        m_player.setPlaybackRate(m_easeRate * m_playbackRate);
+        if (m_player)
+            m_player->setPlaybackRate(m_easeRate * m_playbackRate);
     });
     QObject::connect(&m_rateAnim, &QVariantAnimation::finished, this, &VisualSource::onEaseFinished);
 
     m_unloadTimer.setSingleShot(true);
     QObject::connect(&m_unloadTimer, &QTimer::timeout, this, [this] {
-        m_position = m_player.position();
+        if (m_player)
+            m_position = m_player->position();
         unload();
     });
 
@@ -149,7 +147,8 @@ void VisualSource::setPlaybackRate(qreal playbackRate) {
         return;
 
     m_playbackRate = clamped;
-    m_player.setPlaybackRate(m_easeRate * m_playbackRate);
+    if (m_player)
+        m_player->setPlaybackRate(m_easeRate * m_playbackRate);
     emit playbackRateChanged();
 }
 
@@ -190,8 +189,29 @@ void VisualSource::setVideoOutput(QObject* videoOutput) {
     m_videoOutput = videoOutput;
     emit videoOutputChanged();
 
-    m_player.setVideoOutput(m_videoOutput);
-    if (const auto* sink = m_player.videoSink())
+    if (m_player)
+        attachVideoOutput();
+}
+
+QMediaPlayer& VisualSource::ensurePlayer() {
+    if (!m_player) {
+        m_player = std::make_unique<QMediaPlayer>();
+        m_player->setLoops(QMediaPlayer::Infinite);
+        m_player->setPlaybackRate(m_easeRate * m_playbackRate);
+        QObject::connect(m_player.get(), &QMediaPlayer::mediaStatusChanged, this, &VisualSource::onMediaStatusChanged);
+        if (m_videoOutput)
+            attachVideoOutput();
+    }
+    return *m_player;
+}
+
+void VisualSource::attachVideoOutput() {
+    QObject::disconnect(m_sinkConn);
+    if (!m_player)
+        return;
+
+    m_player->setVideoOutput(m_videoOutput);
+    if (const auto* sink = m_player->videoSink())
         m_sinkConn = QObject::connect(
             sink, &QVideoSink::videoFrameChanged, this,
             [this](const QVideoFrame& frame) {
@@ -400,38 +420,38 @@ void VisualSource::onVideoFrame() {
 
 void VisualSource::onMediaStatusChanged(QMediaPlayer::MediaStatus status) {
     // Stopping also reports LoadedMedia, so only react to loads started here
-    if (status != QMediaPlayer::LoadedMedia || !m_loading)
+    if (status != QMediaPlayer::LoadedMedia || !m_loading || !m_player)
         return;
 
     m_loading = false;
     if (m_position > 0)
-        m_player.setPosition(m_position);
+        m_player->setPosition(m_position);
 
     if (m_playing) {
         m_easeRate = k_minRate;
-        m_player.setPlaybackRate(m_easeRate * m_playbackRate);
-        m_player.play();
+        m_player->setPlaybackRate(m_easeRate * m_playbackRate);
+        m_player->play();
         easeTo(1);
     } else {
-        m_player.pause();
+        m_player->pause();
     }
 }
 
 void VisualSource::syncPlayer() {
     const auto url = m_type == Type::Live ? QUrl::fromLocalFile(m_localPath) : QUrl();
-    if (!m_player.source().isEmpty() && m_player.source() != url)
+    if (m_player && !m_player->source().isEmpty() && m_player->source() != url)
         unload();
 
     if (url.isEmpty())
         return;
 
-    if (m_player.source() == url) {
+    if (m_player && m_player->source() == url) {
         if (m_loading)
             return;
 
         if (m_playing) {
             m_unloadTimer.stop();
-            m_player.play();
+            m_player->play();
             easeTo(1);
         } else if (m_videoReady) {
             easeTo(k_minRate);
@@ -442,7 +462,7 @@ void VisualSource::syncPlayer() {
 
     if (m_playing) {
         m_loading = true;
-        m_player.setSource(url);
+        ensurePlayer().setSource(url);
     }
 }
 
@@ -451,7 +471,7 @@ void VisualSource::easeTo(qreal rate) {
         return;
 
     m_rateAnim.stop();
-    m_rateAnim.setStartValue(m_player.playbackRate());
+    m_rateAnim.setStartValue(m_player ? m_player->playbackRate() : m_easeRate * m_playbackRate);
     m_rateAnim.setEndValue(rate);
     m_rateAnim.start();
 }
@@ -460,19 +480,29 @@ void VisualSource::onEaseFinished() {
     if (m_playing)
         return;
 
-    m_player.pause();
-    m_unloadTimer.start();
+    if (m_player)
+        m_player->pause();
+    if (m_unloadTimer.interval() <= 0) {
+        if (m_player)
+            m_position = m_player->position();
+        unload();
+    } else {
+        m_unloadTimer.start();
+    }
 }
 
 void VisualSource::unload() {
-    if (m_player.source().isEmpty())
-        return;
-
     m_rateAnim.stop();
     m_rateAnim.setEndValue({});
     m_unloadTimer.stop();
     ++m_generation;
-    m_player.setSource({});
+    if (!m_player)
+        return;
+
+    QObject::disconnect(m_sinkConn);
+    m_player->setSource({});
+    m_player->setVideoOutput(nullptr);
+    m_player.reset();
 }
 
 QUrl VisualSource::rawUrl() const {
