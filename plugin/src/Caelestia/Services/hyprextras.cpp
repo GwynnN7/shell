@@ -9,6 +9,14 @@
 #include <qsharedpointer.h>
 #include <qvariant.h>
 
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <csignal>
+#include <cstring>
+
 #include "hyprdevices.hpp"
 
 namespace {
@@ -16,6 +24,107 @@ namespace {
 using Qt::StringLiterals::operator""_s;
 
 Q_LOGGING_CATEGORY(lcHypr, "caelestia.services.hypr", QtInfoMsg)
+
+// Async-signal-safe batch command that clears active reserved areas on SIGTERM/SIGINT/SIGHUP
+struct ReservedCleanupState {
+    char socketPath[sizeof(sockaddr_un::sun_path)]{};
+    char payload[2048]{};
+    std::atomic<size_t> payloadLen{ 0 };
+};
+
+ReservedCleanupState g_reservedCleanup;
+
+void sendUnixPayloadRaw(const char* socketPath, const char* data, size_t len) noexcept {
+    if (!socketPath || socketPath[0] == '\0' || !data || len == 0)
+        return;
+
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0)
+        return;
+
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    const size_t pathLen = ::strnlen(socketPath, sizeof(addr.sun_path) - 1);
+    std::memcpy(addr.sun_path, socketPath, pathLen);
+    addr.sun_path[pathLen] = '\0';
+
+    if (::connect(fd, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) == 0) {
+        size_t written = 0;
+        while (written < len) {
+            const ssize_t n = ::write(fd, data + written, len - written);
+            if (n <= 0)
+                break;
+            written += static_cast<size_t>(n);
+        }
+        // Wait for Hyprland's reply before closing so the IPC server does not abort on POLLHUP
+        ::shutdown(fd, SHUT_WR);
+        timeval tv{};
+        tv.tv_usec = 200000;
+        ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        char reply[64];
+        while (::read(fd, reply, sizeof(reply)) > 0) {
+        }
+    }
+
+    ::close(fd);
+}
+
+struct sigaction g_prevSigTerm{};
+struct sigaction g_prevSigInt{};
+struct sigaction g_prevSigHup{};
+
+void reservedCleanupSignalHandler(int sig) noexcept {
+    const size_t len = g_reservedCleanup.payloadLen.exchange(0, std::memory_order_acq_rel);
+    if (len > 0)
+        sendUnixPayloadRaw(g_reservedCleanup.socketPath, g_reservedCleanup.payload, len);
+
+    const struct sigaction* prev = nullptr;
+    if (sig == SIGTERM)
+        prev = &g_prevSigTerm;
+    else if (sig == SIGINT)
+        prev = &g_prevSigInt;
+    else if (sig == SIGHUP)
+        prev = &g_prevSigHup;
+
+    if (prev) {
+        ::sigaction(sig, prev, nullptr);
+    } else {
+        struct sigaction dfl{};
+        dfl.sa_handler = SIG_DFL;
+        sigemptyset(&dfl.sa_mask);
+        ::sigaction(sig, &dfl, nullptr);
+    }
+    ::raise(sig);
+}
+
+void installReservedCleanupSignals() {
+    static bool installed = false;
+    if (installed)
+        return;
+    installed = true;
+
+    struct sigaction sa{};
+    sa.sa_handler = reservedCleanupSignalHandler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    ::sigaction(SIGTERM, &sa, &g_prevSigTerm);
+    ::sigaction(SIGINT, &sa, &g_prevSigInt);
+    ::sigaction(SIGHUP, &sa, &g_prevSigHup);
+}
+
+QString luaQuote(QString str) {
+    str.replace(u'\\', u"\\\\"_s).replace(u'"', u"\\\""_s);
+    return u'"' + str + u'"';
+}
+
+QString formatReservedLua(const QString& monitor, int top, int bottom, int left, int right) {
+    return u"eval hl.monitor({ output = %1, reserved_area = { top = %2, bottom = %3, left = %4, right = %5 } })"_s
+        .arg(luaQuote(monitor))
+        .arg(top)
+        .arg(bottom)
+        .arg(left)
+        .arg(right);
+}
 
 QString toLua(const QVariant& value) {
     switch (value.typeId()) {
@@ -78,6 +187,12 @@ HyprExtras::HyprExtras(QObject* parent)
     QObject::connect(m_socket, &QLocalSocket::readyRead, this, &HyprExtras::readEvent);
 
     m_socket->connectToServer(m_eventSocket, QLocalSocket::ReadOnly);
+}
+
+HyprExtras::~HyprExtras() {
+    const size_t len = g_reservedCleanup.payloadLen.exchange(0, std::memory_order_acq_rel);
+    if (len > 0)
+        sendUnixPayloadRaw(g_reservedCleanup.socketPath, g_reservedCleanup.payload, len);
 }
 
 QVariantMap HyprExtras::options() const {
@@ -168,6 +283,73 @@ void HyprExtras::registerLayerRule(const QVariantMap& rule) {
     message(u"eval "_s + lua);
 }
 
+void HyprExtras::setReservedArea(const QString& monitor, int top, int bottom, int left, int right) {
+    if (monitor.isEmpty() || m_requestSocket.isEmpty())
+        return;
+
+    const bool nonZero = top > 0 || bottom > 0 || left > 0 || right > 0;
+    if (nonZero)
+        m_reservedAreas.insert(monitor, QMargins(left, top, right, bottom));
+    else
+        m_reservedAreas.remove(monitor);
+
+    updateReservedCleanupPayload();
+    message(formatReservedLua(monitor, top, bottom, left, right));
+}
+
+void HyprExtras::clearReservedArea(const QString& monitor) {
+    if (monitor.isEmpty() || m_requestSocket.isEmpty())
+        return;
+
+    m_reservedAreas.remove(monitor);
+    updateReservedCleanupPayload();
+
+    const QByteArray sockPath = m_requestSocket.toUtf8();
+    const QByteArray cmd = formatReservedLua(monitor, 0, 0, 0, 0).toUtf8();
+    sendUnixPayloadRaw(sockPath.constData(), cmd.constData(), static_cast<size_t>(cmd.size()));
+}
+
+void HyprExtras::applyReservedAreas() {
+    if (m_reservedAreas.isEmpty())
+        return;
+
+    QStringList cmds;
+    cmds.reserve(m_reservedAreas.size());
+    for (auto it = m_reservedAreas.cbegin(); it != m_reservedAreas.cend(); ++it) {
+        const auto& m = it.value();
+        cmds << formatReservedLua(it.key(), m.top(), m.bottom(), m.left(), m.right());
+    }
+
+    if (cmds.size() == 1)
+        message(cmds.first());
+    else
+        batchMessage(cmds);
+}
+
+void HyprExtras::updateReservedCleanupPayload() const {
+    g_reservedCleanup.payloadLen.store(0, std::memory_order_release);
+    if (m_reservedAreas.isEmpty() || m_requestSocket.isEmpty())
+        return;
+
+    const QByteArray sockPath = m_requestSocket.toUtf8();
+    if (static_cast<size_t>(sockPath.size()) >= sizeof(g_reservedCleanup.socketPath))
+        return;
+
+    QStringList cmds;
+    cmds.reserve(m_reservedAreas.size());
+    for (auto it = m_reservedAreas.cbegin(); it != m_reservedAreas.cend(); ++it)
+        cmds << formatReservedLua(it.key(), 0, 0, 0, 0);
+
+    const QByteArray batch = (cmds.size() == 1 ? cmds.first() : u"[[BATCH]]"_s + cmds.join(u';')).toUtf8();
+    if (static_cast<size_t>(batch.size()) >= sizeof(g_reservedCleanup.payload))
+        return;
+
+    std::memcpy(g_reservedCleanup.socketPath, sockPath.constData(), static_cast<size_t>(sockPath.size()) + 1);
+    std::memcpy(g_reservedCleanup.payload, batch.constData(), static_cast<size_t>(batch.size()));
+    g_reservedCleanup.payloadLen.store(static_cast<size_t>(batch.size()), std::memory_order_release);
+    installReservedCleanupSignals();
+}
+
 void HyprExtras::applyLayerRules() {
     if (m_layerRules.isEmpty())
         return;
@@ -187,9 +369,11 @@ void HyprExtras::refreshOptions() {
             const auto obj = o.toObject();
             // NOTE(fork): Hyprland 0.57 flattened these to { name, current, ... }; older ones nest
             // them as { value, data: { current } }
-            const auto key = obj.contains(u"name"_s) ? obj.value(u"name"_s).toString() : obj.value(u"value"_s).toString();
-            const auto value = obj.contains(u"current"_s) ? obj.value(u"current"_s).toVariant()
-                                                         : obj.value(u"data"_s).toObject().value(u"current"_s).toVariant();
+            const auto key =
+                obj.contains(u"name"_s) ? obj.value(u"name"_s).toString() : obj.value(u"value"_s).toString();
+            const auto value = obj.contains(u"current"_s)
+                                   ? obj.value(u"current"_s).toVariant()
+                                   : obj.value(u"data"_s).toObject().value(u"current"_s).toVariant();
             if (m_options.value(key) != value) {
                 dirty = true;
                 m_options.insert(key, value);
@@ -220,6 +404,8 @@ void HyprExtras::socketStateChanged(QLocalSocket::LocalSocketState state) {
         qCWarning(lcHypr) << "socketStateChanged: Hyprland event socket disconnected.";
 
     m_socketValid = state == QLocalSocket::ConnectedState;
+    if (m_socketValid)
+        applyReservedAreas();
 }
 
 void HyprExtras::readEvent() {
@@ -242,7 +428,10 @@ void HyprExtras::readEvent() {
 void HyprExtras::handleEvent(const QString& event) {
     if (event == u"configreloaded") {
         applyLayerRules();
+        applyReservedAreas();
         refreshOptions();
+    } else if (event == u"monitoradded" || event == u"monitoraddedv2") {
+        applyReservedAreas();
     } else if (event == u"activelayout") {
         refreshDevices();
     }
