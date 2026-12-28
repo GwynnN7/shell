@@ -221,14 +221,6 @@ Item {
             x: tab.shift
         }
 
-        Behavior on aside {
-            enabled: root.sliding
-
-            Anim {
-                type: Anim.FastSpatial
-            }
-        }
-
         contentItem: CustomMouseArea {
             id: mouse
 
@@ -346,6 +338,14 @@ Item {
 
                     onCanceled: root.cancelDrag()
                 }
+            }
+        }
+
+        Behavior on aside {
+            enabled: root.sliding
+
+            Anim {
+                type: Anim.FastSpatial
             }
         }
     }
