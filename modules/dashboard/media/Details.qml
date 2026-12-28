@@ -8,12 +8,15 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.utils
 
 ColumnLayout {
     id: root
 
     required property MediaSource source
+    property bool showGlobalVolume
 
+    readonly property bool controllingPlayer: !root.showGlobalVolume && root.source.volumeSupported
     readonly property bool hasUnknownLength: root.source.length > 2147483647
 
     function lengthStr(length: real): string {
@@ -186,42 +189,57 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.topMargin: Tokens.spacing.small
-        visible: root.source.volumeSupported
-        spacing: Tokens.spacing.small
+    TextMetrics {
+        id: volMetrics
 
-        MaterialIcon {
-            text: root.source.volume === 0 ? "volume_off" : "volume_up"
-            color: Colours.palette.onSurfaceVariant
-            fontStyle: Tokens.font.icon.small
-        }
-
-        StyledSlider {
-            Layout.fillWidth: true
-            value: root.source.volume
-            onInteraction: value => root.source.setVolume(value)
-        }
+        text: "100%"
+        font: Tokens.font.label.small
     }
 
-    // How loud the output device itself is, as opposed to the row above which (when the player
-    // supports it) is that one stream's own volume relative to the device
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: Tokens.spacing.small
         spacing: Tokens.spacing.small
 
-        MaterialIcon {
-            text: Audio.muted || Audio.volume === 0 ? "volume_off" : Audio.volume < 0.5 ? "volume_down" : "volume_up"
-            color: Colours.palette.onSurfaceVariant
-            fontStyle: Tokens.font.icon.small
+        StyledRect {
+            implicitWidth: volIcon.implicitWidth + Tokens.padding.small * 2
+            implicitHeight: volIcon.implicitHeight + Tokens.padding.extraSmall * 2
+            radius: Tokens.rounding.full
+            color: root.controllingPlayer ? Colours.tPalette.surfaceContainerHigh : "transparent"
+
+            StateLayer {
+                radius: parent.radius
+                disabled: !root.source.volumeSupported
+                onClicked: root.showGlobalVolume = !root.showGlobalVolume
+            }
+
+            MaterialIcon {
+                id: volIcon
+
+                anchors.centerIn: parent
+                text: root.controllingPlayer ? (root.source.muted ? "music_off" : "music_note") : (Audio.muted || Audio.volume === 0 ? "volume_off" : Audio.volume < 0.5 ? "volume_down" : "volume_up")
+                color: root.controllingPlayer ? Colours.palette.primary : Colours.palette.onSurfaceVariant
+                fontStyle: Tokens.font.icon.small
+            }
         }
 
         StyledSlider {
+            id: volSlider
+
+            readonly property real activeVol: root.controllingPlayer ? root.source.volume : (Audio.muted ? 0 : Audio.volume)
+
             Layout.fillWidth: true
-            value: Audio.muted ? 0 : Audio.volume
-            onInteraction: value => Audio.setVolume(value)
+            to: root.controllingPlayer && (root.source.local || root.source.matchedStream === null) ? 1 : Math.max(1, GlobalConfig.services.maxVolume)
+            value: Math.min(to, activeVol)
+            onInteraction: value => root.controllingPlayer ? root.source.setVolume(value * to) : Audio.setVolume(value * to)
+        }
+
+        StyledText {
+            Layout.preferredWidth: volMetrics.width
+            text: Strings.percentOne(volSlider.activeVol)
+            color: volSlider.activeVol > 1 ? Colours.palette.tertiary : Colours.palette.outline
+            font: volMetrics.font
+            horizontalAlignment: Text.AlignRight
         }
     }
 }

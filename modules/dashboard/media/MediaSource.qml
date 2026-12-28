@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 import Caelestia.I18n
 import qs.services
 
@@ -14,6 +15,8 @@ QtObject {
     // Set one of these: an MPRIS player to wrap, or local to wrap the in-shell player
     property MprisPlayer mpris
     property bool local
+    // Only resolve the player's PipeWire stream where a volume slider actually uses it
+    property bool trackVolume
 
     readonly property bool available: root.local ? Music.hasTrack : root.mpris !== null
     readonly property bool isPlaying: root.local ? Music.playing : (root.mpris?.isPlaying ?? false)
@@ -59,8 +62,11 @@ QtObject {
         return MprisLoopState.None;
     }
 
-    readonly property bool volumeSupported: root.local
-    readonly property real volume: Music.volume
+    readonly property PwNode matchedStream: root.trackVolume && !root.local ? Audio.findStreamForPlayer(root.mpris) : null
+
+    readonly property bool volumeSupported: root.local || root.matchedStream !== null || (root.mpris?.volumeSupported ?? false)
+    readonly property bool muted: root.local ? Music.volume <= 0 : root.matchedStream ? (Audio.getStreamMuted(root.matchedStream) || Audio.getStreamVolume(root.matchedStream) <= 0) : ((root.mpris?.volume ?? 0) <= 0)
+    readonly property real volume: root.local ? Music.volume : root.matchedStream ? (Audio.getStreamMuted(root.matchedStream) ? 0 : Audio.getStreamVolume(root.matchedStream)) : (root.mpris?.volume ?? 0)
 
     readonly property string identity: root.local ? Tr.tr("Novae player") : Players.getIdentity(root.mpris)
 
@@ -122,6 +128,11 @@ QtObject {
     }
 
     function setVolume(value: real): void {
-        Music.setVolume(value);
+        if (root.local)
+            Music.setVolume(value);
+        else if (root.matchedStream)
+            Audio.setStreamVolume(root.matchedStream, value);
+        else if (root.mpris?.volumeSupported)
+            root.mpris.volume = Math.max(0, Math.min(1, value));
     }
 }

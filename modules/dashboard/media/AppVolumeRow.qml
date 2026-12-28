@@ -39,7 +39,7 @@ ColumnLayout {
 
         StyledText {
             text: Strings.percentOne(root.modelData?.audio?.volume ?? 0)
-            color: Colours.palette.outline
+            color: (root.modelData?.audio?.volume ?? 0) > 1 ? Colours.palette.tertiary : Colours.palette.outline
             font: Tokens.font.label.small
         }
     }
@@ -52,16 +52,20 @@ ColumnLayout {
         }
 
         Layout.fillWidth: true
-        implicitHeight: Tokens.padding.medium * 2
+        implicitHeight: Math.ceil(slider.implicitHeight * slider.handleHeight)
 
         StyledSlider {
+            id: slider
+
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            implicitHeight: parent.implicitHeight
+            implicitHeight: Tokens.padding.medium * 1.5
+            handleHeight: 1.75
             radius: Tokens.rounding.small
-            value: root.modelData?.audio?.volume ?? 0
-            onInteraction: v => Audio.setStreamVolume(root.modelData, v)
+            to: Math.max(1, GlobalConfig.services.maxVolume)
+            value: Math.min(to, root.modelData?.audio?.volume ?? 0)
+            onInteraction: v => Audio.setStreamVolume(root.modelData, v * to)
         }
     }
 }

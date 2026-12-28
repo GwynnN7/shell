@@ -34,6 +34,7 @@ Item {
     }
     readonly property MediaSource mprisSource: MediaSource {
         mpris: Players.active
+        trackVolume: true
     }
     // Nothing external means the in-shell player is the only thing to control
     readonly property bool localActive: root.useLocal || !Players.active
@@ -251,11 +252,18 @@ Item {
                     // so the menu that comes out of it drops over the cover and details and leaves
                     // the lyrics column clear
                     SplitButton {
+                        id: sourcePicker
+
+                        readonly property MenuItem currentOption: {
+                            const local = root.localActive;
+                            const activePlayer = Players.active;
+                            return sourceItems.instances.find(i => local ? i.modelData.kind === "local" : i.modelData.player === activePlayer) ?? null;
+                        }
+
                         // Dropdown arrow leading, ahead of the name of the media system being
                         // controlled
                         expandOnLeft: true
                         menuItems: sourceItems.instances
-                        active: menuItems.find(i => root.localActive ? i.modelData.kind === "local" : i.modelData.player === Players.active) ?? null
                         // Drops down rather than up: the header sits at the top of the tab, so
                         // there is far more room below the button than above it, and Menu still
                         // flips it back up by itself if one ever grows too tall to fit (see
@@ -265,6 +273,39 @@ Item {
                         menu.onItemSelected: item => root.selectSource((item as SourceItem).modelData)
                         fallbackIcon: "music_note"
                         fallbackText: Tr.trCtx("No players", "no media players active")
+
+                        // Keep active synced even after Menu's click handler assigns active imperatively
+                        Binding {
+                            target: sourcePicker
+                            property: "active"
+                            value: sourcePicker.currentOption
+                            restoreMode: Binding.RestoreNone
+                        }
+
+                        WheelHandler {
+                            property real accum: 0
+
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            orientation: Qt.Vertical
+                            onWheel: event => {
+                                const opts = root.sourceOptions;
+                                if (opts.length < 2 || event.angleDelta.y === 0)
+                                    return;
+                                if ((accum > 0 && event.angleDelta.y < 0) || (accum < 0 && event.angleDelta.y > 0))
+                                    accum = 0;
+                                accum += event.angleDelta.y;
+                                if (Math.abs(accum) < 120) {
+                                    event.accepted = true;
+                                    return;
+                                }
+                                const step = accum > 0 ? -1 : 1;
+                                accum = 0;
+                                const idx = opts.findIndex(o => root.localActive ? o.kind === "local" : o.player === Players.active);
+                                const next = (Math.max(0, idx) + step + opts.length) % opts.length;
+                                root.selectSource(opts[next]);
+                                event.accepted = true;
+                            }
+                        }
                     }
 
                     Item {

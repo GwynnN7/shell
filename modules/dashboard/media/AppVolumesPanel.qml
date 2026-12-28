@@ -5,8 +5,10 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
+import Caelestia.State
 import qs.components
 import qs.components.containers
+import qs.components.controls
 import qs.services
 
 // NOTE(fork): the media tab's per-app volume drawer, the sibling of the equalizer one: the same
@@ -16,6 +18,8 @@ import qs.services
 // that app rather than with the output device.
 ClipRect {
     id: root
+
+    readonly property bool vertical: PersistentState.appVolumesVertical
 
     clip: true
     color: Colours.tPalette.surfaceContainer
@@ -56,6 +60,13 @@ ClipRect {
                 color: Colours.palette.outline
                 font: Tokens.font.label.small
             }
+
+            IconButton {
+                visible: Audio.streams.length > 0
+                icon: root.vertical ? "view_agenda" : "view_column"
+                type: IconButton.Text
+                onClicked: PersistentState.appVolumesVertical = !PersistentState.appVolumesVertical
+            }
         }
 
         StyledText {
@@ -79,13 +90,49 @@ ClipRect {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            visible: Audio.streams.length > 0
+            visible: Audio.streams.length > 0 && !root.vertical
             clip: true
-            spacing: Tokens.spacing.extraSmall
+            spacing: Tokens.spacing.small
             model: Audio.streams
 
             delegate: AppVolumeRow {
                 width: streams.width
+            }
+        }
+
+        Flickable {
+            id: verticalFlick
+
+            anchors.top: header.bottom
+            anchors.topMargin: Tokens.spacing.small
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            visible: Audio.streams.length > 0 && root.vertical
+            clip: true
+            flickableDirection: Flickable.HorizontalFlick
+            contentWidth: Math.max(width, verticalRow.implicitWidth)
+            contentHeight: height
+            interactive: contentWidth > width
+
+            RowLayout {
+                id: verticalRow
+
+                width: Math.max(verticalFlick.width, implicitWidth)
+                height: verticalFlick.height
+                spacing: Tokens.spacing.small
+
+                Repeater {
+                    model: Audio.streams
+
+                    AppVolumeBand {
+                        id: band
+
+                        wide: true
+                        Layout.minimumWidth: 84
+                        onMoved: volume => Audio.setStreamVolume(band.modelData, volume)
+                    }
+                }
             }
         }
     }
