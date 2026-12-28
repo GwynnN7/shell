@@ -9,6 +9,9 @@ const blockStart = "-- >>> caelestia window rules";
 const blockEnd = "-- <<< caelestia window rules";
 const rulePrefix = "-- rule: ";
 
+// What assets/window-rules.lua puts in front of its answer
+const reportPrefix = "caelestia-rules:";
+
 // How far a window put against an edge stays from it, clear of the bar, as a part of the screen
 const margin = 0.04;
 
@@ -226,4 +229,126 @@ function placement(at, size, screen) {
         x: percent(at[0] - screen.x, screen.width),
         y: percent(at[1] - screen.y, screen.height)
     };
+}
+
+// What `hyprctl eval` said to assets/window-rules.lua, as the rules in the order Hyprland was given
+// them, or null when it isn't an answer
+function parseReport(text) {
+    const start = text.indexOf(reportPrefix);
+    if (start < 0)
+        return null;
+    try {
+        return JSON.parse(text.slice(start + reportPrefix.length));
+    } catch (e) {
+        return null;
+    }
+}
+
+// The rules of the Hyprland config as [{ key, match, does }], one for each set of windows they pick
+// out. The dots give windows a tag and say elsewhere what the tag does, so the tags are followed
+// here: `does` is everything that happens to the windows, by Hyprland's own names
+function fromConfig(rules) {
+    // The tag a rule is about, when that is all it goes by
+    const tagOf = rule => Object.keys(rule.match ?? {}).join() === "tag" ? String(rule.match.tag) : "";
+    const effectsOf = rule => {
+        const out = Object.assign({}, rule);
+        for (const key of ["match", "tag", "name", "enabled"])
+            delete out[key];
+        return out;
+    };
+
+    const tags = {};
+    for (const rule of rules)
+        if (tagOf(rule))
+            tags[tagOf(rule)] = Object.assign(tags[tagOf(rule)] ?? {}, effectsOf(rule));
+
+    const used = new Set();
+    const byMatch = new Map();
+    for (const rule of rules) {
+        if (tagOf(rule) || rule.enabled === false)
+            continue;
+        const match = rule.match ?? {};
+        const key = JSON.stringify(Object.keys(match).sort().map(k => [k, match[k]]));
+        const entry = byMatch.get(key) ?? {
+            key,
+            match,
+            does: {}
+        };
+        const tag = String(rule.tag ?? "").replace(/^\+/, "");
+        if (tags[tag])
+            used.add(tag);
+        Object.assign(entry.does, effectsOf(rule), tags[tag] ?? {});
+        byMatch.set(key, entry);
+    }
+
+    // A tag nothing in the file gives out is still a rule, for windows tagged from elsewhere
+    for (const tag in tags)
+        if (!used.has(tag))
+            byMatch.set(`tag ${tag}`, {
+                key: `tag ${tag}`,
+                match: {
+                    tag
+                },
+                does: tags[tag]
+            });
+    return [...byMatch.values()].filter(e => Object.keys(e.does).length > 0);
+}
+
+// The choices in a pattern, as in "foot|steam_app_(default|[0-9]+)", split where they are not inside
+// brackets, and without the anchors and brackets around the whole of one
+function alternatives(regex) {
+    const out = [];
+    let depth = 0;
+    let set = false;
+    let part = "";
+    for (let i = 0; i < regex.length; i++) {
+        const c = regex[i];
+        if (c === "\\") {
+            part += c + (regex[++i] ?? "");
+            continue;
+        }
+        if (set)
+            set = c !== "]";
+        else if (c === "[")
+            set = true;
+        else if (c === "(")
+            depth++;
+        else if (c === ")")
+            depth--;
+        else if (c === "|" && depth === 0) {
+            out.push(part);
+            part = "";
+            continue;
+        }
+        part += c;
+    }
+    out.push(part);
+    if (out.length > 1)
+        return [].concat(...out.map(alternatives));
+
+    const bare = regex.replace(/^\(\?i\)/, "").replace(/^\^/, "").replace(/([^\\])\$$/, "$1");
+    const inner = wrapped(bare) ? bare.slice(1, -1) : bare;
+    return inner === regex ? [inner.replace(/\\([.\- ])/g, "$1")] : alternatives(inner);
+}
+
+// Whether one pair of brackets holds all of it, rather than "(a)b(c)"
+function wrapped(regex) {
+    if (!/^\((?!\?).*\)$/.test(regex))
+        return false;
+    let depth = 0;
+    for (let i = 0; i < regex.length; i++) {
+        if (regex[i] === "\\")
+            i++;
+        else if (regex[i] === "(")
+            depth++;
+        else if (regex[i] === ")" && --depth === 0)
+            return i === regex.length - 1;
+    }
+    return false;
+}
+
+// A size given as parts of the screen, as [width, height] in percent, or null
+function screenSize(size) {
+    const m = String(size).match(/^\(?monitor_w\s*\*\s*([\d.]+)\)?\s+\(?monitor_h\s*\*\s*([\d.]+)\)?$/);
+    return m ? [m[1], m[2]].map(f => Math.round(Number(f) * 1000) / 10) : null;
 }

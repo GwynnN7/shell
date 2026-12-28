@@ -21,6 +21,8 @@ Singleton {
     property bool loaded
     // See defaults() in utils/windowRules.js for what a rule holds
     property var rules: []
+    // The rules the Hyprland config comes with, only to be shown. See fromConfig() in utils/windowRules.js
+    property var configRules: []
 
     // The apps with a window open now, one entry per class: { class, title }
     readonly property var openApps: {
@@ -84,6 +86,13 @@ Singleton {
     function remove(id: string): void {
         root.rules = root.rules.filter(r => r.id !== id);
         commitTimer.restart();
+    }
+
+    // Has Hyprland go over its config's rules again. Nothing says when they change, so whatever shows
+    // them asks
+    function refreshConfigRules(): void {
+        if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
+            configProc.running = true;
     }
 
     // The open window a rule is about, or null
@@ -176,6 +185,21 @@ Singleton {
                 width: (mon.lastIpcObject?.transform % 2 ? mon.height : mon.width) / mon.scale,
                 height: (mon.lastIpcObject?.transform % 2 ? mon.width : mon.height) / mon.scale
             })));
+        }
+    }
+
+    Process {
+        id: configProc
+
+        command: ["hyprctl", "eval", `dofile(${Rules.luaString(Quickshell.shellPath("assets/window-rules.lua"))})`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = Rules.parseReport(text);
+                if (found)
+                    root.configRules = Rules.fromConfig(found);
+                else
+                    console.warn(`[WindowRules] couldn't read the rules in the Hyprland config: ${text.trim()}`);
+            }
         }
     }
 
