@@ -13,8 +13,6 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    property string quickshellVersion
-
     // Hidden debug menu: tap the version under the logo 7 times to reveal it
     property bool debugUnlocked: false
     property int debugTaps: 0
@@ -39,15 +37,6 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
-
-        // e.g. "Quickshell 0.3.0 (revision ...)"
-        Process {
-            running: true
-            command: ["quickshell", "--version"]
-            stdout: StdioCollector {
-                onStreamFinished: root.quickshellVersion = text.trim().split(" ")[1] ?? ""
-            }
-        }
 
         Process {
             id: dbgProc
@@ -183,7 +172,7 @@ PageBase {
 
         InfoRow {
             label: "Quickshell"
-            value: root.quickshellVersion || "…"
+            value: CUtils.quickshellVersion || "…"
         }
 
         InfoRow {
