@@ -6,6 +6,7 @@ import Quickshell.Services.Mpris
 import Caelestia
 import Caelestia.Config
 import qs.components.misc
+import qs.services
 import Quickshell.Io
 
 Singleton {
@@ -43,6 +44,9 @@ Singleton {
     // playing again, starts afresh
     property MprisPlayer browserDropped: null
 
+    // Saved per-player volume levels so togglePlayerMuted can restore them
+    property var volumeBeforeMute: ({})
+
     // Fired once per unique track (deduped per track below), e.g. the notch
     // uses this to trigger its own transient display of what's playing.
     signal trackChanged(title: string, artist: string)
@@ -50,6 +54,9 @@ Singleton {
     // Fired when the active player was switched automatically to whatever started playing, so that
     // views which can also show the in-shell player know to come back to the MPRIS one
     signal autoSwitched(player: MprisPlayer)
+
+    // Fired when the active player's volume or mute state is adjusted via IPC/shortcuts/OSD
+    signal playerVolumeChanged(volume: real, muted: bool, maxVolume: real)
 
     // Follows the audio: a player that starts playing becomes the active one, and if the active one
     // stops while another is still playing, that one takes over. Picking a player by hand still works,
@@ -65,6 +72,134 @@ Singleton {
     // When the remembered player last started playing, so the notch can tell whether this or
     // the local player (Music.lastPlayedAt) was more recently the one actually making sound
     property real rememberedAt: 0
+
+    function activeIsLocal(): bool {
+        if (Music.playing)
+            return true;
+        if (root.active?.isPlaying)
+            return false;
+        return Music.recentlyPlaying && (!root.recentPlayer || Music.lastPlayedAt >= root.rememberedAt);
+    }
+
+    // Resolve the active player's volume backend (in-shell Music, matched PipeWire stream, or MPRIS volume)
+    function playerVolumeTarget(): var {
+        if (root.activeIsLocal()) {
+            if (!Music.available)
+                return null;
+            return {
+                kind: "local",
+                key: "local",
+                volume: Music.volume,
+                muted: Music.volume <= 0,
+                maxVolume: 1
+            };
+        }
+
+        const active = root.active;
+        if (!active)
+            return null;
+
+        const stream = Audio.findStreamForPlayer(active);
+        if (stream) {
+            const vol = Audio.getStreamVolume(stream);
+            const muted = Audio.getStreamMuted(stream);
+            return {
+                kind: "stream",
+                key: `stream:${stream.id}`,
+                stream: stream,
+                volume: vol,
+                muted: muted || vol <= 0,
+                maxVolume: GlobalConfig.services.maxVolume
+            };
+        }
+
+        if (active.volumeSupported) {
+            return {
+                kind: "mpris",
+                key: `mpris:${active.dbusName || active.identity}`,
+                player: active,
+                volume: active.volume,
+                muted: active.volume <= 0,
+                maxVolume: 1
+            };
+        }
+
+        return null;
+    }
+
+    function applyPlayerVolume(target, newVolume: real): void {
+        const clamped = Math.max(0, Math.min(target.maxVolume, newVolume));
+        if (target.kind === "local")
+            Music.setVolume(clamped);
+        else if (target.kind === "stream")
+            Audio.setStreamVolume(target.stream, clamped);
+        else
+            target.player.volume = clamped;
+
+        root.playerVolumeChanged(clamped, clamped <= 0, target.maxVolume);
+    }
+
+    function setPlayerVolume(newVolume: real): void {
+        const target = root.playerVolumeTarget();
+        if (!target)
+            return;
+
+        root.applyPlayerVolume(target, newVolume);
+    }
+
+    function incrementPlayerVolume(amount: real): void {
+        const target = root.playerVolumeTarget();
+        if (!target)
+            return;
+
+        const step = amount || GlobalConfig.services.playerAudioIncrement;
+        const base = target.kind === "stream" && Audio.getStreamMuted(target.stream) ? 0 : target.volume;
+        root.applyPlayerVolume(target, base + step);
+        SoundEffects.play("volumeTick");
+    }
+
+    function decrementPlayerVolume(amount: real): void {
+        const target = root.playerVolumeTarget();
+        if (!target)
+            return;
+
+        const step = amount || GlobalConfig.services.playerAudioIncrement;
+        const base = target.kind === "stream" && Audio.getStreamMuted(target.stream) ? 0 : target.volume;
+        root.applyPlayerVolume(target, base - step);
+        SoundEffects.play("volumeTick");
+    }
+
+    function togglePlayerMuted(): void {
+        const target = root.playerVolumeTarget();
+        if (!target)
+            return;
+
+        if (target.kind === "stream") {
+            const stream = target.stream;
+            const streamMuted = Audio.getStreamMuted(stream);
+            const streamVol = Audio.getStreamVolume(stream);
+            if (streamMuted || streamVol <= 0) {
+                const saved = root.volumeBeforeMute[target.key];
+                const restored = streamVol > 0 ? streamVol : Math.min(target.maxVolume, saved > 0 ? saved : 0.5);
+                Audio.setStreamVolume(stream, restored);
+                root.playerVolumeChanged(restored, false, target.maxVolume);
+            } else {
+                root.volumeBeforeMute[target.key] = streamVol;
+                Audio.setStreamMuted(stream, true);
+                root.playerVolumeChanged(0, true, target.maxVolume);
+            }
+            return;
+        }
+
+        if (target.muted) {
+            const saved = root.volumeBeforeMute[target.key];
+            const restored = Math.min(target.maxVolume, saved > 0 ? saved : 0.5);
+            root.applyPlayerVolume(target, restored);
+        } else {
+            root.volumeBeforeMute[target.key] = target.volume;
+            root.applyPlayerVolume(target, 0);
+        }
+    }
 
     function isBrowser(player: MprisPlayer): bool {
         if (!player)
@@ -300,6 +435,46 @@ Singleton {
         name: "mediaStop"
         description: "Stop media playback"
         onPressed: root.active?.stop()
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "mediaVolumeUp"
+        description: "Raise active player volume"
+        onPressed: root.incrementPlayerVolume(0)
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "mediaVolumeDown"
+        description: "Lower active player volume"
+        onPressed: root.decrementPlayerVolume(0)
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "mediaVolumeMute"
+        description: "Toggle active player mute"
+        onPressed: root.togglePlayerMuted()
+    }
+
+    InternalIpc.Handler {
+        function volumeUp(): void {
+            root.incrementPlayerVolume(0);
+        }
+
+        function volumeDown(): void {
+            root.decrementPlayerVolume(0);
+        }
+
+        function toggleMute(): void {
+            root.togglePlayerMuted();
+        }
+
+        target: "player"
     }
 
     InternalIpc.Handler {

@@ -2164,6 +2164,15 @@ QtObject {
             path: [],
             title: Tr.tr("Services"),
             section: Tr.tr("Input increments"),
+            label: Tr.tr("Player volume step"),
+            subtext: Tr.tr("Amount the active player volume changes per step (%)"),
+            keywords: "scroll increment audio media player"
+        },
+        {
+            page: "services",
+            path: [],
+            title: Tr.tr("Services"),
+            section: Tr.tr("Input increments"),
             label: Tr.tr("Brightness step"),
             subtext: Tr.tr("Amount the brightness changes per scroll (%)")
         },

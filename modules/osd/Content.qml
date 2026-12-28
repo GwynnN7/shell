@@ -17,6 +17,10 @@ Item {
 
     required property real volume
     required property bool muted
+    required property bool playerMode
+    required property real playerVolume
+    required property bool playerMuted
+    required property real playerMaxVolume
     required property real sourceVolume
     required property bool sourceMuted
     required property real brightness
@@ -31,9 +35,16 @@ Item {
         anchors.horizontalCenterOffset: CUtils.clamp(Tokens.padding.large - Config.border.thickness, 0, Tokens.padding.large) / 2
         spacing: Tokens.spacing.medium
 
-        // Speaker volume
+        // Speaker or active player volume
         CustomMouseArea {
             function onWheel(event: WheelEvent) {
+                if (root.playerMode) {
+                    if (event.angleDelta.y > 0)
+                        Players.incrementPlayerVolume(0);
+                    else if (event.angleDelta.y < 0)
+                        Players.decrementPlayerVolume(0);
+                    return;
+                }
                 if (event.angleDelta.y > 0)
                     Audio.incrementVolume();
                 else if (event.angleDelta.y < 0)
@@ -46,10 +57,10 @@ Item {
             FilledSlider {
                 anchors.fill: parent
 
-                icon: Icons.getVolumeIcon(value, root.muted)
-                value: root.volume
-                to: GlobalConfig.services.maxVolume
-                onMoved: Audio.setVolume(value)
+                icon: root.playerMode ? (root.playerMuted || value <= 0 ? "music_off" : "music_note") : Icons.getVolumeIcon(value, root.muted)
+                value: root.playerMode ? (root.playerMuted ? 0 : root.playerVolume) : root.volume
+                to: root.playerMode ? root.playerMaxVolume : GlobalConfig.services.maxVolume
+                onMoved: root.playerMode ? Players.setPlayerVolume(value) : Audio.setVolume(value)
             }
         }
 
