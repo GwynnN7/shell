@@ -17,8 +17,9 @@ Item {
     required property ShellScreen screen
     required property FileDialog facePicker
 
-    readonly property var dashboardTabs: {
-        const allTabs = [
+    // Every tab in the user's order, the hidden ones too
+    readonly property var allTabs: {
+        const tabs = [
             {
                 id: "dashboard",
                 component: dashComponent,
@@ -48,8 +49,9 @@ Item {
                 enabled: Config.dashboard.showWeather
             }
         ];
-        return DashboardTabs.sorted(allTabs.filter(tab => tab.enabled), Config.dashboard.tabOrder);
+        return DashboardTabs.sorted(tabs, Config.dashboard.tabOrder);
     }
+    readonly property var dashboardTabs: allTabs.filter(tab => tab.enabled)
 
     readonly property real nonAnimWidth: dashboardTabs.length > 0 ? Math.ceil(view.implicitWidth) + viewWrapper.anchors.margins * 2 : 0
     readonly property real nonAnimHeight: dashboardTabs.length > 0 ? Math.ceil(tabs.implicitHeight) + tabs.anchors.topMargin + Math.ceil(view.implicitHeight) + viewWrapper.anchors.margins * 2 : 0
@@ -69,10 +71,23 @@ Item {
             root.screenState.dashboardTabId = tabs[Math.max(0, Math.min(root.screenState.dashboardTab, tabs.length - 1))].id;
     }
 
+    // Puts one of the shown tabs where another is. Moved among all of them, so hidden ones keep their place
+    function moveTab(from: int, to: int): void {
+        const all = root.allTabs;
+        const index = i => all.findIndex(tab => tab.id === root.dashboardTabs[i]?.id);
+        const a = index(from);
+        const b = index(to);
+        if (a >= 0 && b >= 0 && a !== b)
+            GlobalConfig.dashboard.tabOrder = DashboardTabs.moved(all, Config.dashboard.tabOrder, a, b);
+    }
+
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
 
-    onDashboardTabsChanged: restoreTab()
+    onDashboardTabsChanged: {
+        reordered.restart();
+        restoreTab();
+    }
     Component.onCompleted: restoreTab()
 
     Connections {
@@ -87,6 +102,14 @@ Item {
         target: root.screenState
     }
 
+    // Runs while the pages are put in a new order, for the open one to stay in view rather than slide
+    // past the others to its new place
+    Timer {
+        id: reordered
+
+        interval: 100
+    }
+
     Tabs {
         id: tabs
 
@@ -99,6 +122,7 @@ Item {
         nonAnimWidth: root.nonAnimWidth - anchors.margins * 2
         screenState: root.screenState
         tabs: root.dashboardTabs
+        onMoved: (from, to) => root.moveTab(from, to)
     }
 
     ClipRect {
@@ -118,8 +142,14 @@ Item {
 
             readonly property int currentIndex: Math.min(root.screenState.dashboardTab, repeater.count - 1)
             readonly property Item currentItem: {
-                CUtils.dependency(repeater.count); // Trigger update on count change
-                return repeater.itemAt(currentIndex);
+                // By id, as the pages may not have been moved yet when the open tab's position changes
+                const id = root.dashboardTabs[currentIndex]?.id;
+                for (let i = 0; i < repeater.count; i++) {
+                    const pane = repeater.itemAt(i);
+                    if (pane?.modelData === id) // qmllint disable missing-property
+                        return pane;
+                }
+                return null;
             }
 
             anchors.fill: parent
@@ -322,9 +352,10 @@ Item {
                 Repeater {
                     id: repeater
 
-                    // By position, like the tab bar's, so that the two always agree on which is which
+                    // By id, so a page is moved rather than made again when the tabs are reordered,
+                    // which would lose whatever was being done on it
                     model: ScriptModel {
-                        values: root.dashboardTabs.map((_, i) => i)
+                        values: root.dashboardTabs.map(tab => tab.id)
                     }
 
                     onCountChanged: {
@@ -340,13 +371,13 @@ Item {
                     delegate: Loader {
                         id: paneLoader
 
-                        required property int modelData
+                        required property string modelData
 
                         Layout.alignment: Qt.AlignTop
                         Layout.preferredWidth: Math.ceil((item as Item)?.implicitWidth ?? 0)
                         Layout.preferredHeight: Math.ceil((item as Item)?.implicitHeight ?? 0)
 
-                        sourceComponent: root.dashboardTabs[modelData]?.component ?? null
+                        sourceComponent: root.allTabs.find(tab => tab.id === modelData)?.component ?? null
                     }
                 }
             }
@@ -388,7 +419,7 @@ Item {
 
             // Not while the fingers are moving the pages, which has to follow them exactly
             Behavior on contentX {
-                enabled: !swipe.swiping
+                enabled: !swipe.swiping && !reordered.running
 
                 Anim {}
             }

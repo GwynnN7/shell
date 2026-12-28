@@ -21,7 +21,75 @@ Item {
     readonly property int openIndex: Math.max(0, Math.min(root.screenState.dashboardTab, bar.count - 1))
     readonly property Item openTab: bar.count > 0 ? bar.itemAt(openIndex) : null
 
+    // NOTE(fork): the desk editor's Dashboard page lets the tabs be dragged into another order, as it
+    // does the tiles (DashGrid.qml)
+    readonly property bool editing: root.screenState.deskEdit && root.screenState.deskEditPanel === "dashboard"
+    readonly property real tabWidth: bar.count > 0 ? (bar.width - bar.spacing * (bar.count - 1)) / bar.count : 0
+    readonly property real tabStep: tabWidth + bar.spacing
+    // The tab being dragged and how far, and then the same while it settles into its new place
+    property bool dragging
+    // Whether the others slide as they move aside. Off before a drop: they already are where it puts them
+    property bool sliding
+    property int dragIndex: -1
+    property real dragOffset
+    readonly property int dropIndex: dragging && tabStep > 0 ? Math.max(0, Math.min(bar.count - 1, dragIndex + Math.round(dragOffset / tabStep))) : dragIndex
+
+    signal moved(from: int, to: int)
+
+    function startDrag(index: int): void {
+        settle.stop();
+        root.dragOffset = 0;
+        root.dragIndex = index;
+        root.sliding = true;
+        root.dragging = true;
+    }
+
+    function drag(offset: real): void {
+        const first = -root.dragIndex * root.tabStep;
+        root.dragOffset = Math.max(first, Math.min(first + (bar.count - 1) * root.tabStep, offset));
+    }
+
+    // Reordered straight away, the tab then sliding the rest of the way from where it was let go
+    function endDrag(): void {
+        const from = root.dragIndex;
+        const to = root.dropIndex;
+        root.sliding = false;
+        root.dragging = false;
+        root.dragIndex = to;
+        root.dragOffset -= (to - from) * root.tabStep;
+        if (to !== from)
+            root.moved(from, to);
+        settle.start();
+    }
+
+    function cancelDrag(): void {
+        settle.stop();
+        root.dragging = false;
+        root.dragIndex = -1;
+        root.dragOffset = 0;
+    }
+
+    onEditingChanged: {
+        if (!editing)
+            cancelDrag();
+    }
+
+    onTabsChanged: {
+        if (dragging)
+            cancelDrag();
+    }
+
     implicitHeight: bar.implicitHeight + bar.anchors.topMargin + indicator.implicitHeight + indicator.anchors.topMargin + separator.implicitHeight
+
+    Anim {
+        id: settle
+
+        type: Anim.FastSpatial
+        target: root
+        property: "dragOffset"
+        to: 0
+        onFinished: root.dragIndex = -1
+    }
 
     TabBar {
         id: bar
@@ -85,7 +153,7 @@ Item {
             const tab = root.openTab;
             const width = (root.nonAnimWidth - bar.spacing * (bar.count - 1)) / bar.count;
             const tabWidth = tab?.implicitWidth ?? width;
-            return width * root.openIndex + (width - tabWidth) / 2;
+            return width * root.openIndex + (width - tabWidth) / 2 + ((tab as Tab)?.shift ?? 0);
         }
 
         clip: true
@@ -100,7 +168,10 @@ Item {
             radius: Tokens.rounding.full
         }
 
+        // Not while the tabs are being dragged about, when it goes along with its own
         Behavior on x {
+            enabled: root.dragIndex < 0
+
             Anim {}
         }
 
@@ -125,12 +196,38 @@ Item {
 
         required property string iconName
         readonly property bool current: TabBar.index === root.openIndex
+        readonly property bool held: TabBar.index === root.dragIndex
+        // How far it is from its own place: under the pointer, or out of the way of the one that is
+        readonly property real shift: held ? root.dragOffset : aside
+        property real aside: {
+            const index = TabBar.index;
+            if (!root.dragging || held)
+                return 0;
+            if (index > root.dragIndex && index <= root.dropIndex)
+                return -root.tabStep;
+            if (index < root.dragIndex && index >= root.dropIndex)
+                return root.tabStep;
+            return 0;
+        }
 
         // Uniform width across all tabs
-        width: bar.count > 0 ? (bar.width - bar.spacing * (bar.count - 1)) / bar.count : implicitWidth
+        width: bar.count > 0 ? root.tabWidth : implicitWidth
         implicitWidth: implicitContentWidth
         implicitHeight: implicitContentHeight
         background: null
+        z: held ? 1 : 0
+
+        transform: Translate {
+            x: tab.shift
+        }
+
+        Behavior on aside {
+            enabled: root.sliding
+
+            Anim {
+                type: Anim.FastSpatial
+            }
+        }
 
         contentItem: CustomMouseArea {
             id: mouse
@@ -190,6 +287,65 @@ Item {
 
                 text: tab.text
                 color: tab.current ? Colours.palette.primary : Colours.palette.onSurfaceVariant
+            }
+
+            // While editing: an outline, and the whole tab to drag. A click still opens it
+            StyledRect {
+                anchors.fill: stateLayer
+                anchors.leftMargin: Tokens.spacing.extraSmall / 2
+                anchors.rightMargin: Tokens.spacing.extraSmall / 2
+                visible: root.editing
+                radius: Tokens.rounding.medium
+                color: moveArea.containsMouse || tab.held ? Qt.alpha(Colours.palette.primary, 0.1) : "transparent"
+                border.width: 2
+                border.color: moveArea.containsMouse || tab.held ? Colours.palette.primary : Qt.alpha(Colours.palette.outline, 0.6)
+
+                Behavior on color {
+                    enabled: root.dragIndex < 0
+
+                    CAnim {}
+                }
+
+                Behavior on border.color {
+                    enabled: root.dragIndex < 0
+
+                    CAnim {}
+                }
+
+                MouseArea {
+                    id: moveArea
+
+                    // In the bar, as the tab itself moves along with the pointer
+                    property real pressX
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    preventStealing: true
+                    cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                    onPressed: e => pressX = mapToItem(bar, e.x, e.y).x
+
+                    onPositionChanged: e => {
+                        if (!pressed)
+                            return;
+                        const offset = mapToItem(bar, e.x, e.y).x - pressX;
+                        if (!root.dragging) {
+                            if (Math.abs(offset) < 6)
+                                return;
+                            root.startDrag(tab.TabBar.index);
+                        }
+                        root.drag(offset);
+                    }
+
+                    onReleased: {
+                        if (root.dragging)
+                            root.endDrag();
+                        else
+                            root.screenState.dashboardTab = tab.TabBar.index;
+                    }
+
+                    onCanceled: root.cancelDrag()
+                }
             }
         }
     }
