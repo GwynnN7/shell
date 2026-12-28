@@ -7,8 +7,8 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
-import qs.services
 import qs.components.filedialog
+import qs.services
 
 Item {
     id: root
@@ -44,7 +44,13 @@ Item {
                 enabled: Config.dashboard.showWeather
             }
         ];
-        return allTabs.filter(tab => tab.enabled).concat(Object.values(Plugins.dashboardTabs));
+        const pluginTabs = Object.values(Plugins.dashboardTabs).map(tab => ({
+                    component: tab.component,
+                    iconName: tab.icon,
+                    text: tab.name,
+                    enabled: tab.enabled ?? true
+                }));
+        return allTabs.concat(pluginTabs).filter(tab => tab.enabled);
     }
 
     readonly property real nonAnimWidth: dashboardTabs.length > 0 ? Math.ceil(view.implicitWidth) + viewWrapper.anchors.margins * 2 : 0
