@@ -7,6 +7,7 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
+import qs.services
 import qs.components.filedialog
 
 Item {
@@ -43,7 +44,7 @@ Item {
                 enabled: Config.dashboard.showWeather
             }
         ];
-        return allTabs.filter(tab => tab.enabled);
+        return allTabs.filter(tab => tab.enabled).concat(Object.values(Plugins.dashboardTabs));
     }
 
     readonly property real nonAnimWidth: dashboardTabs.length > 0 ? Math.ceil(view.implicitWidth) + viewWrapper.anchors.margins * 2 : 0
