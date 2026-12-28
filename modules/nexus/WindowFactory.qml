@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Multimedia
 import Caelestia.Scheme
 import qs.components
 import qs.services
@@ -41,6 +42,8 @@ Singleton {
                 if (!visible)
                     destroy();
             }
+
+            Component.onDestruction: MediaUtils.purgePixmapCache()
 
             implicitWidth: nexus.implicitWidth
             implicitHeight: nexus.implicitHeight

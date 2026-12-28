@@ -16,6 +16,9 @@ public:
     Q_INVOKABLE static bool isSupported(const QString& path);
     Q_INVOKABLE static bool isImage(const QString& path);
     Q_INVOKABLE static bool isVideo(const QString& path);
+
+    // Evicts unreferenced textures/images from Qt Quick's global QQuickPixmapCache.
+    Q_INVOKABLE static void purgePixmapCache();
 };
 
 } // namespace caelestia::shell::multimedia

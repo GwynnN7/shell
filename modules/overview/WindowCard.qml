@@ -310,7 +310,7 @@ ClippingRectangle {
         onTriggered: {
             const address = root.client?.address ?? "";
             if (address && view.ready && view.fits && !view.stale)
-                view.grabToImage(result => Hypr.storeSnapshot(address, result));
+                view.grabToImage(result => Hypr.storeSnapshot(address, result), Qt.size(Math.max(1, Math.round(root.width)), Math.max(1, Math.round(root.height))));
         }
     }
 

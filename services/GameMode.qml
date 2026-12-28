@@ -7,6 +7,7 @@ import Quickshell.Services.UPower
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Multimedia
 import Caelestia.State
 import qs.services
 import qs.utils
@@ -113,6 +114,7 @@ Singleton {
     onEnabledChanged: {
         PersistentState.gameMode = root.enabled;
         startupTimer.stop();
+        reclaimTimer.stop();
         hyprReapplyTimer.stop();
         reloadRateTimer.stop();
 
@@ -125,6 +127,7 @@ Singleton {
             root.applyPowerProfile();
             Monitors.applyRefreshRate(root.cfg.setRefreshRate);
             root.setDynamicConfs();
+            reclaimTimer.restart();
             if (GlobalConfig.utilities.toasts.gameModeChanged)
                 Toaster.toast(Tr.tr("Game mode enabled"), Tr.tr("Applied game mode optimizations"), "gamepad");
         } else {
@@ -143,8 +146,24 @@ Singleton {
             root.applyPowerProfile();
             root.setDynamicConfs();
             startupTimer.start();
+            reclaimTimer.start();
         }
         root.initialised = true;
+    }
+
+    // Reclaim cached pixmaps, snapshots, and window scene graph resources after Game mode settles
+    Timer {
+        id: reclaimTimer
+
+        interval: 500
+        onTriggered: {
+            if (!root.enabled)
+                return;
+            Hypr.clearSnapshots();
+            gc();
+            MediaUtils.purgePixmapCache();
+            CUtils.releaseAllWindowResources(true);
+        }
     }
 
     // Re-applies game mode's Hyprland options, power profile and refresh rate once Hyprland,

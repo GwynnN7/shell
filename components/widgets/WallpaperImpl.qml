@@ -69,6 +69,7 @@ Item {
             if (root.transitionProgress >= 1) {
                 root.fromCapture = null;
                 root.transitioning = false;
+                Qt.callLater(() => CUtils.releaseWindowResources(root));
             }
         }
     }

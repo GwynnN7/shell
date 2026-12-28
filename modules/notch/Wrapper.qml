@@ -162,7 +162,7 @@ Item {
     // On a side bar it no longer morphs into the bar with windows open (it just hangs below the top edge like the empty-
     // workspace state), so standing there persistently would be a permanent floating pill rather than something that
     // read as tucked away - a side bar only gets the brief track-change pill there instead (see trackActive)
-    readonly property bool wanted: emptyWorkspace ? Config.notch.showOnEmptyWorkspace : (!(root.barRef?.vertical ?? false) && Config.notch.showWithWindows && !root.barActiveWindowShown)
+    readonly property bool wanted: !Hypr.hasFullscreenWindow(root.monitor) && (emptyWorkspace ? Config.notch.showOnEmptyWorkspace : (!(root.barRef?.vertical ?? false) && Config.notch.showWithWindows && !root.barActiveWindowShown))
     // Whether the standing notch has music to show
     readonly property bool musicShown: Config.notch.showMusic && root.hasRecent
     // NOTE(fork): a countdown stands beside the clock for as long as it has something left to
@@ -323,12 +323,12 @@ Item {
         clientPoll.restart();
     }
 
-    onLeftExtTargetChanged: captureCover()
-    onRightExtTargetChanged: captureCover()
+    onLeftExtTargetChanged: Qt.callLater(captureCover)
+    onRightExtTargetChanged: Qt.callLater(captureCover)
 
-    onWidthChanged: captureCover()
-    onHeightChanged: captureCover()
-    onOffsetScaleChanged: captureCover()
+    onWidthChanged: Qt.callLater(captureCover)
+    onHeightChanged: Qt.callLater(captureCover)
+    onOffsetScaleChanged: Qt.callLater(captureCover)
 
     onPollClientsChanged: if (!pollClients) {
         clients = [];

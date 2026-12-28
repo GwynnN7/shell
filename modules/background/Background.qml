@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Multimedia
 import Caelestia.Scheme
 import qs.components
 import qs.components.containers
@@ -155,7 +156,12 @@ Variants {
 
             // Whether tiled (non-floating) windows are covering this monitor's desktop; floating ones leave it visible
             readonly property var monitor: Hypr.monitorFor(win.screen)
+            readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(monitor)
             readonly property bool occupied: !(monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true)
+            // Debounced fullscreen occlusion and Game mode suspension when windows cover this monitor
+            property bool occluded: false
+            readonly property bool deskSuspended: occluded || (PowerSaving.gameMode && occupied)
+
             // NOTE(fork): floating windows can hide the desktop just as well when they are big enough.
             // Sampled on a coarse grid across the monitor: true once nine points in ten are under a
             // window. Only things that cost something to run while nobody sees them (a plugin's snow) use
@@ -192,6 +198,15 @@ Variants {
                 return hideWithWindows ? 1 - occupiedProg : 1;
             }
 
+            onHasFullscreenChanged: {
+                if (!hasFullscreen) {
+                    occludeTimer.stop();
+                    occluded = false;
+                } else {
+                    occludeTimer.restart();
+                }
+            }
+
             // Rearranging only makes sense on a desktop that can be seen. The surface sits under
             // every window, so a window opening over it would otherwise leave the mode running
             // unseen behind it, still holding the keyboard for its Escape
@@ -212,6 +227,21 @@ Variants {
             Behavior on editProg {
                 Anim {
                     type: Anim.DefaultEffects
+                }
+            }
+
+            Timer {
+                id: occludeTimer
+
+                interval: 750
+                onTriggered: {
+                    if (insets.hasFullscreen) {
+                        insets.occluded = true;
+                        Qt.callLater(() => {
+                            MediaUtils.purgePixmapCache();
+                            CUtils.releaseWindowResources(win);
+                        });
+                    }
                 }
             }
         }
@@ -435,7 +465,7 @@ Variants {
                 y: ceiling ? insets.barTop : parent.height - height
                 height: item ? item.maxBarHeight : 0
                 asynchronous: true
-                active: Config.background.floorEqualizer.enabled && !PowerSaving.pauseVisualisers
+                active: Config.background.floorEqualizer.enabled && !PowerSaving.pauseVisualisers && !insets.deskSuspended
                 opacity: reveal
                 visible: opacity > 0
 
@@ -458,7 +488,7 @@ Variants {
 
                 asynchronous: true
                 opacity: win.introFront
-                active: Config.background.desktopClock.enabled
+                active: Config.background.desktopClock.enabled && !insets.deskSuspended
 
                 anchors.leftMargin: Tokens.padding.extraLargeIncreased + insets.barLeft
                 anchors.rightMargin: Tokens.padding.extraLargeIncreased + insets.barRight
@@ -570,7 +600,7 @@ Variants {
                 readonly property real reveal: insets.revealFor(Config.background.desktopIcons.hideWithWindows)
 
                 // Unloaded outright while hidden behind windows, so it costs nothing (no timers, no services, no redraws)
-                active: Config.background.desktopIcons.enabled && reveal > 0
+                active: Config.background.desktopIcons.enabled && !insets.deskSuspended && reveal > 0
                 visible: reveal > 0
                 opacity: reveal * win.introFront
                 scale: 0.94 + 0.06 * reveal * win.introFront
@@ -609,7 +639,7 @@ Variants {
                 // and with windows open (most of the time) nobody can see them
                 // NOTE(fork): kept loaded while the desktop editor is open, even with widgets switched off, so its
                 // Widgets page and the Add widgets entry in the right-click menu have a picker to open
-                active: (GlobalConfig.background.desktopWidgets.enabled && (rearranging || reveal > 0)) || deskEditor.open
+                active: (GlobalConfig.background.desktopWidgets.enabled && !insets.deskSuspended && (rearranging || reveal > 0)) || deskEditor.open
                 visible: rearranging || reveal > 0
                 opacity: rearranging ? 1 : reveal * win.introFront
                 scale: 0.97 + 0.03 * reveal * win.introFront
@@ -667,7 +697,7 @@ Variants {
                 readonly property real room: parent.width - insets.barLeft - insets.barRight - 96
 
                 asynchronous: true
-                active: Config.background.desktopLyrics.enabled && !PowerSaving.pauseLyrics
+                active: Config.background.desktopLyrics.enabled && !PowerSaving.pauseLyrics && !insets.deskSuspended && reveal > 0
 
                 // Longer lines than half the screen wrap rather than push the visualiser off its sides
                 width: split && item ? Math.min(room / 2, Math.max(240, (item as DesktopLyrics).widestLine)) : room

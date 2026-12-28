@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia.Config
+import Caelestia.Multimedia
 import qs.components
 import qs.services
 
@@ -113,6 +114,7 @@ Scope {
                             scope.windowActive = false;
                             Qt.callLater(() => {
                                 gc();
+                                MediaUtils.purgePixmapCache();
                             });
                         }
                     }

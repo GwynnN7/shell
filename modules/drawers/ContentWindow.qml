@@ -6,6 +6,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Caelestia
 import Caelestia.Blobs
 import Caelestia.Config
 import Caelestia.Scheme
@@ -166,6 +167,17 @@ StyledWindow {
         CAnim {}
     }
 
+    // Release cached scene graph FBOs after the blob layer or shadow effect is dropped
+    Timer {
+        id: layerReclaimTimer
+
+        interval: 250
+        onTriggered: {
+            if (!blobsLayer.layer.enabled || !blobsLayer.layer.effect)
+                CUtils.releaseWindowResources(root);
+        }
+    }
+
     Region {
         id: emptyRegion
 
@@ -260,16 +272,45 @@ StyledWindow {
     }
 
     Item {
+        id: blobsLayer
+
+        // Drop the blob layer while fullscreen hides the frame and no overlay panel is active;
+        // fullscreen notifications use FullscreenOverlay unless ContentWindow is on Overlay.
+        readonly property bool blobsVisible: root.fsTransitionProg < 1 || (root.onOverlayLayer && (panels.notifications.hasPopups || panels.notifications.visible)) || panels.osd.visible || panels.dashboard.visible || panels.launcher.visible || panels.sidebar.visible || panels.utilities.visible || panels.popouts.hasCurrent || panels.dock.visible || panels.notch.visible || sessionMenu.visible || authBg.hosting
+
         anchors.fill: parent
+        visible: blobsVisible
         opacity: root.surfaceColour.a * root.underMenuOpacity
         // The layer also makes the frame's opacity apply to all the blobs as one surface. Without it, where two blobs
         // overlap (the notch on the bar, say) the translucent colour is applied twice and shows as darker patches, so
         // it is only dropped when there is no shadow to draw and the frame is fully opaque.
-        layer.enabled: PowerSaving.shadows || root.surfaceColour.a < 1
-        layer.effect: MultiEffect {
-            shadowEnabled: PowerSaving.shadows
-            blurMax: 15
-            shadowColor: Qt.alpha("black", Math.max(0, root.shadowOpacity))
+        layer.enabled: blobsVisible && (PowerSaving.shadows || Colours.tPalette.surface.a < 1 || (PowerSaving.animations && root.surfaceColour.a < 1))
+        // Swap the MultiEffect Component rather than toggling shadowEnabled on a live effect so Qt releases its FBOs
+        layer.effect: blobsVisible && PowerSaving.shadows ? blobsShadowEffect : null
+        // Reset sourceRect when dropping MultiEffect while layer.enabled stays true so stale
+        // auto-padding does not scale BlobInvertedRect inward
+        layer.sourceRect: layer.effect ? Qt.rect(0, 0, 0, 0) : Qt.rect(0, 0, width, height)
+        layer.onEnabledChanged: {
+            if (!layer.enabled)
+                layerReclaimTimer.restart();
+            else if (layer.effect)
+                layerReclaimTimer.stop();
+        }
+        layer.onEffectChanged: {
+            if (!layer.effect)
+                layerReclaimTimer.restart();
+            else if (layer.enabled)
+                layerReclaimTimer.stop();
+        }
+
+        Component {
+            id: blobsShadowEffect
+
+            MultiEffect {
+                shadowEnabled: true
+                blurMax: 15
+                shadowColor: Qt.alpha("black", Math.max(0, root.shadowOpacity))
+            }
         }
 
         BlobGroup {

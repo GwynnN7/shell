@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Caelestia
 import qs.components.containers
 import qs.components.plugins
 import qs.services
@@ -25,6 +26,12 @@ Variants {
         visible: !PowerSaving.pausePlugins && slot.items.some(i => i.shown ?? false)
         mask: Region {}
         surfaceFormat.opaque: false
+
+        Component.onCompleted: CUtils.setWindowPersistent(win, false)
+        onVisibleChanged: {
+            if (!visible)
+                CUtils.releaseWindowResources(win);
+        }
 
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.exclusionMode: ExclusionMode.Ignore

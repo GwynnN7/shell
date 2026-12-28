@@ -11,6 +11,7 @@ qml_module(caelestia-core
     LIBRARIES
         Qt::Gui
         Qt::Quick
+        Qt::QuickPrivate
         Qt::Concurrent
         PkgConfig::Qalculate
         caelestia::caelestia
