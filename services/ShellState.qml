@@ -9,6 +9,9 @@ import qs.services
 Singleton {
     property ShellRoot shellRoot
 
+    // Mapped drawers window reused by services that only need a Wayland surface handle
+    readonly property var primaryWindow: components.instances.find(c => c.rootWindow)?.rootWindow ?? null
+
     // NOTE(fork): whether the session lock is up, published here by modules/lock/Lock.qml so
     // anything that has to know (the notch's island, say) does not have to reach into the lock
     property bool sessionLocked

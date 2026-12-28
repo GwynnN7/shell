@@ -208,11 +208,30 @@ Scope {
     Variants {
         model: Screens.screens
 
-        SwitcherWindow {
-            required property ShellScreen modelData
+        Scope {
+            id: scope
 
-            screen: modelData
-            switcher: root
+            required property ShellScreen modelData
+            readonly property bool open: root.open && (Hypr.monitorFor(modelData)?.name ?? "") === root.monitorName
+            property bool windowActive: open
+
+            onOpenChanged: {
+                if (open)
+                    windowActive = true;
+            }
+
+            LazyLoader {
+                active: scope.windowActive
+
+                SwitcherWindow {
+                    screen: scope.modelData
+                    switcher: root
+                    onCloseAnimationFinished: {
+                        if (!scope.open)
+                            scope.windowActive = false;
+                    }
+                }
+            }
         }
     }
 }

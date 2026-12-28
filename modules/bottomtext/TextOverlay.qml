@@ -12,7 +12,7 @@ import qs.services
 // NOTE(fork): bottom-of-screen random text overlay with configurable transition animations
 // (fade, slide, typewriter, scramble, pop, none).
 Variants {
-    model: Screens.screens
+    model: GlobalConfig.utilities.bottomText.enabled ? Screens.screens : []
 
     StyledWindow {
         id: win

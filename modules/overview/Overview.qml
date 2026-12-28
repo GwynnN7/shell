@@ -1,6 +1,10 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia.Config
+import qs.components
 import qs.services
 
 // Overview of all workspaces and their windows, opened by a 4-finger swipe up
@@ -86,10 +90,34 @@ Scope {
     Variants {
         model: Screens.screens
 
-        OverviewWindow {
-            required property ShellScreen modelData
+        Scope {
+            id: scope
 
-            screen: modelData
+            required property ShellScreen modelData
+            readonly property ScreenState screenState: ShellState.forScreen(modelData)
+            readonly property bool open: (screenState?.overview ?? false) && GlobalConfig.forScreen(modelData.name).overview.enabled
+            property bool windowActive: open
+
+            onOpenChanged: {
+                if (open)
+                    windowActive = true;
+            }
+
+            LazyLoader {
+                active: scope.windowActive
+
+                OverviewWindow {
+                    screen: scope.modelData
+                    onCloseAnimationFinished: {
+                        if (!scope.open) {
+                            scope.windowActive = false;
+                            Qt.callLater(() => {
+                                gc();
+                            });
+                        }
+                    }
+                }
+            }
         }
     }
 }

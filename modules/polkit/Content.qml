@@ -67,7 +67,9 @@ Item {
     // NOTE(fork): 0 while there is nothing to ask, 1 once the panel is down and open. One eased
     // value drives the whole morph - the drop from the edge, the growth out of the pill and (just
     // behind it) the content fading in - so it reads as one move rather than three.
-    property real openProg: root.flow !== null ? 1 : 0
+    // Start closed when lazily created so NotchIsland.authScreen/authHosted settle before opening
+    property bool opened: false
+    property real openProg: opened && root.flow !== null ? 1 : 0
     // The content comes in behind the shape, and goes out in front of it
     readonly property real contentProg: Math.max(0, Math.min(1, (root.openProg - 0.45) / 0.55))
     // And the pill's own icon is gone before the content arrives, so the two never overlap
@@ -99,6 +101,15 @@ Item {
             root.heldIcon = root.flow.iconName ?? "";
             focusTimer.restart();
         }
+    }
+
+    Component.onCompleted: {
+        if (root.flow) {
+            root.heldMessage = root.flow.message ?? "";
+            root.heldIcon = root.flow.iconName ?? "";
+            focusTimer.restart();
+        }
+        Qt.callLater(() => root.opened = true);
     }
 
     focus: true
@@ -179,7 +190,7 @@ Item {
 
         // Hosted, the drawers window dims the screen instead, under the panel: dimmed from here, over
         // the top of it, the panel would be dimmed too
-        color: Qt.alpha("black", root.hosted ? 0 : 0.45 * root.openProg)
+        color: Qt.alpha("black", root.hosted ? 0 : 0.45 * Math.max(0, root.openProg))
 
         // Swallows clicks meant for whatever is underneath
         MouseArea {
@@ -199,7 +210,7 @@ Item {
         visible: !root.hosted
         layer.enabled: PowerSaving.shadows
         layer.effect: MultiEffect {
-            shadowEnabled: PowerSaving.shadows
+            shadowEnabled: true
             blurMax: 15
             shadowColor: Qt.alpha("black", 0.7)
         }

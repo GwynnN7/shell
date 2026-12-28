@@ -65,31 +65,35 @@ Scope {
         }
     }
 
-    StyledWindow {
-        id: window
+    LazyLoader {
+        active: root.shown
 
-        name: "polkit"
-        screen: root.promptScreen ?? root.focusedScreen
+        StyledWindow {
+            id: window
 
-        visible: root.shown
-        implicitWidth: screen.width
-        implicitHeight: screen.height
-        WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
-        // Holds the keyboard for as long as the prompt is up, so what gets typed into it cannot
-        // reach anything underneath, and the shell's own keybinds stay out of the way
-        WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            name: "polkit"
+            screen: root.promptScreen ?? root.focusedScreen
 
-        anchors.top: true
-        anchors.bottom: true
-        anchors.left: true
-        anchors.right: true
+            visible: true
+            implicitWidth: screen.width
+            implicitHeight: screen.height
+            WlrLayershell.exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            // Holds the keyboard for as long as the prompt is up, so what gets typed into it cannot
+            // reach anything underneath, and the shell's own keybinds stay out of the way
+            WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-        Content {
-            anchors.fill: parent
+            anchors.top: true
+            anchors.bottom: true
+            anchors.left: true
+            anchors.right: true
 
-            screen: window.screen
-            flow: root.agent?.flow ?? null
+            Content {
+                anchors.fill: parent
+
+                screen: window.screen
+                flow: root.agent?.flow ?? null
+            }
         }
     }
 
