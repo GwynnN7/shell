@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
+import Caelestia.Components
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
@@ -13,12 +14,13 @@ Item {
     id: root
 
     required property Item wallpaper
+    property Item blurredWallpaper: null
     required property real absX
     required property real absY
 
     property real clockScale: Config.background.desktopClock.scale
     readonly property bool bgEnabled: Config.background.desktopClock.background.enabled
-    readonly property bool blurEnabled: bgEnabled && Config.background.desktopClock.background.blur && PowerSaving.transparency
+    readonly property bool blurEnabled: bgEnabled && Config.background.desktopClock.background.blur && PowerSaving.blur && PowerSaving.transparency
     readonly property bool invertColors: Config.background.desktopClock.invertColors
     readonly property bool useLightSet: (Colours.mode === Colours.Light) ? !invertColors : invertColors
     readonly property color safePrimary: useLightSet ? Colours.palette.primaryContainer : Colours.palette.primary
@@ -33,7 +35,8 @@ Item {
 
         anchors.fill: parent
 
-        layer.enabled: Config.background.desktopClock.shadow.enabled && PowerSaving.shadows
+        // Bare-text clock uses a MultiEffect shadow layer; plated clock uses RectangularShadow
+        layer.enabled: !root.bgEnabled && Config.background.desktopClock.shadow.enabled && PowerSaving.shadows
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: "black"
@@ -41,10 +44,36 @@ Item {
             shadowBlur: Config.background.desktopClock.shadow.blur
         }
 
+        RectangularShadow {
+            z: -1
+            anchors.fill: parent
+            visible: root.bgEnabled && Config.background.desktopClock.shadow.enabled && PowerSaving.shadows
+            radius: backgroundPlate.radius
+            color: Qt.alpha("black", Config.background.desktopClock.shadow.opacity)
+            blur: Math.max(1, Config.background.desktopClock.shadow.blur * 32)
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: root.blurEnabled && root.blurredWallpaper !== null
+
+            sourceComponent: RoundedMask {
+                readonly property real wallW: Math.max(1, root.wallpaper?.width ?? 1)
+                readonly property real wallH: Math.max(1, root.wallpaper?.height ?? 1)
+
+                source: root.blurredWallpaper
+                sourceRect: Qt.rect(root.absX / wallW, root.absY / wallH, root.width / wallW, root.height / wallH)
+                topLeftRadius: backgroundPlate.radius
+                topRightRadius: backgroundPlate.radius
+                bottomRightRadius: backgroundPlate.radius
+                bottomLeftRadius: backgroundPlate.radius
+            }
+        }
+
         Loader {
             asynchronous: true
             anchors.fill: parent
-            active: root.blurEnabled
+            active: root.blurEnabled && root.blurredWallpaper === null
 
             sourceComponent: MultiEffect {
                 source: ShaderEffectSource {
@@ -69,7 +98,7 @@ Item {
             opacity: PowerSaving.transparency ? Config.background.desktopClock.background.opacity : 1
             color: Colours.palette.surface
 
-            layer.enabled: root.blurEnabled
+            layer.enabled: root.blurEnabled && root.blurredWallpaper === null
         }
 
         RowLayout {

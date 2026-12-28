@@ -17,6 +17,7 @@ Item {
     id: root
 
     required property Item wallpaper
+    property Item blurredWallpaper: null
     // The screen's own state, which carries whether the layout is being rearranged
     property var screenState
     // How far the bar band's centre sits from the screen's own, so anything that should line up with the notch

@@ -29,6 +29,19 @@ void RoundedMask::setSource(QQuickItem* source) {
     update();
 }
 
+QRectF RoundedMask::sourceRect() const {
+    return m_sourceRect;
+}
+
+void RoundedMask::setSourceRect(const QRectF& rect) {
+    if (m_sourceRect == rect)
+        return;
+
+    m_sourceRect = rect;
+    emit sourceRectChanged();
+    update();
+}
+
 qreal RoundedMask::topLeftRadius() const {
     return m_topLeftRadius;
 }
@@ -130,7 +143,8 @@ void RoundedMask::watchProvider(QSGTextureProvider* provider) {
 QSGNode* RoundedMask::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) {
     Q_UNUSED(data);
 
-    auto* const provider = m_source && m_source->isTextureProvider() ? m_source->textureProvider() : nullptr;
+    QQuickItem* const src = m_source.data();
+    auto* const provider = src && src->isTextureProvider() ? src->textureProvider() : nullptr;
     watchProvider(provider);
 
     auto* const texture = provider ? provider->texture() : nullptr;
@@ -171,6 +185,18 @@ QSGNode* RoundedMask::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* dat
     material->m_color[1] = m_color.greenF() * alpha;
     material->m_color[2] = m_color.blueF() * alpha;
     material->m_color[3] = alpha;
+    const QRectF sub = texture->normalizedTextureSubRect();
+    if (m_sourceRect.isEmpty()) {
+        material->m_uvRect[0] = static_cast<float>(sub.x());
+        material->m_uvRect[1] = static_cast<float>(sub.y());
+        material->m_uvRect[2] = static_cast<float>(sub.width());
+        material->m_uvRect[3] = static_cast<float>(sub.height());
+    } else {
+        material->m_uvRect[0] = static_cast<float>(sub.x() + m_sourceRect.x() * sub.width());
+        material->m_uvRect[1] = static_cast<float>(sub.y() + m_sourceRect.y() * sub.height());
+        material->m_uvRect[2] = static_cast<float>(m_sourceRect.width() * sub.width());
+        material->m_uvRect[3] = static_cast<float>(m_sourceRect.height() * sub.height());
+    }
     node->markDirty(QSGNode::DirtyMaterial);
 
     return node;
@@ -195,7 +221,7 @@ int RoundedMaskMaterial::compare(const QSGMaterial* other) const {
         return qFuzzyCompare(a + 1.0f, b + 1.0f);
     };
     if (!std::ranges::equal(m_size, o->m_size, fuzzyEqual) || !std::ranges::equal(m_radii, o->m_radii, fuzzyEqual) ||
-        !std::ranges::equal(m_color, o->m_color, fuzzyEqual))
+        !std::ranges::equal(m_color, o->m_color, fuzzyEqual) || !std::ranges::equal(m_uvRect, o->m_uvRect, fuzzyEqual))
         return this < other ? -1 : 1;
     return 0;
 }
@@ -210,7 +236,7 @@ bool RoundedMaskMaterialShader::updateUniformData(
     Q_UNUSED(oldMaterial);
     auto* const mat = static_cast<RoundedMaskMaterial*>(newMaterial);
     QByteArray* const buf = state.uniformData();
-    Q_ASSERT(buf->size() >= 112);
+    Q_ASSERT(buf->size() >= 128);
 
     if (state.isMatrixDirty()) {
         const QMatrix4x4 m = state.combinedMatrix();
@@ -224,6 +250,7 @@ bool RoundedMaskMaterialShader::updateUniformData(
     std::memcpy(buf->data() + 72, mat->m_size, 8);
     std::memcpy(buf->data() + 80, mat->m_radii, 16);
     std::memcpy(buf->data() + 96, mat->m_color, 16);
+    std::memcpy(buf->data() + 112, mat->m_uvRect, 16);
     return true;
 }
 

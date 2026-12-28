@@ -372,12 +372,49 @@ Variants {
                     source: ShaderEffectSource {
                         sourceItem: behindClock
                         live: true
+                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
                     }
 
                     blurEnabled: true
                     blur: 0.6
-                    blurMax: 64
+                    blurMax: 32
                     autoPaddingEnabled: false
+                }
+            }
+
+            // Shared 0.25x blurred wallpaper backdrop for DesktopClock and glass DesktopCards
+            Loader {
+                id: blurredBackdrop
+
+                readonly property bool clockWantsBlur: clockLoader.active && Config.background.desktopClock.background.enabled && Config.background.desktopClock.background.blur
+                readonly property bool widgetsWantBlur: {
+                    if (!widgetsLoader.active)
+                        return false;
+                    const dw = GlobalConfig.background.desktopWidgets;
+                    if (dw.blur || dw.surfaceStyle === "blur" || dw.surfaceStyle === "frosted")
+                        return true;
+                    return dw.entries.values.some(e => e.enabled && (e.style === "blur" || e.style === "frosted"));
+                }
+
+                // Size the MultiEffect at 0.25x so its internal blur pyramid scales down too
+                width: Math.max(1, Math.round(parent.width * 0.25))
+                height: Math.max(1, Math.round(parent.height * 0.25))
+                active: PowerSaving.blur && PowerSaving.transparency && (clockWantsBlur || widgetsWantBlur)
+
+                sourceComponent: MultiEffect {
+                    anchors.fill: parent
+                    visible: false
+                    source: ShaderEffectSource {
+                        sourceItem: behindClock
+                        live: true
+                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
+                    }
+                    blurEnabled: true
+                    blur: 0.9
+                    blurMax: 32
+                    autoPaddingEnabled: false
+                    layer.enabled: true
+                    layer.smooth: true
                 }
             }
 
@@ -519,6 +556,7 @@ Variants {
 
                 sourceComponent: DesktopClock {
                     wallpaper: behindClock
+                    blurredWallpaper: blurredBackdrop.item
                     absX: clockLoader.x
                     absY: clockLoader.y
                 }
@@ -589,6 +627,7 @@ Variants {
 
                 sourceComponent: DesktopWidgets {
                     wallpaper: behindClock
+                    blurredWallpaper: blurredBackdrop.item as Item
                     screenState: widgetsLoader.screenState
                     deskClear: !insets.occupied
                     // The notch centres on the screen minus the bar insets (see modules/drawers/Panels.qml), while the
@@ -692,7 +731,7 @@ Variants {
             anchors.fill: parent
             screen: win.modelData
             screenState: widgetsLoader.screenState
-            widgets: widgetsLoader.item
+            widgets: widgetsLoader.item as DesktopWidgets
             occupied: (insets.monitor?.activeWorkspace?.toplevels?.values.length ?? 0) > 0
             insetLeft: insets.barLeft
             insetRight: insets.barRight

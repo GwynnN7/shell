@@ -4,6 +4,7 @@
 #include <qpointer.h>
 #include <qqmlintegration.h>
 #include <qquickitem.h>
+#include <qrect.h>
 #include <qscopedpointer.h>
 #include <qsgmaterial.h>
 #include <qsgmaterialshader.h>
@@ -20,6 +21,8 @@ class RoundedMask : public QQuickItem {
     QML_ELEMENT
 
     Q_PROPERTY(QQuickItem* source READ source WRITE setSource NOTIFY sourceChanged)
+    // Optional normalized [0..1] sub-rect of source to sample (empty samples the full texture)
+    Q_PROPERTY(QRectF sourceRect READ sourceRect WRITE setSourceRect NOTIFY sourceRectChanged)
     Q_PROPERTY(qreal topLeftRadius READ topLeftRadius WRITE setTopLeftRadius NOTIFY topLeftRadiusChanged)
     Q_PROPERTY(qreal topRightRadius READ topRightRadius WRITE setTopRightRadius NOTIFY topRightRadiusChanged)
     Q_PROPERTY(
@@ -32,6 +35,9 @@ public:
 
     [[nodiscard]] QQuickItem* source() const;
     void setSource(QQuickItem* source);
+
+    [[nodiscard]] QRectF sourceRect() const;
+    void setSourceRect(const QRectF& rect);
 
     [[nodiscard]] qreal topLeftRadius() const;
     void setTopLeftRadius(qreal radius);
@@ -50,6 +56,7 @@ public:
 
 signals:
     void sourceChanged();
+    void sourceRectChanged();
     void topLeftRadiusChanged();
     void topRightRadiusChanged();
     void bottomRightRadiusChanged();
@@ -69,6 +76,7 @@ private:
     bool updateRadius(qreal& member, qreal radius);
 
     QPointer<QQuickItem> m_source;
+    QRectF m_sourceRect;
     qreal m_topLeftRadius = 0;
     qreal m_topRightRadius = 0;
     qreal m_bottomRightRadius = 0;
@@ -91,6 +99,7 @@ public:
     float m_size[2] = {};
     float m_radii[4] = {};
     float m_color[4] = {};
+    float m_uvRect[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
 };
 
 class RoundedMaskMaterialShader : public QSGMaterialShader {

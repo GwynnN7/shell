@@ -58,6 +58,7 @@ DesktopCard {
     // What the card blurs to see through itself: the desktop's wallpaper when placed, and nothing in a
     // preview, which is what turns the blur off there (see DesktopCard.qml)
     wallpaper: gridHost?.wallpaper ?? null
+    blurredWallpaper: gridHost?.blurredWallpaper ?? null
 
     // Holding a card is how rearranging is reached without going through the settings. Only on a
     // desktop with nothing over it, and never while already rearranging - the drag handles own the
