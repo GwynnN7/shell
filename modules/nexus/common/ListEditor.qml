@@ -36,6 +36,11 @@ ListView {
         return false;
     }
 
+    // Whether a row has a switch
+    function toggleable(item: var): bool {
+        return true;
+    }
+
     // The value in sizeOptions that a row is currently at
     function sizeFor(item: var): var {
         return undefined;
@@ -340,6 +345,7 @@ ListView {
                 StyledSwitch {
                     id: enabledSwitch
 
+                    visible: root.toggleable(item.modelData)
                     checked: root.toggledFor(item.modelData)
                     font: Tokens.font.icon.medium
                     onToggled: root.itemToggled(item.DelegateModel.itemsIndex, checked)

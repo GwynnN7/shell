@@ -49,14 +49,15 @@ Item {
                 enabled: Config.dashboard.showWeather
             }
         ];
-        const pluginTabs = Object.entries(Plugins.dashboardTabs).map(([id, tab]) => ({
-                    id: id,
+        const added = DashboardTabs.added.map(tab => ({
+                    id: tab.id,
                     component: tab.component,
                     iconName: tab.icon,
                     text: tab.name,
-                    enabled: tab.enabled ?? true
+                    enabled: true,
+                    plugin: true
                 }));
-        return DashboardTabs.sorted(tabs.concat(pluginTabs), Config.dashboard.tabOrder);
+        return DashboardTabs.sorted([...tabs, ...added], Config.dashboard.tabOrder);
     }
     readonly property var dashboardTabs: allTabs.filter(tab => tab.enabled)
 
@@ -78,14 +79,9 @@ Item {
             root.screenState.dashboardTabId = tabs[Math.max(0, Math.min(root.screenState.dashboardTab, tabs.length - 1))].id;
     }
 
-    // Puts one of the shown tabs where another is. Moved among all of them, so hidden ones keep their place
     function moveTab(from: int, to: int): void {
-        const all = root.allTabs;
-        const index = i => all.findIndex(tab => tab.id === root.dashboardTabs[i]?.id);
-        const a = index(from);
-        const b = index(to);
-        if (a >= 0 && b >= 0 && a !== b)
-            GlobalConfig.dashboard.tabOrder = DashboardTabs.moved(all, Config.dashboard.tabOrder, a, b);
+        if (from !== to)
+            GlobalConfig.dashboard.tabOrder = DashboardTabs.moved(root.dashboardTabs, Config.dashboard.tabOrder, from, to);
     }
 
     implicitWidth: nonAnimWidth
@@ -379,12 +375,21 @@ Item {
                         id: paneLoader
 
                         required property string modelData
+                        readonly property var tab: root.allTabs.find(t => t.id === modelData) ?? null
 
                         Layout.alignment: Qt.AlignTop
                         Layout.preferredWidth: Math.ceil((item as Item)?.implicitWidth ?? 0)
                         Layout.preferredHeight: Math.ceil((item as Item)?.implicitHeight ?? 0)
 
-                        sourceComponent: root.allTabs.find(tab => tab.id === modelData)?.component ?? null
+                        sourceComponent: tab?.component ?? null
+
+                        // A plugin's tab is told whether it is the one on show, if it wants to know
+                        Binding {
+                            target: paneLoader.item
+                            property: "current"
+                            value: root.screenState.dashboard && root.dashboardTabs[view.currentIndex]?.id === paneLoader.modelData
+                            when: (paneLoader.tab?.plugin ?? false) && paneLoader.item !== null && "current" in paneLoader.item
+                        }
                     }
                 }
             }

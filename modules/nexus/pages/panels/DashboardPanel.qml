@@ -15,7 +15,8 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    // The dashboard's tabs as they are ordered, with the option that shows each one
+    // The dashboard's tabs as they are ordered, with the option that shows each one. A plugin's has none:
+    // whether it is there is up to the plugin
     readonly property var tabs: DashboardTabs.sorted([
         {
             id: "dashboard",
@@ -36,7 +37,11 @@ PageBase {
             id: "weather",
             label: Tr.tr("Weather"),
             toggle: "showWeather"
-        }
+        },
+        ...DashboardTabs.added.map(tab => ({
+                    id: tab.id,
+                    label: tab.name
+                }))
     ], Config.dashboard.tabOrder)
 
     readonly property list<string> alignNames: [
@@ -227,7 +232,11 @@ PageBase {
             }
 
             function toggledFor(item: var): bool {
-                return Config.dashboard[item.toggle];
+                return Config.dashboard[item.toggle] ?? false;
+            }
+
+            function toggleable(item: var): bool {
+                return !!item.toggle;
             }
 
             z: 1
