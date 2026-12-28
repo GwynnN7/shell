@@ -171,7 +171,7 @@ Item {
 
                 required property SystemTrayItem modelData
 
-                name: modelData ? `traymenu${root.trayItemsToIndices[modelData.id]}` : ""
+                name: modelData ? `traymenu${root.trayItemsToIndices[modelData.id]}` : "traymenu"
                 sourceComponent: trayMenuComp
 
                 Connections {
