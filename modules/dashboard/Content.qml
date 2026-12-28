@@ -49,7 +49,14 @@ Item {
                 enabled: Config.dashboard.showWeather
             }
         ];
-        return DashboardTabs.sorted(tabs, Config.dashboard.tabOrder);
+        const pluginTabs = Object.entries(Plugins.dashboardTabs).map(([id, tab]) => ({
+                    id: id,
+                    component: tab.component,
+                    iconName: tab.icon,
+                    text: tab.name,
+                    enabled: tab.enabled ?? true
+                }));
+        return DashboardTabs.sorted(tabs.concat(pluginTabs), Config.dashboard.tabOrder);
     }
     readonly property var dashboardTabs: allTabs.filter(tab => tab.enabled)
 

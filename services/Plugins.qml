@@ -23,7 +23,7 @@ Singleton {
 
     // The version of all that, which goes up when there is more a plugin can do. One asking for a newer
     // version than this is not started
-    readonly property int api: 2
+    readonly property int api: 3
 
     readonly property string script: Quickshell.shellPath("scripts/caelestia-plugins.py")
 
@@ -62,6 +62,7 @@ Singleton {
             panel: "panels",
             page: "pages",
             mediaPanel: "mediaPanels",
+            dashboardTab: "dashboardTabs",
             audio: "audioRoutes",
             batteries: "batteries",
             player: "players"
@@ -81,6 +82,7 @@ Singleton {
     property var panels: ({})
     property var pages: ({})
     property var mediaPanels: ({})
+    property var dashboardTabs: ({})
     property var audioRoutes: ({})
     property var batteries: ({})
     property var players: ({})
