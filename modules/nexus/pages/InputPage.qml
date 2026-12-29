@@ -62,7 +62,7 @@ PageBase {
 
             first: true
             removable: KeyboardLayouts.current.length > 1
-            values: KeyboardLayouts.current
+            values: [...KeyboardLayouts.current]
             onItemMoved: (from, to) => KeyboardLayouts.move(from, to)
             onItemRemoved: index => KeyboardLayouts.remove(index)
         }
