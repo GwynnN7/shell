@@ -57,6 +57,11 @@ StyledListView {
         root.closingClip = false;
         root.model = nextModel;
         root.delegate = nextState === "plugin" ? Qt.binding(() => root.shownPlugin?.item ?? actionItem) : delegateForState(nextState);
+        // currentIndex is already 0 by the time there are items to select, so on its own it never creates currentItem
+        if (root.count > 0 && !root.currentItem) {
+            root.currentIndex = -1;
+            root.currentIndex = 0;
+        }
     }
 
     function syncDisplayText(): void {
