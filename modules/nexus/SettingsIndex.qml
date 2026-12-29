@@ -2915,6 +2915,14 @@ QtObject {
             page: "input",
             path: [],
             title: Tr.tr("Input"),
+            section: Tr.tr("Keyboard layouts"),
+            label: Tr.tr("Add a keyboard layout"),
+            keywords: "keyboard layout language variant xkb qwerty azerty qwertz dvorak colemak"
+        },
+        {
+            page: "input",
+            path: [],
+            title: Tr.tr("Input"),
             section: Tr.tr("Mouse"),
             label: Tr.tr("Sensitivity")
         },

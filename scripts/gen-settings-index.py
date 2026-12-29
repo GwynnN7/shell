@@ -58,7 +58,7 @@ PAGES: dict[str, list[str]] = {
     "bluetooth": ["BluetoothPage", "BtDeviceInfo", "BluetoothPairing", "BtNearbyMapPage"],
     "display": ["MonitorsPane", "MonitorDetail"],
     "audio": ["AudioPage", "AppVolumes"],
-    "input": ["InputPage"],
+    "input": ["InputPage", "AddKeyboardLayout"],
     "keybinds": ["KeybindsPage"],
     "power": ["BatteryPage"],
     "language": ["LanguageAndRegion", "WeatherLocation"],

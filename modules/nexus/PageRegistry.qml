@@ -126,11 +126,11 @@ QtObject {
             category: "devices"
         },
         {
-            // NOTE(fork): mouse and touchpad input configuration
+            // NOTE(fork): keyboard layout, mouse and touchpad input configuration
             key: "input",
             label: Tr.tr("Input"),
             icon: "mouse",
-            description: Tr.tr("Mouse, touchpad, scrolling"),
+            description: Tr.tr("Keyboard layout, mouse, touchpad"),
             category: "devices"
         },
         {
