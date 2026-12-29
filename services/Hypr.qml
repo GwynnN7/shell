@@ -476,6 +476,8 @@ Singleton {
         // NOTE(fork): Super+. opens the launcher's emoji picker (modules/launcher/EmojiPicker.qml),
         // in place of the dotfiles' bind to the CLI's fuzzel one, so it is there without them
         confs.push(`eval pcall(hl.unbind, "SUPER + Period") hl.bind("SUPER + Period", hl.dsp.global("caelestia:emoji"))`);
+        // NOTE(fork): Super+Shift+Z opens the last closed window again (services/ClosedWindows.qml)
+        confs.push(`eval pcall(hl.unbind, "SUPER + SHIFT + Z") hl.bind("SUPER + SHIFT + Z", hl.dsp.global("caelestia:reopenWindow"))`);
         // NOTE(fork): the keybinds plugins ask for. Only there while the plugin is installed (see
         // onPluginBindsChanged below). The old bind goes first, as above
         for (const id in pluginBinds)

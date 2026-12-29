@@ -284,6 +284,14 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        name: "reopenWindow"
+        description: "Reopen the last closed window"
+        onPressed: ClosedWindows.reopenLast()
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         // NOTE(fork): opens the launcher's emoji picker, in place of the CLI's fuzzel one
         // (`caelestia emoji pick`). A second press while it is open closes it again
         name: "emoji"
