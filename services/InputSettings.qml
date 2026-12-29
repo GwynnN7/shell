@@ -21,6 +21,8 @@ Singleton {
     readonly property string scrollFactorKey: "input:scroll_factor"
     readonly property string touchpadScrollFactorKey: "input:touchpad:scroll_factor"
     readonly property string naturalScrollKey: "input:touchpad:natural_scroll"
+    readonly property string kbLayoutKey: "input:kb_layout"
+    readonly property string kbVariantKey: "input:kb_variant"
 
     // Sourced last by ~/.config/hypr/hyprland.lua, and created empty by it if it is missing
     readonly property string configPath: `${Paths.config}/hypr-user.lua`
@@ -44,6 +46,10 @@ Singleton {
     readonly property real scrollFactor: root.current(root.scrollFactorKey, 1)
     readonly property real touchpadScrollFactor: root.current(root.touchpadScrollFactorKey, 1)
     readonly property bool naturalScroll: root.current(root.naturalScrollKey, false)
+    // Until these are changed here they are whatever the keyboard really has, which is what the
+    // user's own config set
+    readonly property string kbLayout: root.current(root.kbLayoutKey, Hypr.keyboard?.layout ?? "")
+    readonly property string kbVariant: root.current(root.kbVariantKey, Hypr.keyboard?.lastIpcObject.variant ?? "")
 
     // What this session changed, then what the managed block already says, then the option's own
     // default. A shell reload leaves overrides empty, so without the block in the middle every

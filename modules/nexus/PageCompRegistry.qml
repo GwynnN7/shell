@@ -318,10 +318,13 @@ QtObject {
             }
         },
         Component {
-            // NOTE(fork): mouse and touchpad input configuration
+            // NOTE(fork): keyboard layout, mouse and touchpad input configuration
             StackPage {
                 Component {
                     InputPage {}
+                }
+                Component {
+                    AddKeyboardLayout {}
                 }
             }
         },

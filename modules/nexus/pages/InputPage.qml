@@ -41,9 +41,44 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
-        // Mouse
+        // Keyboard
         SectionHeader {
             first: true
+            text: Tr.tr("Keyboard layouts")
+        }
+
+        ListEditor {
+            function labelFor(item: var): string {
+                return KeyboardLayouts.nameFor(item);
+            }
+
+            function toggledFor(item: var): bool {
+                return true;
+            }
+
+            function toggleable(item: var): bool {
+                return false;
+            }
+
+            first: true
+            removable: KeyboardLayouts.current.length > 1
+            values: KeyboardLayouts.current
+            onItemMoved: (from, to) => KeyboardLayouts.move(from, to)
+            onItemRemoved: index => KeyboardLayouts.remove(index)
+        }
+
+        NavRow {
+            last: true
+            icon: "add"
+            // SEARCH: keyboard layout language variant xkb qwerty azerty qwertz dvorak colemak
+            text: Tr.tr("Add a keyboard layout")
+            subtext: KeyboardLayouts.full ? Tr.tr("Remove one first, there can be at most %1").arg(KeyboardLayouts.maxLayouts) : Tr.tr("The first in the list is the default, drag to reorder")
+            disabled: KeyboardLayouts.full
+            onClicked: root.nState.openSubPage(1)
+        }
+
+        // Mouse
+        SectionHeader {
             text: Tr.tr("Mouse")
         }
 
