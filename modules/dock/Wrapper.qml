@@ -41,6 +41,7 @@ Item {
     readonly property real shownHeight: content.implicitHeight + root.gap
 
     readonly property var hyprMon: root.notch?.hyprMon ?? null
+    readonly property int monitorId: root.hyprMon?.id ?? -1
     readonly property string wsAddr: root.hyprMon?.activeWorkspace?.address ?? ""
     readonly property string specialAddr: root.hyprMon?.specialWorkspace?.address ?? ""
     readonly property var clients: root.notch?.clientsKnown ? root.notch.clients : []
@@ -55,7 +56,7 @@ Item {
             return onCurrentWs && c.mapped && !c.hidden;
         });
     }
-    readonly property bool fullscreen: root.wsClients.some(c => (c.fullscreen ?? 0) > 0)
+    readonly property bool fullscreen: root.wsClients.some(c => (c.fullscreen ?? 0) > 1)
 
     // Where the dock is when it is up, in the monitor's own coordinates
     readonly property real coverLeft: (root.bar?.insetLeft ?? 0) + (root.parent ? (root.parent.width - root.width) / 2 : 0)
@@ -79,6 +80,32 @@ Item {
 
     readonly property bool shouldBeActive: root.enabled && root.items.length > 0 && !root.screenState.launcher && !root.fullscreen && (!root.covered || root.hovered)
 
+    // Installed Terminal=true apps keyed by lowercase id, name, and executable name, used to
+    // recognize TUI apps running inside a terminal emulator
+    readonly property var terminalEntries: {
+        if (!root.enabled)
+            return null;
+
+        const map = {};
+        const add = (key, entry) => {
+            const lower = (key ?? "").toLowerCase();
+            if (lower && !(lower in map))
+                map[lower] = entry;
+        };
+
+        const all = [...DesktopEntries.applications.values].sort((a, b) => (a.noDisplay ? 1 : 0) - (b.noDisplay ? 1 : 0));
+        for (const entry of all) {
+            if (!entry.runInTerminal)
+                continue;
+            const program = entry.command?.[0] ?? "";
+            const base = program.slice(program.lastIndexOf("/") + 1);
+            add(entry.id, entry);
+            add(entry.name, entry);
+            add(base, entry);
+        }
+        return map;
+    }
+
     // The launcher's favourites, in the order of the patterns that pick them out
     readonly property var pinnedApps: {
         const favourites = GlobalConfig.launcher.favouriteApps;
@@ -90,13 +117,14 @@ Item {
                 })).sort((a, b) => a.rank - b.rank || a.app.name.localeCompare(b.app.name)).map(p => p.app);
     }
 
-    // { key, entry, className, pinned, windows }, the pinned apps first and then everything else that
-    // has a window open. Windows on special workspaces (scratchpads) are left out
+    // { key, entry, className, pinned, windows }, pinned apps first, then unpinned apps open only
+    // in special workspaces (when DockPrefs.showSpecial is on), then other open apps
     readonly property var items: {
         if (!root.enabled)
             return [];
 
-        const result = [];
+        const pinned = [];
+        const unpinned = [];
         const byKey = {};
         for (const app of root.pinnedApps) {
             const item = {
@@ -106,13 +134,27 @@ Item {
                 pinned: true,
                 windows: []
             };
-            result.push(item);
+            pinned.push(item);
             byKey[item.key] = item;
         }
 
-        const windows = root.clients.filter(c => c.mapped && !c.hidden && c.class && (c.workspace?.id ?? -1) > 0).sort((a, b) => (a.focusHistoryID ?? 0) - (b.focusHistoryID ?? 0));
+        const perMonitor = DockPrefs.perMonitor;
+        const showSpecial = DockPrefs.showSpecial;
+        const monId = root.monitorId;
+        const windows = root.clients.filter(c => {
+            if (!c.mapped || c.hidden || !c.class)
+                return false;
+            const special = root.isSpecialWindow(c);
+            if (!special && (c.workspace?.id ?? -1) <= 0)
+                return false;
+            if (special && !showSpecial)
+                return false;
+            if (perMonitor && (monId < 0 || c.monitor !== monId))
+                return false;
+            return true;
+        }).sort((a, b) => (a.focusHistoryID ?? 0) - (b.focusHistoryID ?? 0));
         for (const w of windows) {
-            const entry = DesktopEntries.heuristicLookup(w.class) ?? null;
+            const entry = root.resolveEntry(w);
             const key = entry?.id ?? w.class;
             let item = byKey[key];
             if (!item) {
@@ -123,12 +165,23 @@ Item {
                     pinned: false,
                     windows: []
                 };
-                result.push(item);
+                unpinned.push(item);
                 byKey[key] = item;
             }
             item.windows.push(w);
         }
-        return result;
+
+        const specialOnly = [];
+        const normal = [];
+        for (const item of unpinned) {
+            if (item.windows.every(w => root.isSpecialWindow(w)))
+                specialOnly.push(item);
+            else
+                normal.push(item);
+        }
+        specialOnly.sort((a, b) => String(a.windows[0]?.workspace?.name ?? "").localeCompare(String(b.windows[0]?.workspace?.name ?? "")));
+
+        return [...pinned, ...specialOnly, ...normal];
     }
     readonly property var itemsByKey: {
         const map = {};
@@ -139,27 +192,105 @@ Item {
 
     property real offsetScale: shouldBeActive ? 0 : 1
 
+    function isSpecialWindow(client: var): bool {
+        const ws = client?.workspace;
+        if (!ws)
+            return false;
+        return ws.type === "special" || String(ws.name ?? "").startsWith("special:") || (ws.id ?? 0) < 0;
+    }
+
+    function resolveTerminalApp(client: var): var {
+        const map = root.terminalEntries;
+        if (!map)
+            return null;
+
+        for (const rawTitle of [client?.initialTitle ?? "", client?.title ?? ""]) {
+            const trimmed = rawTitle.trim();
+            if (!trimmed)
+                continue;
+            const lower = trimmed.toLowerCase();
+            if (lower in map)
+                return map[lower];
+
+            const head = lower.split(/(?::|\s+[-—–]\s+)/)[0].trim();
+            if (head && head in map)
+                return map[head];
+        }
+        return null;
+    }
+
+    function resolveEntry(client: var): var {
+        const cls = client?.class ?? "";
+        const initCls = client?.initialClass ?? "";
+        const initTitle = client?.initialTitle ?? "";
+
+        const candidates = [];
+        for (const raw of [cls, initCls]) {
+            if (!raw)
+                continue;
+            if (!candidates.includes(raw))
+                candidates.push(raw);
+            // Strip common wrapper/binary suffixes
+            const stripped = raw.replace(/-(app|bin|wrapped)$/i, "");
+            if (stripped && stripped !== raw && !candidates.includes(stripped))
+                candidates.push(stripped);
+        }
+
+        let entry = null;
+        for (const candidate of candidates) {
+            const found = DesktopEntries.heuristicLookup(candidate);
+            if (found) {
+                entry = found;
+                break;
+            }
+        }
+
+        if (!entry && initTitle)
+            entry = DesktopEntries.heuristicLookup(initTitle) ?? null;
+
+        if (entry && entry.categories?.includes("TerminalEmulator")) {
+            const termApp = root.resolveTerminalApp(client);
+            if (termApp)
+                return termApp;
+        }
+
+        return entry;
+    }
+
     function activate(key: string): void {
         const item = root.itemsByKey[key];
         if (!item)
             return;
 
         if (item.windows.length === 0) {
-            if (item.entry)
+            if (item.entry) {
+                if (root.screen?.name)
+                    Hypr.focusMonitor(root.screen.name);
                 Apps.launch(item.entry);
+            }
             return;
         }
 
         // Already on this app: on to its next window, so pressing again goes round them all
         const focused = item.windows.findIndex(w => (w.focusHistoryID ?? -1) === 0);
         const next = focused < 0 ? item.windows[0] : item.windows[(focused + 1) % item.windows.length];
-        Hypr.focusWindow(String(next.address).replace(/^0x/, ""));
+        const addr = String(next.address).replace(/^0x/, "");
+        if (String(next.workspace?.name ?? "") === "special:minimized") {
+            const target = root.hyprMon?.activeWorkspace?.id ?? 1;
+            Hypr.dispatch(`hl.dsp.window.move({ workspace = ${target}, follow = true, window = "address:0x${addr}" })`);
+            Qt.callLater(() => Hypr.focusWindow(addr));
+        } else {
+            Hypr.focusWindow(addr);
+        }
     }
 
     function launchNew(key: string): void {
         const item = root.itemsByKey[key];
-        if (item?.entry)
+        if (item?.entry) {
+            if (root.screen?.name)
+                Hypr.focusMonitor(root.screen.name);
             Apps.launch(item.entry);
+        }
     }
 
     visible: offsetScale < 1

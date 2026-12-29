@@ -8,11 +8,25 @@ import qs.utils
 Searcher {
     id: root
 
+    // Pass the desktop entry's id as foot's initial title rather than overriding the terminal's
+    // window class, so user window rules matching the terminal's class continue to apply while the
+    // dock can still identify the hosted TUI app. Other terminals are left alone because their
+    // --title flags lock the title and stop apps from updating it
+    function terminalCommand(entry: DesktopEntry): list<string> {
+        const term = [...GlobalConfig.general.apps.terminal];
+        const first = term[0] ?? "";
+        const bin = first.slice(first.lastIndexOf("/") + 1);
+        const title = entry.id || entry.name || "";
+        if (title && (bin === "foot" || bin === "footclient") && !term.some(a => a === "-T" || a === "--title" || a.startsWith("--title=")))
+            term.splice(1, 0, "-T", title);
+        return [...term, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command];
+    }
+
     function launch(entry: DesktopEntry): void {
         appDb.incrementFrequency(entry.id);
 
         if (entry.runInTerminal)
-            AppLauncher.exec([...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command], entry.workingDirectory);
+            AppLauncher.exec(root.terminalCommand(entry), entry.workingDirectory);
         else if (GlobalConfig.general.apps.launchPrefix.length > 0)
             AppLauncher.exec(entry.command, entry.workingDirectory);
         else

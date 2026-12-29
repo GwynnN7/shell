@@ -12,8 +12,10 @@ import qs.utils
 // enabled: off until turned on in Nexus → Panels → Dock
 // style:   "attached" grows out of the bottom of the frame like the other panels; "floating" is a
 //          pill of its own a little above the edge
-// windows: "hide" gets out of the way whenever a window is over it; "reserve" keeps the space
-//          free, so tiled windows sit above it. Either way a floating window over it puts it away
+// windows:    "hide" gets out of the way whenever a window is over it; "reserve" keeps the space
+//             free, so tiled windows sit above it. Either way a floating window over it puts it away
+// perMonitor:  show open windows only on the monitor they are on
+// showSpecial: also list windows currently in special workspaces
 Singleton {
     id: root
 
@@ -25,6 +27,8 @@ Singleton {
     property bool enabled: false
     property string style: "attached"
     property string windows: "hide"
+    property bool perMonitor: false
+    property bool showSpecial: false
 
     function setEnabled(value: bool): void {
         if (root.enabled === value)
@@ -49,17 +53,35 @@ Singleton {
         root.write();
     }
 
+    function setPerMonitor(value: bool): void {
+        if (root.perMonitor === value)
+            return;
+        root.perMonitor = value;
+        root.write();
+    }
+
+    function setShowSpecial(value: bool): void {
+        if (root.showSpecial === value)
+            return;
+        root.showSpecial = value;
+        root.write();
+    }
+
     function apply(data: var): void {
         root.enabled = data?.enabled === true;
         root.style = root.styles.includes(data?.style) ? data.style : root.styles[0];
         root.windows = root.windowModes.includes(data?.windows) ? data.windows : root.windowModes[0];
+        root.perMonitor = data?.perMonitor === true;
+        root.showSpecial = data?.showSpecial === true;
     }
 
     function write(): void {
         storage.setText(JSON.stringify({
             enabled: root.enabled,
             style: root.style,
-            windows: root.windows
+            windows: root.windows,
+            perMonitor: root.perMonitor,
+            showSpecial: root.showSpecial
         }, null, 4) + "\n");
     }
 

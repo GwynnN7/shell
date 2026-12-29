@@ -79,12 +79,26 @@ PageBase {
 
         SelectRow {
             first: true
-            last: true
             label: Tr.tr("With windows open")
             subtext: Tr.tr("Hide it while a window is over it, or keep its space free so windows sit above it. A floating window over it always hides it; point at the bottom edge to bring it back")
             menuItems: root.windowItems
             active: root.windowItems[Math.max(0, DockPrefs.windowModes.indexOf(DockPrefs.windows))] ?? root.windowItems[0]
             onSelected: item => DockPrefs.setWindows(DockPrefs.windowModes[root.windowItems.indexOf(item)] ?? DockPrefs.windowModes[0])
+        }
+
+        ToggleRow {
+            text: Tr.tr("Per-monitor windows")
+            subtext: Tr.tr("List open windows only on the monitor they are on")
+            checked: DockPrefs.perMonitor
+            onToggled: DockPrefs.setPerMonitor(checked)
+        }
+
+        ToggleRow {
+            last: true
+            text: Tr.tr("Special workspace windows")
+            subtext: Tr.tr("Also show windows open in special workspaces, marked with a diamond under the icon")
+            checked: DockPrefs.showSpecial
+            onToggled: DockPrefs.setShowSpecial(checked)
         }
     }
 }
