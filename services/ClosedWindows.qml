@@ -19,10 +19,13 @@ Singleton {
     // How long a reopened app has to show its window before it is no longer waited for
     readonly property int openTimeout: 30000
 
-    // { entry, name, title, class, workspace, floating, x, y, width, height }
+    // { id, entry, name, title, class, workspace, floating, x, y, width, height }
     property var windows: []
     // The ones opened again whose window is yet to show up, each with when to give up on it
     property var pending: []
+    // The toasts still up that offer a window back, by its id
+    readonly property var toasts: ({})
+    property int lastId
 
     // Hyprland has already forgotten a window by the time its closewindow event gets here, so its Lua
     // side is asked to send along where the window was. A dialog closes like any other window and nothing
@@ -65,21 +68,35 @@ Singleton {
         if (!entry)
             return;
 
-        root.windows = [
-            {
-                entry,
-                name: entry.name,
-                title: title.join(" "),
-                class: windowClass,
-                workspace,
-                floating: floating === "1",
-                x: Math.round(Number(x)),
-                y: Math.round(Number(y)),
-                width: Math.round(Number(width)),
-                height: Math.round(Number(height))
-            },
-            ...root.windows
-        ].slice(0, root.maxWindows);
+        const closed = {
+            id: ++root.lastId,
+            entry,
+            name: entry.name,
+            title: title.join(" "),
+            class: windowClass,
+            workspace,
+            floating: floating === "1",
+            x: Math.round(Number(x)),
+            y: Math.round(Number(y)),
+            width: Math.round(Number(width)),
+            height: Math.round(Number(height))
+        };
+        root.windows = [closed, ...root.windows].slice(0, root.maxWindows);
+        root.offerUndo(closed);
+    }
+
+    // Says a window was closed, with a button to have it back
+    function offerUndo(closed: var): void {
+        if (!GlobalConfig.utilities.toasts.windowClosed || !root.windows.includes(closed))
+            return;
+
+        // Toasts take markup in their message, and a title can be anything a web page likes
+        const title = closed.title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        // TRANSLATORS: %1 = an app's name
+        const toast = Toaster.toast(Tr.tr("%1 was closed").arg(closed.name), title, "history", Toast.Info, 5000, Tr.trCtx("Undo", "button"));
+        toast.activated.connect(() => root.reopen(closed));
+        toast.closedChanged.connect(() => delete root.toasts[closed.id]);
+        root.toasts[closed.id] = toast;
     }
 
     function search(text: string): var {
@@ -88,6 +105,11 @@ Singleton {
     }
 
     function reopen(closed: var): void {
+        // Already opened again some other way
+        if (!root.windows.includes(closed))
+            return;
+
+        root.toasts[closed.id]?.close();
         root.windows = root.windows.filter(w => w !== closed);
         root.pending = [...root.pending.filter(p => p.until > Date.now()),
             {

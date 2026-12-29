@@ -329,7 +329,6 @@ PageBase {
 
         StepperRow {
             first: true
-            last: true
             // SEARCH: reopen undo close restore history
             label: Tr.tr("Windows to remember")
             subtext: Tr.tr("How many closed windows can be opened again, 0 remembers none")
@@ -338,6 +337,15 @@ PageBase {
             to: 50
             stepSize: 1
             onMoved: v => GlobalConfig.launcher.maxClosedWindows = v
+        }
+
+        ToggleRow {
+            last: true
+            // SEARCH: popup pop-up toast notification undo reopen
+            text: Tr.tr("Offer to undo")
+            subtext: Tr.tr("Show a toast with an undo button when a window is closed")
+            checked: GlobalConfig.utilities.toasts.windowClosed
+            onToggled: GlobalConfig.utilities.toasts.windowClosed = checked
         }
 
         // Fuzzy search
