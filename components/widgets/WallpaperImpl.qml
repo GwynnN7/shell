@@ -39,6 +39,13 @@ Item {
     signal captureRequested()
 
     onSourceChanged: {
+        // Still loading behind the last captured frame: keep that frame up and load the new one instead
+        if (source && !wallpaperVisual.ready && root.fromCapture && root.transitionProgress < 1) {
+            transitionAnim.stop();
+            wallpaperVisual.source = source;
+            return;
+        }
+
         // Assign directly on initial load when there is no previous frame to blend from
         if (!wallpaperVisual.source || !source || !wallpaperVisual.ready) {
             transitionAnim.stop();
