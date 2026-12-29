@@ -96,11 +96,13 @@ StyledRect {
             contentItem.z: 2
 
             StyledScrollBar.vertical: StyledScrollBar {
+                z: 3
                 flickable: streams
             }
 
             delegate: AppVolumeRow {
                 width: streams.width
+                listScrolling: streams.wheelScrolling || streams.moving
             }
 
             Behavior on Layout.preferredHeight {

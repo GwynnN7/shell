@@ -99,6 +99,7 @@ ClipRect {
 
             delegate: AppVolumeRow {
                 width: streams.width
+                listScrolling: streams.wheelScrolling || streams.moving
             }
         }
 

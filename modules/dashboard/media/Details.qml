@@ -224,23 +224,36 @@ ColumnLayout {
         }
 
         MouseArea {
+            id: volWheel
+
+            property int scrollAccumulated: 0
+
             Layout.fillWidth: true
             Layout.fillHeight: true
             implicitHeight: volSlider.implicitHeight
             acceptedButtons: Qt.NoButton
 
             onWheel: wheel => {
-                if (wheel.angleDelta.y === 0 || Math.abs(wheel.angleDelta.x) > Math.abs(wheel.angleDelta.y)) {
+                const dx = wheel.angleDelta.x !== 0 ? wheel.angleDelta.x : wheel.pixelDelta.x * 8;
+                const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y * 8;
+                if (dy === 0 || Math.abs(dx) > Math.abs(dy)) {
+                    volWheel.scrollAccumulated = 0;
                     wheel.accepted = false;
                     return;
                 }
-                const dir = wheel.angleDelta.y > 0 ? 1 : -1;
+                if (Math.sign(dy) !== Math.sign(volWheel.scrollAccumulated))
+                    volWheel.scrollAccumulated = 0;
+                volWheel.scrollAccumulated += dy;
+                const steps = Math.trunc(volWheel.scrollAccumulated / 120);
+                if (steps === 0)
+                    return;
+                volWheel.scrollAccumulated -= steps * 120;
                 if (root.controllingPlayer) {
                     const step = GlobalConfig.services.playerAudioIncrement;
-                    root.source.setVolume(Math.max(0, Math.min(volSlider.to, root.source.volume + dir * step)));
+                    root.source.setVolume(Math.max(0, Math.min(volSlider.to, root.source.volume + steps * step)));
                 } else {
                     const step = GlobalConfig.services.audioIncrement;
-                    Audio.setVolume(Math.max(0, Math.min(volSlider.to, Audio.volume + dir * step)));
+                    Audio.setVolume(Math.max(0, Math.min(volSlider.to, Audio.volume + steps * step)));
                 }
             }
 
