@@ -81,6 +81,11 @@ Singleton {
         ].slice(0, root.maxWindows);
     }
 
+    function search(text: string): var {
+        const query = text.trim().toLowerCase();
+        return root.windows.filter(w => w.name.toLowerCase().includes(query) || w.title.toLowerCase().includes(query));
+    }
+
     function reopen(closed: var): void {
         root.windows = root.windows.filter(w => w !== closed);
         root.pending = [...root.pending.filter(p => p.until > Date.now()),

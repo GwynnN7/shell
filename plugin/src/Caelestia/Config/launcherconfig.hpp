@@ -111,6 +111,12 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"command"_s, QStringList{ u"autocomplete"_s, u"ssh"_s } },
             }),
             vmap({
+                { u"name"_s, markCtx(u"Reopen window"_s, u"launcher action"_s) },
+                { u"icon"_s, u"history"_s },
+                { u"description"_s, mark(u"Open a window you closed again, where it was"_s) },
+                { u"command"_s, QStringList{ u"autocomplete"_s, u"reopen"_s } },
+            }),
+            vmap({
                 { u"name"_s, markCtx(u"GPU mode"_s, u"launcher action"_s) },
                 { u"icon"_s, u"developer_board"_s },
                 { u"description"_s, mark(u"Switch the graphics mode with Supergfxctl"_s) },

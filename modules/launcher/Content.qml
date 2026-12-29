@@ -101,7 +101,7 @@ Item {
                 } else if (root.screenState.launcherClipboardMode || list.currentList?.state === "clip") {
                     currentItem.onClicked();
                 } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
-                    if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `) || ["ai", "browser"].includes(list.currentList?.state))
+                    if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `) || ["ai", "browser", "reopen"].includes(list.currentList?.state))
                         currentItem.onClicked();
                     else
                         currentItem.modelData.onClicked(list.currentList);
