@@ -383,7 +383,7 @@ Item {
                     return;
                 }
                 root.fetchingMonitors = true;
-                const sig = list.map(c => `${c.address}${c.at}${c.size}${c.workspace?.address}${c.hidden}${c.floating}${c.mapped}`).join();
+                const sig = list.map(c => `${c.address}${c.at}${c.size}${c.monitor}${c.workspace?.address}${c.hidden}${c.floating}${c.mapped}${c.focusHistoryID}`).join();
                 const moved = sig !== root.clientsSig;
                 if (moved) {
                     root.clientsSig = sig;
@@ -411,7 +411,7 @@ Item {
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
             const n = event.name;
-            if (["workspace", "workspacev2", "focusedmon", "focusedmonv2", "openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode", "activespecial", "activespecialv2", "fullscreen"].includes(n))
+            if (["workspace", "workspacev2", "moveworkspace", "moveworkspacev2", "focusedmon", "focusedmonv2", "monitoradded", "monitorremoved", "openwindow", "closewindow", "movewindow", "movewindowv2", "activewindowv2", "changefloatingmode", "activespecial", "activespecialv2", "fullscreen"].includes(n))
                 root.refreshNow();
         }
 
