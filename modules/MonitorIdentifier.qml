@@ -17,69 +17,105 @@ Variants {
 
     model: Quickshell.screens
 
-    StyledWindow {
-        id: win
+    Scope {
+        id: scope
 
         required property ShellScreen modelData
-        readonly property var monitor: Hypr.monitorFor(modelData)
-        readonly property var monitorData: Hyprctl.monitors.find(m => m.id == monitor?.id)
+        property bool windowActive: root.active
 
-        screen: modelData
-        name: "monitor-identifier"
-        visible: root.active || identifierRect.opacity > 0
+        Connections {
+            function onActiveChanged(): void {
+                if (root.active)
+                    scope.windowActive = true;
+            }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.exclusionMode: ExclusionMode.Ignore
-
-        anchors.top: true
-        anchors.bottom: true
-        anchors.left: true
-        anchors.right: true
-
-        // Click anywhere on the overlay to dismiss
-        MouseArea {
-            anchors.fill: parent
-            onClicked: Monitors.stopIdentification()
+            target: root
         }
 
-        StyledRect {
-            id: identifierRect
+        LazyLoader {
+            id: loader
 
-            anchors.centerIn: parent
-            implicitWidth: Tokens.padding.large * 14
-            implicitHeight: Tokens.padding.large * 14
-            radius: Tokens.rounding.large
-            color: Colours.tPalette.surfaceContainer
-            opacity: root.active ? 0.92 : 0
+            active: scope.windowActive
 
-            // Prevent the MouseArea behind from stealing this click
-            MouseArea {
-                anchors.fill: parent
-                onClicked: Monitors.stopIdentification()
-            }
+            StyledWindow {
+                id: win
 
-            ColumnLayout {
-                anchors.centerIn: parent
-                spacing: Tokens.spacing.small
+                readonly property var monitor: Hypr.monitorFor(scope.modelData)
+                readonly property var monitorData: Hyprctl.monitors.find(m => m.id == monitor?.id)
 
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: win.monitor?.id ?? "?"
-                    font.pointSize: 96
-                    font.bold: true
-                    color: Colours.palette.primary
+                screen: scope.modelData
+                name: "monitor-identifier"
+                visible: true
+
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.exclusionMode: ExclusionMode.Ignore
+
+                anchors.top: true
+                anchors.bottom: true
+                anchors.left: true
+                anchors.right: true
+
+                // Click anywhere on the overlay to dismiss
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Monitors.stopIdentification()
                 }
 
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: win.monitorData?.name ?? Hyprctl.monitors[win.monitor?.id]?.name ?? ""
-                    font: Tokens.font.body.medium
-                    color: Colours.palette.onSurfaceVariant
-                }
-            }
+                StyledRect {
+                    id: identifierRect
 
-            Behavior on opacity {
-                Anim {}
+                    anchors.centerIn: parent
+                    implicitWidth: Tokens.padding.large * 14
+                    implicitHeight: Tokens.padding.large * 14
+                    radius: Tokens.rounding.large
+                    color: Colours.tPalette.surfaceContainer
+                    opacity: 0
+
+                    Component.onCompleted: opacity = Qt.binding(() => root.active ? 0.92 : 0)
+                    onOpacityChanged: {
+                        if (!root.active && opacity <= 0)
+                            scope.windowActive = false;
+                    }
+
+                    Connections {
+                        function onActiveChanged(): void {
+                            if (!root.active && identifierRect.opacity <= 0)
+                                scope.windowActive = false;
+                        }
+
+                        target: root
+                    }
+
+                    // Prevent the MouseArea behind from stealing this click
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: Monitors.stopIdentification()
+                    }
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        spacing: Tokens.spacing.small
+
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: win.monitor?.id ?? "?"
+                            font.pointSize: 96
+                            font.bold: true
+                            color: Colours.palette.primary
+                        }
+
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: win.monitorData?.name ?? Hyprctl.monitors[win.monitor?.id]?.name ?? ""
+                            font: Tokens.font.body.medium
+                            color: Colours.palette.onSurfaceVariant
+                        }
+                    }
+
+                    Behavior on opacity {
+                        Anim {}
+                    }
+                }
             }
         }
     }

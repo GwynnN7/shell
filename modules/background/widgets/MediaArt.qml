@@ -47,9 +47,12 @@ Item {
         }
 
         Image {
+            readonly property int decodeEdge: Math.ceil(Math.max(width, height, 64) * (root.Window.window?.devicePixelRatio ?? 1) / 64) * 64
+
             anchors.fill: parent
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
+            sourceSize: Qt.size(decodeEdge, decodeEdge)
             source: root.source.available ? root.source.coverSource : ""
         }
 

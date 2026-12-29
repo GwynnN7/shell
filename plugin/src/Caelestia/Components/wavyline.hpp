@@ -1,11 +1,12 @@
 #pragma once
 
+#include <qcolor.h>
 #include <qqmlintegration.h>
-#include <qquickpainteditem.h>
+#include <qquickitem.h>
 
 namespace caelestia::shell::components {
 
-class WavyLine : public QQuickPaintedItem {
+class WavyLine : public QQuickItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(WavyLine)
 
@@ -68,8 +69,6 @@ public:
     [[nodiscard]] qreal value() const;
     void setValue(qreal value);
 
-    void paint(QPainter* painter) override;
-
 signals:
     void lineWidthChanged();
     void amplitudeMultiplierChanged();
@@ -84,9 +83,13 @@ signals:
     void radiusChanged();
     void valueChanged();
 
+protected:
+    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
+    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
+
 private:
-    void paintLinear(QPainter* painter);
-    void paintArc(QPainter* painter);
+    void buildLinearPoints(QList<QPointF>& points) const;
+    void buildArcPoints(QList<QPointF>& points) const;
 
     int m_lineWidth;
     qreal m_amplitudeMultiplier;

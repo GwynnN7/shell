@@ -16,6 +16,8 @@ import qs.modules.dashboard.media
 Item {
     id: root
 
+    property bool active: true
+
     // NOTE(fork): the in-shell local player is not an MPRIS player, so it never showed up here.
     // Whichever side is actually making sound right now wins outright; if neither is, both keep
     // what was last playing for a while after it pauses, and the one that stopped most recently
@@ -124,7 +126,7 @@ Item {
     }
 
     Timer {
-        running: root.source.isPlaying
+        running: root.active && root.source.isPlaying
         interval: GlobalConfig.dashboard.mediaUpdateInterval
         triggeredOnStart: true
         repeat: true
@@ -132,7 +134,7 @@ Item {
     }
 
     ServiceRef {
-        service: PowerSaving.pauseVisualisers ? null : Audio.beatTracker
+        service: !root.active || PowerSaving.pauseVisualisers ? null : Audio.beatTracker
     }
 
     CircularProgress {
@@ -148,7 +150,7 @@ Item {
         wavy: true
         waveFrequency: 8
         waveDuration: 2000
-        wavePaused: !root.source.isPlaying
+        wavePaused: !root.active || !root.source.isPlaying
     }
 
     // Qualified: qs.modules.dashboard.media also exports a CoverArt (one based on a track's path),
@@ -162,7 +164,7 @@ Item {
         anchors.margins: Tokens.padding.medium + root.arcCoverGap + prog.thickness
         implicitHeight: width
         source: root.source.coverSource
-        spinning: root.source.isPlaying
+        spinning: root.active && root.source.isPlaying
     }
 
     StyledText {
@@ -251,6 +253,9 @@ Item {
     AnimatedImage {
         id: bongocat
 
+        readonly property real dpr: Window.window?.devicePixelRatio ?? 1
+        readonly property int decodeCap: Math.ceil(Math.max(Tokens.sizes.dashboard.mediaWidth, 64) * dpr / 64) * 64
+
         anchors.top: controls.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -258,9 +263,11 @@ Item {
         anchors.topMargin: Tokens.spacing.small
         anchors.bottomMargin: Tokens.padding.large
         anchors.margins: Tokens.padding.extraLargeIncreased
-        playing: root.source.isPlaying
+        playing: root.active && root.visible && root.source.isPlaying && PowerSaving.animations
         speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment // qmllint disable unresolved-type
         source: Paths.absolutePath(Config.paths.mediaGif)
+        sourceSize: Qt.size(decodeCap, decodeCap)
+        cache: false
         asynchronous: true
         fillMode: AnimatedImage.PreserveAspectFit
     }

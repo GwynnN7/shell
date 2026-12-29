@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Multimedia
 import Caelestia.Scheme
 import qs.components
 import qs.components.containers
@@ -155,7 +156,12 @@ Variants {
 
             // Whether tiled (non-floating) windows are covering this monitor's desktop; floating ones leave it visible
             readonly property var monitor: Hypr.monitorFor(win.screen)
+            readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(monitor)
             readonly property bool occupied: !(monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true)
+            // Debounced fullscreen occlusion and Game mode suspension when windows cover this monitor
+            property bool occluded: false
+            readonly property bool deskSuspended: occluded || (PowerSaving.gameMode && occupied)
+
             // NOTE(fork): floating windows can hide the desktop just as well when they are big enough.
             // Sampled on a coarse grid across the monitor: true once nine points in ten are under a
             // window. Only things that cost something to run while nobody sees them (a plugin's snow) use
@@ -192,6 +198,15 @@ Variants {
                 return hideWithWindows ? 1 - occupiedProg : 1;
             }
 
+            onHasFullscreenChanged: {
+                if (!hasFullscreen) {
+                    occludeTimer.stop();
+                    occluded = false;
+                } else {
+                    occludeTimer.restart();
+                }
+            }
+
             // Rearranging only makes sense on a desktop that can be seen. The surface sits under
             // every window, so a window opening over it would otherwise leave the mode running
             // unseen behind it, still holding the keyboard for its Escape
@@ -212,6 +227,21 @@ Variants {
             Behavior on editProg {
                 Anim {
                     type: Anim.DefaultEffects
+                }
+            }
+
+            Timer {
+                id: occludeTimer
+
+                interval: 750
+                onTriggered: {
+                    if (insets.hasFullscreen) {
+                        insets.occluded = true;
+                        Qt.callLater(() => {
+                            MediaUtils.purgePixmapCache();
+                            CUtils.releaseWindowResources(win);
+                        });
+                    }
                 }
             }
         }
@@ -372,12 +402,49 @@ Variants {
                     source: ShaderEffectSource {
                         sourceItem: behindClock
                         live: true
+                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
                     }
 
                     blurEnabled: true
                     blur: 0.6
-                    blurMax: 64
+                    blurMax: 32
                     autoPaddingEnabled: false
+                }
+            }
+
+            // Shared 0.25x blurred wallpaper backdrop for DesktopClock and glass DesktopCards
+            Loader {
+                id: blurredBackdrop
+
+                readonly property bool clockWantsBlur: clockLoader.active && Config.background.desktopClock.background.enabled && Config.background.desktopClock.background.blur
+                readonly property bool widgetsWantBlur: {
+                    if (!widgetsLoader.active)
+                        return false;
+                    const dw = GlobalConfig.background.desktopWidgets;
+                    if (dw.blur || dw.surfaceStyle === "blur" || dw.surfaceStyle === "frosted")
+                        return true;
+                    return dw.entries.values.some(e => e.enabled && (e.style === "blur" || e.style === "frosted"));
+                }
+
+                // Size the MultiEffect at 0.25x so its internal blur pyramid scales down too
+                width: Math.max(1, Math.round(parent.width * 0.25))
+                height: Math.max(1, Math.round(parent.height * 0.25))
+                active: PowerSaving.blur && PowerSaving.transparency && (clockWantsBlur || widgetsWantBlur)
+
+                sourceComponent: MultiEffect {
+                    anchors.fill: parent
+                    visible: false
+                    source: ShaderEffectSource {
+                        sourceItem: behindClock
+                        live: true
+                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
+                    }
+                    blurEnabled: true
+                    blur: 0.9
+                    blurMax: 32
+                    autoPaddingEnabled: false
+                    layer.enabled: true
+                    layer.smooth: true
                 }
             }
 
@@ -398,7 +465,7 @@ Variants {
                 y: ceiling ? insets.barTop : parent.height - height
                 height: item ? item.maxBarHeight : 0
                 asynchronous: true
-                active: Config.background.floorEqualizer.enabled && !PowerSaving.pauseVisualisers
+                active: Config.background.floorEqualizer.enabled && !PowerSaving.pauseVisualisers && !insets.deskSuspended
                 opacity: reveal
                 visible: opacity > 0
 
@@ -421,7 +488,7 @@ Variants {
 
                 asynchronous: true
                 opacity: win.introFront
-                active: Config.background.desktopClock.enabled
+                active: Config.background.desktopClock.enabled && !insets.deskSuspended
 
                 anchors.leftMargin: Tokens.padding.extraLargeIncreased + insets.barLeft
                 anchors.rightMargin: Tokens.padding.extraLargeIncreased + insets.barRight
@@ -519,6 +586,7 @@ Variants {
 
                 sourceComponent: DesktopClock {
                     wallpaper: behindClock
+                    blurredWallpaper: blurredBackdrop.item
                     absX: clockLoader.x
                     absY: clockLoader.y
                 }
@@ -532,7 +600,7 @@ Variants {
                 readonly property real reveal: insets.revealFor(Config.background.desktopIcons.hideWithWindows)
 
                 // Unloaded outright while hidden behind windows, so it costs nothing (no timers, no services, no redraws)
-                active: Config.background.desktopIcons.enabled && reveal > 0
+                active: Config.background.desktopIcons.enabled && !insets.deskSuspended && reveal > 0
                 visible: reveal > 0
                 opacity: reveal * win.introFront
                 scale: 0.94 + 0.06 * reveal * win.introFront
@@ -571,7 +639,7 @@ Variants {
                 // and with windows open (most of the time) nobody can see them
                 // NOTE(fork): kept loaded while the desktop editor is open, even with widgets switched off, so its
                 // Widgets page and the Add widgets entry in the right-click menu have a picker to open
-                active: (GlobalConfig.background.desktopWidgets.enabled && (rearranging || reveal > 0)) || deskEditor.open
+                active: (GlobalConfig.background.desktopWidgets.enabled && !insets.deskSuspended && (rearranging || reveal > 0)) || deskEditor.open
                 visible: rearranging || reveal > 0
                 opacity: rearranging ? 1 : reveal * win.introFront
                 scale: 0.97 + 0.03 * reveal * win.introFront
@@ -589,6 +657,7 @@ Variants {
 
                 sourceComponent: DesktopWidgets {
                     wallpaper: behindClock
+                    blurredWallpaper: blurredBackdrop.item as Item
                     screenState: widgetsLoader.screenState
                     deskClear: !insets.occupied
                     // The notch centres on the screen minus the bar insets (see modules/drawers/Panels.qml), while the
@@ -628,7 +697,7 @@ Variants {
                 readonly property real room: parent.width - insets.barLeft - insets.barRight - 96
 
                 asynchronous: true
-                active: Config.background.desktopLyrics.enabled && !PowerSaving.pauseLyrics
+                active: Config.background.desktopLyrics.enabled && !PowerSaving.pauseLyrics && !insets.deskSuspended && reveal > 0
 
                 // Longer lines than half the screen wrap rather than push the visualiser off its sides
                 width: split && item ? Math.min(room / 2, Math.max(240, (item as DesktopLyrics).widestLine)) : room
@@ -683,7 +752,7 @@ Variants {
             height: desk.height
             radius: deskEditor.cardRadius / Math.max(0.01, deskEditor.cardScale)
             visible: false
-            layer.enabled: true
+            layer.enabled: deskEditor.progress > 0
         }
 
         DeskEditor {
@@ -692,7 +761,7 @@ Variants {
             anchors.fill: parent
             screen: win.modelData
             screenState: widgetsLoader.screenState
-            widgets: widgetsLoader.item
+            widgets: widgetsLoader.item as DesktopWidgets
             occupied: (insets.monitor?.activeWorkspace?.toplevels?.values.length ?? 0) > 0
             insetLeft: insets.barLeft
             insetRight: insets.barRight

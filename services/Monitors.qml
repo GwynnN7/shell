@@ -35,7 +35,7 @@ Singleton {
     function sourceMonitors(): var {
         if ((Hyprctl.monitors.length ?? 0) > 0)
             return Hyprctl.monitors;
-        return Hypr.monitors.values ?? [];
+        return (Hypr.monitors.values ?? []).map(m => m?.lastIpcObject ?? m);
     }
 
     function enabledMonitors(): var {

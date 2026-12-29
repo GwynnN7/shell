@@ -2,7 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Caelestia
 import Caelestia.Config
+import Caelestia.Multimedia
 import qs.components
 import qs.modules.launcher.services
 
@@ -43,10 +45,30 @@ Item {
     implicitWidth: content.implicitWidth || 630 // Hard coded fallback for first open
     opacity: 1 - offsetScale
 
+    onVisibleChanged: {
+        if (!visible)
+            trimTimer.restart();
+        else
+            trimTimer.stop();
+    }
+
     Component.onCompleted: Qt.callLater(() => Apps) // Load apps on init
 
     Behavior on offsetScale {
         Anim {}
+    }
+
+    Timer {
+        id: trimTimer
+
+        interval: 1500
+        onTriggered: {
+            if (!root.visible) {
+                gc();
+                MediaUtils.purgePixmapCache();
+                CUtils.releaseWindowResources(root);
+            }
+        }
     }
 
     Loader {

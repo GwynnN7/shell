@@ -1,22 +1,38 @@
 #include "cutils.hpp"
 
+#include <qcoreapplication.h>
 #include <qcryptographichash.h>
 #include <qdir.h>
 #include <qfileinfo.h>
+#include <qguiapplication.h>
 #include <qloggingcategory.h>
 #include <qmetaobject.h>
+#include <qpointer.h>
 #include <qprocess.h>
 #include <qqmlengine.h>
 #include <qquickitemgrabresult.h>
 #include <qquickwindow.h>
 #include <qregularexpression.h>
+#include <qrunnable.h>
 #include <qtconcurrentrun.h>
 #include <qtextcursor.h>
 #include <qtextdocument.h>
 #include <qtextlayout.h>
 #include <qtextobject.h>
+#include <qtimer.h>
+
+#include <dlfcn.h>
+#include <rhi/qrhi.h>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 
 #include <caelestia/utils/components.hpp>
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <utility>
 
 #include "util/metaenum.hpp"
 
@@ -30,6 +46,58 @@ namespace caelestia::shell {
 
 using Qt::StringLiterals::operator""_s;
 using Qt::StringLiterals::operator""_sv;
+
+namespace {
+
+using MallctlFn = int (*)(const char*, void*, size_t*, void*, size_t);
+
+MallctlFn resolveMallctl() {
+    static const MallctlFn fn = [] {
+        MallctlFn resolved = nullptr;
+        if (void* const sym = ::dlsym(RTLD_DEFAULT, "mallctl"))
+            std::memcpy(&resolved, &sym, sizeof(resolved));
+        return resolved;
+    }();
+    return fn;
+}
+
+void configureAllocatorDecay() {
+    static bool configured = false;
+    if (configured)
+        return;
+    configured = true;
+
+    const auto mallctlFn = resolveMallctl();
+    if (!mallctlFn || qEnvironmentVariableIsSet("MALLOC_CONF"))
+        return;
+
+    // Enable background dirty-page decay on jemalloc unless MALLOC_CONF is set
+    ssize_t decayMs = 1000;
+    mallctlFn("arenas.dirty_decay_ms", nullptr, nullptr, &decayMs, sizeof(decayMs));
+    bool bgThread = true;
+    mallctlFn("background_thread", nullptr, nullptr, &bgThread, sizeof(bgThread));
+}
+
+void trimProcessHeap() {
+    configureAllocatorDecay();
+
+    if (const auto mallctlFn = resolveMallctl()) {
+        // MALLCTL_ARENAS_ALL (4096): purge dirty pages across all arenas
+        mallctlFn("arena.4096.purge", nullptr, nullptr, nullptr, 0);
+        return;
+    }
+#if defined(__GLIBC__)
+    ::malloc_trim(0);
+#endif
+}
+
+} // namespace
+
+CUtils::CUtils(QObject* parent)
+    : QObject(parent) {
+    configureAllocatorDecay();
+    QTimer::singleShot(5000, this, &trimProcessHeap);
+}
 
 void CUtils::dependency(const QVariant& value) {
     Q_UNUSED(value);
@@ -289,6 +357,118 @@ QList<QQuickItem*> CUtils::findChildrenMatching(QQuickItem* root, const QString&
             children);
     }
     return children;
+}
+
+namespace {
+
+QQuickWindow* resolveQuickWindow(QObject* target) {
+    if (!target)
+        return nullptr;
+    if (auto* const win = qobject_cast<QQuickWindow*>(target))
+        return win;
+    if (auto* const item = qobject_cast<QQuickItem*>(target))
+        return item->window();
+    // Quickshell window wrappers expose contentItem inside the backing QQuickWindow
+    const QVariant content = target->property("contentItem");
+    if (auto* const item = qobject_cast<QQuickItem*>(content.value<QObject*>()))
+        return item->window();
+    return nullptr;
+}
+
+class RhiCacheTrimJob final : public QRunnable {
+public:
+    explicit RhiCacheTrimJob(QQuickWindow* window, int extent = 256)
+        : m_window(window)
+        , m_extent(extent) {}
+
+    void run() override {
+        if (!m_window)
+            return;
+        if (auto* const rhi = m_window->rhi()) {
+            // Allocate and destroy a small render-target texture to trigger Mesa pb_slab/pb_cache sweeps
+            std::unique_ptr<QRhiTexture> probe(
+                rhi->newTexture(QRhiTexture::RGBA8, QSize(m_extent, m_extent), 1, QRhiTexture::RenderTarget));
+            if (probe && probe->create())
+                probe->destroy();
+        }
+    }
+
+private:
+    QQuickWindow* m_window;
+    int m_extent;
+};
+
+void scheduleDriverCacheTrim(QQuickWindow* win) {
+    static QList<QPointer<QQuickWindow>> pending;
+    static QTimer* timer = nullptr;
+    if (!timer) {
+        timer = new QTimer(QCoreApplication::instance());
+        timer->setSingleShot(true);
+        // Run shortly after Mesa's 1 s pb_cache expiry
+        timer->setInterval(1300);
+        QObject::connect(timer, &QTimer::timeout, timer, [] {
+            const auto windows = std::exchange(pending, {});
+            for (const auto& w : windows) {
+                if (!w || !w->isVisible())
+                    continue;
+                w->scheduleRenderJob(new RhiCacheTrimJob(w.data(), 384), QQuickWindow::BeforeRenderingStage);
+                w->update();
+            }
+            trimProcessHeap();
+        });
+    }
+
+    if (win && win->isVisible()) {
+        // Trigger a small slab-sized allocation right after releaseResources so freed slabs move into pb_cache
+        win->scheduleRenderJob(new RhiCacheTrimJob(win, 64), QQuickWindow::BeforeRenderingStage);
+        if (std::none_of(pending.cbegin(), pending.cend(), [win](const QPointer<QQuickWindow>& p) {
+                return p == win;
+            })) {
+            pending.append(win);
+        }
+    }
+    timer->start();
+}
+
+} // namespace
+
+void CUtils::releaseWindowResources(QObject* target) {
+    if (auto* const win = resolveQuickWindow(target)) {
+        win->releaseResources();
+        if (win->isVisible()) {
+            win->update();
+            scheduleDriverCacheTrim(win);
+        } else {
+            scheduleDriverCacheTrim(nullptr);
+        }
+    }
+}
+
+void CUtils::releaseAllWindowResources(bool includeVisible) {
+    const auto windows = QGuiApplication::allWindows();
+    bool any = false;
+    for (QWindow* const w : windows) {
+        auto* const qw = qobject_cast<QQuickWindow*>(w);
+        if (!qw)
+            continue;
+        if (!includeVisible && qw->isVisible())
+            continue;
+        any = true;
+        qw->releaseResources();
+        if (qw->isVisible()) {
+            qw->update();
+            scheduleDriverCacheTrim(qw);
+        }
+    }
+    if (any)
+        scheduleDriverCacheTrim(nullptr);
+}
+
+void CUtils::setWindowPersistent(QObject* target, bool persistent) {
+    if (auto* const win = resolveQuickWindow(target)) {
+        win->setPersistentGraphics(persistent);
+        win->setPersistentSceneGraph(persistent);
+    }
 }
 
 #ifndef CAELESTIA_VERSION

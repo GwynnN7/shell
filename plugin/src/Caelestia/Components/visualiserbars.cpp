@@ -1,19 +1,191 @@
 #include "visualiserbars.hpp"
 
-#include <qbrush.h>
-#include <qpainter.h>
-#include <qpainterpath.h>
-#include <qpen.h>
-#include <qrect.h>
+#include <qquickwindow.h>
+#include <qsgnode.h>
+#include <qsgvertexcolormaterial.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <vector>
 
 namespace caelestia::shell::components {
 
+namespace {
+
+using Vertex = QSGGeometry::ColoredPoint2D;
+
+struct Gradient {
+    float pR, pG, pB, pA;
+    float sR, sG, sB, sA;
+    float baseline;
+    float invMaxH;
+    bool mirrored;
+
+    Vertex vertex(float x, float y, bool transparent = false) const {
+        Vertex v;
+        if (transparent) {
+            v.set(x, y, 0, 0, 0, 0);
+            return v;
+        }
+        const float dist = mirrored ? std::abs(y - baseline) : (baseline - y);
+        const float t = std::clamp(dist * invMaxH, 0.0f, 1.0f);
+        const float r = sR + (pR - sR) * t;
+        const float g = sG + (pG - sG) * t;
+        const float b = sB + (pB - sB) * t;
+        const float a = sA + (pA - sA) * t;
+        v.set(x, y, static_cast<unsigned char>(std::clamp(std::lround(r * a * 255.0f), 0L, 255L)),
+            static_cast<unsigned char>(std::clamp(std::lround(g * a * 255.0f), 0L, 255L)),
+            static_cast<unsigned char>(std::clamp(std::lround(b * a * 255.0f), 0L, 255L)),
+            static_cast<unsigned char>(std::clamp(std::lround(a * 255.0f), 0L, 255L)));
+        return v;
+    }
+};
+
+struct Slice {
+    float dist;
+    float halfW;
+    float nx;
+    float ny;
+};
+
+inline void appendTri(std::vector<Vertex>& out, const Vertex& a, const Vertex& b, const Vertex& c) {
+    out.push_back(a);
+    out.push_back(b);
+    out.push_back(c);
+}
+
+inline void appendQuad(std::vector<Vertex>& out, const Vertex& a, const Vertex& b, const Vertex& c, const Vertex& d) {
+    appendTri(out, a, b, c);
+    appendTri(out, b, d, c);
+}
+
+// Appends one convex half-bar as horizontal strips so the vertical gradient interpolates
+// cleanly across the bar (including the clamp at maxBarHeight) without diagonal seams.
+void appendHalfBar(std::vector<Vertex>& out, const Gradient& grad, float x0, float x1, float yBase, float yTip,
+    float maxBarHeight, float radius, float aa, bool skipBaseAA) {
+    constexpr int k_arcSteps = 5;
+    const float w = x1 - x0;
+    const float h = std::abs(yBase - yTip);
+    if (w <= 0.0f || h <= 0.0f)
+        return;
+
+    const float dir = yTip < yBase ? -1.0f : 1.0f;
+    const float cx = (x0 + x1) * 0.5f;
+    const float hw = w * 0.5f;
+    const float r = std::min({ radius, hw, h });
+    const float inset = std::min(aa * 0.5f, std::min(w * 0.25f, h * 0.25f));
+    const float outset = aa * 0.5f;
+
+    std::vector<Slice> slices;
+    slices.reserve(k_arcSteps + 4);
+    slices.push_back({ 0.0f, hw, 1.0f, skipBaseAA ? 0.0f : -1.0f });
+
+    const bool hasClamp = maxBarHeight > 0.0f && maxBarHeight < h;
+    if (r > 0.25f) {
+        const float arcStart = h - r;
+        if (hasClamp && maxBarHeight < arcStart)
+            slices.push_back({ maxBarHeight, hw, 1.0f, 0.0f });
+
+        bool insertedClamp = !(hasClamp && maxBarHeight > arcStart);
+        for (int i = 0; i <= k_arcSteps; ++i) {
+            const float ang = static_cast<float>(M_PI * 0.5) * static_cast<float>(i) / static_cast<float>(k_arcSteps);
+            const float c = std::cos(ang);
+            const float s = std::sin(ang);
+            const float dist = arcStart + r * s;
+            if (!insertedClamp && dist >= maxBarHeight) {
+                if (dist > maxBarHeight + 1e-4f) {
+                    const float cs = std::clamp((maxBarHeight - arcStart) / r, 0.0f, 1.0f);
+                    const float cc = std::sqrt(std::max(0.0f, 1.0f - cs * cs));
+                    slices.push_back({ maxBarHeight, hw - r + r * cc, cc, cs });
+                }
+                insertedClamp = true;
+            }
+            slices.push_back({ dist, hw - r + r * c, c, s });
+        }
+    } else {
+        if (hasClamp)
+            slices.push_back({ maxBarHeight, hw, 1.0f, 0.0f });
+        slices.push_back({ h, hw, 1.0f, 1.0f });
+    }
+
+    auto sliceVerts = [&](const Slice& s, Vertex& oL, Vertex& iL, Vertex& iR, Vertex& oR) {
+        const float y = yBase + dir * s.dist;
+        const float xL = cx - s.halfW;
+        const float xR = cx + s.halfW;
+        const float yIn = y - dir * s.ny * inset;
+        const float yOut = y + dir * s.ny * outset;
+        oL = grad.vertex(xL - s.nx * outset, yOut, true);
+        iL = grad.vertex(xL + s.nx * inset, yIn);
+        iR = grad.vertex(xR - s.nx * inset, yIn);
+        oR = grad.vertex(xR + s.nx * outset, yOut, true);
+    };
+
+    Vertex prevOL, prevIL, prevIR, prevOR;
+    sliceVerts(slices[0], prevOL, prevIL, prevIR, prevOR);
+
+    if (!skipBaseAA)
+        appendQuad(out, prevIL, prevIR, prevOL, prevOR);
+
+    for (size_t i = 1; i < slices.size(); ++i) {
+        Vertex curOL, curIL, curIR, curOR;
+        sliceVerts(slices[i], curOL, curIL, curIR, curOR);
+
+        appendQuad(out, prevIL, prevIR, curIL, curIR);
+        appendQuad(out, prevOL, prevIL, curOL, curIL);
+        appendQuad(out, prevIR, prevOR, curIR, curOR);
+
+        prevOL = curOL;
+        prevIL = curIL;
+        prevIR = curIR;
+        prevOR = curOR;
+    }
+
+    appendQuad(out, prevOL, prevOR, prevIL, prevIR);
+}
+
+void appendGroup(std::vector<Vertex>& out, const QVector<double>& values, const Gradient& grad, float xOffset,
+    float groupWidth, float spacing, float rounding, float maxBarHeight, float baseline, bool mirrored, bool reverse,
+    float aa) {
+    const auto count = values.size();
+    if (count == 0)
+        return;
+
+    const float slotWidth = groupWidth / static_cast<float>(count);
+    const float barWidth = slotWidth - spacing;
+    if (barWidth <= 0.0f)
+        return;
+
+    const double maxClamp = mirrored ? 1.25 : 1.6;
+    for (qsizetype i = 0; i < count; ++i) {
+        const qsizetype valueIndex = reverse ? (count - i - 1) : i;
+        const float value = static_cast<float>(std::clamp(values[valueIndex], 0.0, maxClamp));
+        const float barHeight = value * maxBarHeight;
+        if (barHeight <= 0.0f)
+            continue;
+
+        const float x0 = static_cast<float>(i) * slotWidth + xOffset;
+        const float x1 = x0 + barWidth;
+        if (mirrored) {
+            appendHalfBar(out, grad, x0, x1, baseline, baseline - barHeight, maxBarHeight, rounding, aa, true);
+            appendHalfBar(out, grad, x0, x1, baseline, baseline + barHeight, maxBarHeight, rounding, aa, true);
+        } else {
+            appendHalfBar(out, grad, x0, x1, baseline, baseline - barHeight, maxBarHeight, rounding, aa, false);
+        }
+    }
+}
+
+} // namespace
+
 VisualiserBars::VisualiserBars(QQuickItem* parent)
-    : QQuickPaintedItem(parent) {
-    setAntialiasing(true);
+    : QQuickItem(parent) {
+    setFlag(ItemHasContents, true);
+}
+
+void VisualiserBars::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
+    QQuickItem::geometryChange(newGeometry, oldGeometry);
+    if (newGeometry.size() != oldGeometry.size())
+        update();
 }
 
 void VisualiserBars::advance(qreal dt) {
@@ -64,103 +236,64 @@ void VisualiserBars::advance(qreal dt) {
     }
 }
 
-void VisualiserBars::paint(QPainter* painter) {
-    if (m_displayValues.isEmpty())
-        return;
+QSGNode* VisualiserBars::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) {
+    Q_UNUSED(data);
 
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(Qt::NoPen);
-
-    const qreal w = width();
-    const qreal h = height();
-    const qreal maxBarHeight = h * 0.4;
-    const qreal baseline = m_mirrored ? h / 2.0 : h;
-
-    // Spans the tallest a bar can reach on either side of the baseline. Mirrored, that reaches
-    // the same distance below the middle line as above it (maxBarHeight is under half the height,
-    // so the reflected spectrum still fits).
-    QLinearGradient gradient(0, baseline - maxBarHeight, 0, m_mirrored ? baseline + maxBarHeight : baseline);
-    gradient.setColorAt(0, m_primaryColor);
-    if (m_mirrored) {
-        // Graded towards the middle line, so a reflection of the top half and the bottom half
-        // come out identical: primary at each tip, secondary along the middle line
-        gradient.setColorAt(0.5, m_secondaryColor);
-        gradient.setColorAt(1, m_primaryColor);
-    } else {
-        gradient.setColorAt(1, m_secondaryColor);
+    auto* node = static_cast<QSGGeometryNode*>(oldNode);
+    if (!node) {
+        node = new QSGGeometryNode();
+        auto* const geom = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0);
+        geom->setDrawingMode(QSGGeometry::DrawTriangles);
+        node->setGeometry(geom);
+        node->setFlag(QSGNode::OwnsGeometry);
+        node->setMaterial(new QSGVertexColorMaterial());
+        node->setFlag(QSGNode::OwnsMaterial);
     }
-    painter->setBrush(gradient);
 
-    if (m_singleRow) {
-        drawGroup(painter, 0, w, false);
-    } else {
-        // Either side of a centre gap, mirrored against each other. The gap is a fraction of the
-        // width, split evenly between the two groups.
-        const qreal sideWidth = w * (1.0 - m_centerGap) / 2.0;
-        drawGroup(painter, 0, sideWidth, true);
-        drawGroup(painter, w - sideWidth, sideWidth, false);
-    }
-}
+    std::vector<Vertex> verts;
+    const float w = static_cast<float>(width());
+    const float h = static_cast<float>(height());
+    if (!m_displayValues.isEmpty() && w > 0.0f && h > 0.0f) {
+        const float maxBarHeight = h * 0.4f;
+        const float baseline = m_mirrored ? h * 0.5f : h;
+        const float dpr = window() ? static_cast<float>(window()->effectiveDevicePixelRatio()) : 1.0f;
+        const float aa = 1.0f / std::max(1.0f, dpr);
 
-void VisualiserBars::drawGroup(QPainter* painter, qreal xOffset, qreal groupWidth, bool reverse) {
-    const qreal h = height();
-    const auto count = m_displayValues.size();
+        const Gradient grad{
+            m_primaryColor.redF(),
+            m_primaryColor.greenF(),
+            m_primaryColor.blueF(),
+            m_primaryColor.alphaF(),
+            m_secondaryColor.redF(),
+            m_secondaryColor.greenF(),
+            m_secondaryColor.blueF(),
+            m_secondaryColor.alphaF(),
+            baseline,
+            maxBarHeight > 0.0f ? 1.0f / maxBarHeight : 0.0f,
+            m_mirrored,
+        };
 
-    if (count == 0)
-        return;
+        const float spacing = static_cast<float>(m_spacing);
+        const float rounding = static_cast<float>(m_rounding);
 
-    const qreal slotWidth = groupWidth / static_cast<qreal>(count);
-    const qreal barWidth = slotWidth - m_spacing;
-
-    if (barWidth <= 0)
-        return;
-
-    const qreal maxBarHeight = h * 0.4;
-
-    // The line the bars grow from: the bottom edge normally, or the middle of the item when the
-    // spectrum is mirrored, which puts a bar half above and half below it
-    const qreal baseline = m_mirrored ? h / 2.0 : h;
-
-    for (qsizetype i = 0; i < count; ++i) {
-        const qsizetype valueIndex = reverse ? (count - i - 1) : i;
-        const qreal value = std::clamp(m_displayValues[valueIndex], 0.0, m_mirrored ? 1.25 : 1.6);
-        const qreal barHeight = value * maxBarHeight;
-
-        if (barHeight <= 0)
-            continue;
-
-        const qreal x = static_cast<qreal>(i) * slotWidth + xOffset;
-        const qreal r = std::min({ m_rounding, barWidth / 2.0, barHeight });
-
-        QPainterPath path;
-
-        if (m_mirrored) {
-            // A pill straddling the baseline: the same bar reflected above and below it, rounded
-            // at both tips rather than sitting square on the bottom edge
-            path.addRoundedRect(QRectF(x, baseline - barHeight, barWidth, barHeight * 2.0), r, r);
-            painter->drawPath(path);
-            continue;
-        }
-
-        const qreal y = baseline - barHeight;
-
-        path.moveTo(x, baseline);
-        path.lineTo(x, y + r);
-
-        if (r > 0) {
-            path.arcTo(x, y, r * 2, r * 2, 180, -90);
-            path.lineTo(x + barWidth - r, y);
-            path.arcTo(x + barWidth - r * 2, y, r * 2, r * 2, 90, -90);
+        if (m_singleRow) {
+            appendGroup(verts, m_displayValues, grad, 0.0f, w, spacing, rounding, maxBarHeight, baseline, m_mirrored,
+                false, aa);
         } else {
-            path.lineTo(x, y);
-            path.lineTo(x + barWidth, y);
+            const float sideWidth = w * (1.0f - static_cast<float>(m_centerGap)) * 0.5f;
+            appendGroup(verts, m_displayValues, grad, 0.0f, sideWidth, spacing, rounding, maxBarHeight, baseline,
+                m_mirrored, true, aa);
+            appendGroup(verts, m_displayValues, grad, w - sideWidth, sideWidth, spacing, rounding, maxBarHeight,
+                baseline, m_mirrored, false, aa);
         }
-
-        path.lineTo(x + barWidth, baseline);
-        path.closeSubpath();
-
-        painter->drawPath(path);
     }
+
+    auto* const geom = node->geometry();
+    geom->allocate(static_cast<int>(verts.size()));
+    if (!verts.empty())
+        std::memcpy(geom->vertexData(), verts.data(), verts.size() * sizeof(Vertex));
+    node->markDirty(QSGNode::DirtyGeometry);
+    return node;
 }
 
 QVector<double> VisualiserBars::values() const {

@@ -29,6 +29,41 @@ StyledListView {
     // The plugin whose command is in the list now, which may draw its results itself
     readonly property var shownPlugin: pluginFor(displayText)
 
+    function delegateForState(st: string): Component {
+        switch (st) {
+        case "actions":
+            return actionItem;
+        case "calc":
+            return calcItem;
+        case "plugin":
+            return root.shownPlugin?.item ?? actionItem;
+        case "ssh":
+            return sshItem;
+        case "clip":
+            return clipItem;
+        case "browser":
+            return browserItem;
+        default:
+            return appItem;
+        }
+    }
+
+    function applyMode(nextText: string): void {
+        const nextState = stateForText(nextText);
+        const nextModel = nextState === "clip" ? Clipboard.model : scriptModel;
+        // Clear delegate before changing model so ListView never instantiates ClipItem against ScriptModel
+        root.delegate = null;
+        root.displayText = nextText;
+        root.closingClip = false;
+        root.model = nextModel;
+        root.delegate = nextState === "plugin" ? Qt.binding(() => root.shownPlugin?.item ?? actionItem) : delegateForState(nextState);
+        // currentIndex is already 0 by the time there are items to select, so on its own it never creates currentItem
+        if (root.count > 0 && !root.currentItem) {
+            root.currentIndex = -1;
+            root.currentIndex = 0;
+        }
+    }
+
     function syncDisplayText(): void {
         if (screenState.launcher && requestedState === displayState)
             displayText = search.text;
@@ -98,13 +133,8 @@ StyledListView {
         }
     }
 
-    model: ScriptModel {
-        values: {
-            SSH.hostRevision;
-            return root.resultsForText(root.displayText);
-        }
-        onValuesChanged: root.currentIndex = 0
-    }
+    model: null
+    delegate: null
 
     spacing: Tokens.spacing.small
     orientation: Qt.Vertical
@@ -140,58 +170,29 @@ StyledListView {
             root.currentIndex = 0;
     }
 
-    Component.onCompleted: displayText = search.text
+    Component.onCompleted: applyMode(search.text)
 
     states: [
         State {
             name: "apps"
-
-            PropertyChanges {
-                root.delegate: appItem
-            }
         },
         State {
             name: "actions"
-
-            PropertyChanges {
-                root.delegate: actionItem
-            }
         },
         State {
             name: "calc"
-
-            PropertyChanges {
-                root.delegate: calcItem
-            }
         },
         State {
             name: "plugin"
-
-            PropertyChanges {
-                root.delegate: root.shownPlugin?.item ?? actionItem
-            }
         },
         State {
             name: "ssh"
-
-            PropertyChanges {
-                root.delegate: sshItem
-            }
         },
         State {
             name: "clip"
-
-            PropertyChanges {
-                root.model: Clipboard.model
-                root.delegate: clipItem
-            }
         },
         State {
             name: "browser"
-
-            PropertyChanges {
-                root.delegate: browserItem
-            }
         }
     ]
 
@@ -215,24 +216,8 @@ StyledListView {
                     easing: Tokens.anim.standardAccel
                 }
             }
-            PropertyAction {
-                target: root
-                property: "delegate"
-                value: null
-            }
-            PropertyAction {
-                target: root
-                property: "model"
-            }
             ScriptAction {
-                script: {
-                    root.displayText = root.search.text;
-                    root.closingClip = false;
-                }
-            }
-            PropertyAction {
-                target: root
-                property: "delegate"
+                script: root.applyMode(root.search.text)
             }
             ParallelAnimation {
                 Anim {
@@ -318,6 +303,16 @@ StyledListView {
             property: "opacity"
             to: 1
         }
+    }
+
+    ScriptModel {
+        id: scriptModel
+
+        values: {
+            SSH.hostRevision;
+            return root.resultsForText(root.displayText);
+        }
+        onValuesChanged: root.currentIndex = 0
     }
 
     Component {

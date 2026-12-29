@@ -144,7 +144,7 @@ Item {
         anchors.fill: parent
         opacity: player.opacity
         visible: opacity > 0
-        playing: root.source.isPlaying
+        playing: root.current && !root.panelOpen && root.source.isPlaying
     }
 
     // In place of the player while it is toggled on. Its own button sits where the player's does, so
@@ -178,18 +178,13 @@ Item {
     ColumnLayout {
         id: player
 
-        // Grown into, rather than filled outright. The tab's own height goes to its new size the
-        // moment a drawer is toggled, so a column that filled it would hand the whole drawer's
-        // worth of room to the player for as long as the drawer took to open, and pull it back
-        // again as the drawer arrived - the cover, the details and the player controls all moving
-        // twice for one press. Eased over the same distance on the same curve, the bottom of this
-        // column stays level with the bottom of the tab (which follows it, see the Behavior on
-        // implicitHeight in Content.qml) and the player keeps the height it had
+        // Derive height from the base player height plus the drawer's integer animated height/margin
+        // so the upper row (cover, controls, lyrics) keeps a constant height with no sub-pixel jitter
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: Tokens.padding.large
-        height: parent.height - anchors.topMargin - anchors.bottomMargin
+        height: Math.round(Tokens.sizes.dashboard.mediaTabHeight + Math.max(0, root.playerHeight - root.playerRoom) - anchors.topMargin - anchors.bottomMargin) + drawer.animHeight + drawer.animMargin
         spacing: Tokens.spacing.small
         opacity: root.panelOpen ? 0 : 1
         visible: opacity > 0
@@ -199,10 +194,6 @@ Item {
             Anim {
                 type: Anim.DefaultEffects
             }
-        }
-
-        Behavior on height {
-            Anim {}
         }
 
         RowLayout {
@@ -322,6 +313,7 @@ Item {
                         Layout.fillHeight: true
                         implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
                         source: root.source
+                        active: root.current && !root.panelOpen
                     }
 
                     Item {
@@ -432,11 +424,23 @@ Item {
                             // and stay centred in the column rather than being stretched by the
                             // loader
                             sourceComponent: RowLayout {
+                                id: detailsRow
+
+                                property bool active: true
+
                                 Details {
                                     Layout.fillWidth: true
                                     source: root.source
+                                    active: detailsRow.active
                                 }
                             }
+                        }
+
+                        Binding {
+                            target: content.item
+                            property: "active"
+                            value: root.current && !root.panelOpen
+                            when: content.item !== null
                         }
                     }
                 }
@@ -448,6 +452,7 @@ Item {
                 Layout.fillHeight: true
                 implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
                 source: root.source
+                active: root.current && !root.panelOpen
             }
         }
 
@@ -455,17 +460,17 @@ Item {
         Item {
             id: drawer
 
+            property real reveal: root.drawerOpen ? 1 : 0
+            readonly property int animMargin: Math.round(reveal * root.drawerGap)
+            readonly property int animHeight: Math.round(reveal * root.drawerHeight)
+
             Layout.fillWidth: true
-            Layout.topMargin: root.drawerOpen ? root.drawerGap : 0
-            Layout.preferredHeight: root.drawerOpen ? root.drawerHeight : 0
+            Layout.topMargin: animMargin
+            Layout.preferredHeight: animHeight
             Layout.minimumHeight: 0
             clip: true
 
-            Behavior on Layout.topMargin {
-                Anim {}
-            }
-
-            Behavior on Layout.preferredHeight {
+            Behavior on reveal {
                 Anim {}
             }
 

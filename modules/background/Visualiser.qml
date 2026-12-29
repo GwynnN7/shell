@@ -16,7 +16,7 @@ Item {
     required property ShellScreen screen
     required property Item wallpaper
 
-    readonly property bool shouldBeActive: Config.background.visualiser.enabled && !PowerSaving.pauseVisualisers && (!Config.background.visualiser.autoHide || (Hypr.monitorFor(screen)?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true))
+    readonly property bool shouldBeActive: Config.background.visualiser.enabled && !PowerSaving.pauseVisualisers && !Hypr.hasFullscreenWindow(Hypr.monitorFor(screen)) && (!Config.background.visualiser.autoHide || (Hypr.monitorFor(screen)?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true))
     property real offset: shouldBeActive ? 0 : screen.height * 0.2
 
     opacity: shouldBeActive ? 1 : 0
@@ -41,7 +41,8 @@ Item {
         id: wrapper
 
         anchors.fill: parent
-        layer.enabled: true
+        // Only needed as maskSource when the blur MultiEffect loader above is active
+        layer.enabled: root.opacity > 0 && Config.background.visualiser.blur && PowerSaving.blur
 
         Loader {
             asynchronous: true

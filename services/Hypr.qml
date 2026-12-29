@@ -212,6 +212,26 @@ Singleton {
         root.snapshots = next;
     }
 
+    function clearSnapshots(): void {
+        if (Object.keys(root.snapshots).length > 0)
+            root.snapshots = ({});
+    }
+
+    function dropWindowCaches(address: string): void {
+        if (!address)
+            return;
+        if (address in root.snapshots) {
+            const next = Object.assign({}, root.snapshots);
+            delete next[address];
+            root.snapshots = next;
+        }
+        if (address in root.drawnSizes) {
+            const next = Object.assign({}, root.drawnSizes);
+            delete next[address];
+            root.drawnSizes = next;
+        }
+    }
+
     function noteDrawnSizes(): void {
         const ws = root.currentWsName;
         if (!ws)
@@ -560,6 +580,8 @@ Singleton {
                 Hyprland.refreshWorkspaces();
                 Hyprland.refreshMonitors();
             } else if (["openwindow", "closewindow", "movewindow"].includes(n)) {
+                if (n === "closewindow")
+                    root.dropWindowCaches(event.data);
                 Hyprland.refreshToplevels();
                 Hyprland.refreshWorkspaces();
             } else if (n.includes("mon")) {

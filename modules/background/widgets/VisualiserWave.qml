@@ -244,16 +244,23 @@ Item {
             const kb = ease(0.12);
             const f = new Array(n);
             const b = new Array(n);
+            let changed = root.front.length !== n || root.back.length !== n;
             // A small floor, so a quiet room leaves a low swell along the bottom rather than nothing
             for (let i = 0; i < n; i++) {
                 const target = Math.max(0.03, root.levels[i] ?? 0);
                 const pf = root.front[i] ?? 0;
                 const pb = root.back[i] ?? 0;
-                f[i] = pf + (target - pf) * kf;
-                b[i] = pb + (target * 1.08 - pb) * kb;
+                const nf = pf + (target - pf) * kf;
+                const nb = pb + (target * 1.08 - pb) * kb;
+                if (Math.abs(nf - pf) > 0.0005 || Math.abs(nb - pb) > 0.0005)
+                    changed = true;
+                f[i] = nf;
+                b[i] = nb;
             }
-            root.front = f;
-            root.back = b;
+            if (changed) {
+                root.front = f;
+                root.back = b;
+            }
         }
     }
 

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
+import Caelestia.Components
 import Caelestia.Config
 import Caelestia.Scheme
 import qs.components
@@ -15,6 +16,8 @@ Item {
     // What the card blurs to see through itself. Null in the Add-widget previews, which are not drawn
     // over the wallpaper and so turn `blur` off as well (see WidgetCard.qml)
     property Item wallpaper: null
+    // Shared downscaled blurred wallpaper provider from Background.qml
+    property Item blurredWallpaper: null
     property string title
     property string icon
 
@@ -50,13 +53,14 @@ Item {
     // "blur" and "frosted" ask for the blur by name, so they keep it where the desktop's own blur
     // toggle is off - asking for a frosted card and getting flat paint would be the toggle winning
     // over the style rather than the two agreeing
-    property bool blur: root.wallpaper !== null && root.plateVisible && !root.material && PowerSaving.transparency && (root.pureBlur || root.frosted || GlobalConfig.background.desktopWidgets.blur)
+    property bool blur: root.wallpaper !== null && root.plateVisible && !root.material && PowerSaving.blur && PowerSaving.transparency && (root.pureBlur || root.frosted || GlobalConfig.background.desktopWidgets.blur)
     readonly property color plateColour: root.material ? Colours.palette.surfaceContainer : root.frosted ? Colours.palette.surfaceContainerHigh : Colours.palette.surface
     property real radius: Tokens.rounding.extraLarge
     property real padding: Tokens.padding.largeIncreased
     default property alias content: col.data
 
     property point origin: Qt.point(0, 0)
+    property point originEnd: Qt.point(0, 0)
     // Press and hold anywhere on the card that isn't something interactive. Sits under the card's
     // own content, so a hold on a button or a note still belongs to that, and off in the previews
     property bool holdEnabled
@@ -85,8 +89,10 @@ Item {
     signal clicked
 
     function updateOrigin(): void {
-        if (wallpaper)
+        if (wallpaper) {
             origin = mapToItem(wallpaper, 0, 0);
+            originEnd = mapToItem(wallpaper, width, height);
+        }
     }
 
     implicitWidth: 300
@@ -96,25 +102,53 @@ Item {
     onYChanged: updateOrigin()
     onWidthChanged: updateOrigin()
     onHeightChanged: updateOrigin()
+    onScaleChanged: updateOrigin()
     onParentChanged: updateOrigin()
     Component.onCompleted: updateOrigin()
 
-    // A clear card keeps the shadow too, but tight under the content itself: with no plate it is
-    // what keeps the text off a busy wallpaper
-    layer.enabled: (root.plateVisible || root.clear) && PowerSaving.shadows
+    // Only bare-text ("clear") cards need an offscreen shadow layer; plated cards use RectangularShadow
+    layer.enabled: root.clear && PowerSaving.shadows
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: "black"
-        // A light card wants a lighter, softer shadow: the dark one it shares with dark mode made light
-        // cards look smudged at the edges rather than lifted
-        shadowOpacity: root.clear ? ((Colours.mode === Colours.Light) ? 0.35 : 0.6) : (root.material ? 0.25 : 0.35) * ((Colours.mode === Colours.Light) ? 0.55 : 1)
-        shadowBlur: root.clear ? 0.3 : 0.6
-        shadowVerticalOffset: root.clear ? 1 : 4
+        shadowOpacity: (Colours.mode === Colours.Light) ? 0.35 : 0.6
+        shadowBlur: 0.3
+        shadowVerticalOffset: 1
     }
 
+    RectangularShadow {
+        z: -1
+        anchors.fill: parent
+        visible: root.plateVisible && PowerSaving.shadows
+        radius: root.radius
+        color: Qt.alpha("black", (root.material ? 0.25 : 0.35) * ((Colours.mode === Colours.Light) ? 0.55 : 1))
+        blur: 24
+        spread: -2
+        offset.y: 4
+    }
+
+    // Sample this card's sub-rect from Background's shared blurred backdrop
     Loader {
         anchors.fill: parent
-        active: root.blur
+        active: root.blur && root.blurredWallpaper !== null
+
+        sourceComponent: RoundedMask {
+            readonly property real wallW: Math.max(1, root.wallpaper?.width ?? 1)
+            readonly property real wallH: Math.max(1, root.wallpaper?.height ?? 1)
+
+            source: root.blurredWallpaper
+            sourceRect: Qt.rect(root.origin.x / wallW, root.origin.y / wallH, Math.max(1, root.originEnd.x - root.origin.x) / wallW, Math.max(1, root.originEnd.y - root.origin.y) / wallH)
+            topLeftRadius: root.radius
+            topRightRadius: root.radius
+            bottomRightRadius: root.radius
+            bottomLeftRadius: root.radius
+        }
+    }
+
+    // Fallback when no shared blurred backdrop is provided
+    Loader {
+        anchors.fill: parent
+        active: root.blur && root.blurredWallpaper === null
 
         sourceComponent: MultiEffect {
             source: ShaderEffectSource {
@@ -140,7 +174,7 @@ Item {
         color: root.plateColour
         opacity: root.plateOpacity
         visible: root.plateVisible
-        layer.enabled: root.blur
+        layer.enabled: root.blur && root.blurredWallpaper === null
 
         // Frosted's sheen: a soft highlight down from the top edge, which is what makes the plate
         // read as glass that has been frosted rather than as a flat fill

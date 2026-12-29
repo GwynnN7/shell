@@ -6,6 +6,7 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Models
+import Caelestia.Multimedia
 import qs.components
 import qs.components.filedialog
 import qs.utils
@@ -44,8 +45,28 @@ Item {
     implicitWidth: content.implicitWidth || 854 // Hard coded fallback for first open
     opacity: 1 - offsetScale
 
+    onVisibleChanged: {
+        if (!visible)
+            trimTimer.restart();
+        else
+            trimTimer.stop();
+    }
+
     Behavior on offsetScale {
         Anim {}
+    }
+
+    Timer {
+        id: trimTimer
+
+        interval: 1500
+        onTriggered: {
+            if (!root.visible) {
+                gc();
+                MediaUtils.purgePixmapCache();
+                CUtils.releaseWindowResources(root);
+            }
+        }
     }
 
     Loader {

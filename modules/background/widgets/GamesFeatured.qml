@@ -32,9 +32,12 @@ Item {
         color: Colours.palette.surfaceContainerHigh
 
         Image {
+            readonly property int decodeEdge: Math.ceil(Math.max(width, height, 64) * (root.Window.window?.devicePixelRatio ?? 1) * 1.5 / 64) * 64
+
             anchors.fill: parent
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
+            sourceSize: Qt.size(decodeEdge, decodeEdge)
             source: root.lead?.hero ?? ""
         }
 

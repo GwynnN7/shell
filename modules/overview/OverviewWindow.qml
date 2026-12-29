@@ -22,8 +22,39 @@ StyledWindow {
 
     // 0 when closed, 1 when fully open; drives the enter/leave animation. reveal fades the
     // scrim in, lift is how far the panel has morphed out of the left edge (see Content.qml)
-    property real reveal: open ? 1 : 0
+    property real reveal: 0
     property real lift: 0
+
+    signal closeAnimationFinished
+
+    function syncOpen(): void {
+        if (open) {
+            reveal = 1;
+            liftClose.stop();
+            liftOpen.restart();
+            if (screenState) {
+                screenState.launcher = false;
+                screenState.dashboard = false;
+                screenState.session = false;
+                screenState.sidebar = false;
+                screenState.utilities = false;
+            }
+        } else {
+            reveal = 0;
+            liftOpen.stop();
+            liftClose.restart();
+        }
+    }
+
+    onWantedChanged: {
+        if (!wanted)
+            closeAnimationFinished();
+    }
+
+    Component.onCompleted: {
+        if (open)
+            Qt.callLater(syncOpen);
+    }
 
     name: "overview"
     visible: wanted
@@ -72,22 +103,7 @@ StyledWindow {
 
     // The overview owns the screen while it is up, so nothing else stays open (or
     // competing for the keyboard) underneath it
-    onOpenChanged: {
-        if (open) {
-            liftClose.stop();
-            liftOpen.restart();
-        } else {
-            liftOpen.stop();
-            liftClose.restart();
-        }
-        if (open && screenState) {
-            screenState.launcher = false;
-            screenState.dashboard = false;
-            screenState.session = false;
-            screenState.sidebar = false;
-            screenState.utilities = false;
-        }
-    }
+    onOpenChanged: syncOpen()
 
     HyprlandFocusGrab {
         active: root.open

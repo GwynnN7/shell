@@ -17,6 +17,7 @@ Item {
     id: root
 
     required property Item wallpaper
+    property Item blurredWallpaper: null
     // The screen's own state, which carries whether the layout is being rearranged
     property var screenState
     // How far the bar band's centre sits from the screen's own, so anything that should line up with the notch
@@ -663,36 +664,37 @@ Item {
     }
 
     // The grid the cards snap to, under everything, only while the layout is being rearranged
-    Canvas {
+    Loader {
         anchors.fill: parent
         z: -1
-        visible: reveal.progress > 0
+        active: reveal.progress > 0
+        visible: active
         opacity: reveal.progress
         // Settles in from a touch larger, so the grid reads as coming down onto the desktop
         scale: 1.015 - 0.015 * reveal.progress
 
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.clearRect(0, 0, width, height);
-            ctx.strokeStyle = Qt.alpha(Colours.palette.outline, 0.3);
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            for (let x = WidgetGrid.unit; x < width; x += WidgetGrid.unit) {
-                ctx.moveTo(x + 0.5, 0);
-                ctx.lineTo(x + 0.5, height);
-            }
-            for (let y = WidgetGrid.unit; y < height; y += WidgetGrid.unit) {
-                ctx.moveTo(0, y + 0.5);
-                ctx.lineTo(width, y + 0.5);
-            }
-            ctx.stroke();
-        }
+        sourceComponent: Canvas {
+            anchors.fill: parent
 
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onVisibleChanged: {
-            if (visible)
-                requestPaint();
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                ctx.strokeStyle = Qt.alpha(Colours.palette.outline, 0.3);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let x = WidgetGrid.unit; x < width; x += WidgetGrid.unit) {
+                    ctx.moveTo(x + 0.5, 0);
+                    ctx.lineTo(x + 0.5, height);
+                }
+                for (let y = WidgetGrid.unit; y < height; y += WidgetGrid.unit) {
+                    ctx.moveTo(0, y + 0.5);
+                    ctx.lineTo(width, y + 0.5);
+                }
+                ctx.stroke();
+            }
+
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
         }
     }
 

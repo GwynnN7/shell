@@ -3,12 +3,12 @@
 #include <qcolor.h>
 #include <qobject.h>
 #include <qqmlintegration.h>
-#include <qquickpainteditem.h>
+#include <qquickitem.h>
 #include <qvector.h>
 
 namespace caelestia::shell::components {
 
-class VisualiserBars : public QQuickPaintedItem {
+class VisualiserBars : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
 
@@ -35,8 +35,6 @@ class VisualiserBars : public QQuickPaintedItem {
 
 public:
     explicit VisualiserBars(QQuickItem* parent = nullptr);
-
-    void paint(QPainter* painter) override;
 
     Q_INVOKABLE void advance(qreal dt);
 
@@ -81,12 +79,11 @@ signals:
     void mirroredChanged();
     void singleRowChanged();
 
-private:
-    // Draws the whole set of values into one group: the two ends of the bar strip are drawn by two
-    // calls, the single line layout by one. Reverse puts the spectrum in the opposite order, which
-    // is what mirrors the two groups against each other.
-    void drawGroup(QPainter* painter, qreal xOffset, qreal groupWidth, bool reverse);
+protected:
+    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
+    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
 
+private:
     QVector<double> m_targetValues;
     QVector<double> m_displayValues;
     QVector<double> m_velocities;

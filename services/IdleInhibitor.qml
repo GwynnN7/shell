@@ -3,7 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
+import Quickshell.Wayland as Wayland
+import qs.services
 
 Singleton {
     id: root
@@ -99,13 +100,13 @@ Singleton {
         }
     }
 
-    IdleInhibitor {
-        enabled: root.enabled
-        window: PanelWindow {
-            implicitWidth: 0
-            implicitHeight: 0
-            color: "transparent"
-            mask: Region {}
+    // Reuse an already-mapped drawers window instead of keeping a dedicated 1x1 PanelWindow
+    Loader {
+        active: root.enabled && ShellState.primaryWindow !== null
+
+        sourceComponent: Wayland.IdleInhibitor {
+            enabled: true
+            window: ShellState.primaryWindow
         }
     }
 

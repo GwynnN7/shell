@@ -21,6 +21,8 @@ class CUtils : public QObject {
     Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
 
 public:
+    explicit CUtils(QObject* parent = nullptr);
+
     // No-op for declaring variable/expression dependencies in QML bindings
     Q_INVOKABLE static void dependency(const QVariant& value);
 
@@ -47,6 +49,10 @@ public:
     Q_INVOKABLE static QQuickItem* findChild(QQuickItem* root, const QString& name);
     Q_INVOKABLE static QList<QQuickItem*> findChildren(QQuickItem* root, const QString& name);
     Q_INVOKABLE static QList<QQuickItem*> findChildrenMatching(QQuickItem* root, const QString& pattern);
+
+    Q_INVOKABLE static void releaseWindowResources(QObject* target);
+    Q_INVOKABLE static void releaseAllWindowResources(bool includeVisible = false);
+    Q_INVOKABLE static void setWindowPersistent(QObject* target, bool persistent);
 
     [[nodiscard]] static QString version();
     [[nodiscard]] static QString cliVersion();

@@ -128,7 +128,7 @@ Item {
         onMoved: (from, to) => root.moveTab(from, to)
     }
 
-    ClipRect {
+    Item {
         id: viewWrapper
 
         anchors.top: tabs.bottom
@@ -136,9 +136,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Tokens.padding.large
-
-        radius: Tokens.rounding.large
-        color: "transparent"
+        clip: true
 
         Flickable {
             id: view
@@ -400,6 +398,7 @@ Item {
                 DashGrid {
                     screenState: root.screenState
                     facePicker: root.facePicker
+                    current: root.screenState.dashboard && root.dashboardTabs[view.currentIndex]?.component === dashComponent
                 }
             }
 

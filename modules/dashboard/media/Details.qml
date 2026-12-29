@@ -14,6 +14,7 @@ ColumnLayout {
     id: root
 
     required property MediaSource source
+    property bool active: true
     property bool showGlobalVolume
 
     readonly property bool controllingPlayer: !root.showGlobalVolume && root.source.volumeSupported
@@ -35,7 +36,7 @@ ColumnLayout {
     spacing: Tokens.spacing.extraSmall
 
     Timer {
-        running: root.source.isPlaying
+        running: root.active && root.source.isPlaying
         interval: GlobalConfig.dashboard.mediaUpdateInterval
         triggeredOnStart: true
         repeat: true
@@ -99,7 +100,7 @@ ColumnLayout {
             wavy: true
             smoothValue: false
             // The wave scrolls at the screen's refresh rate for as long as it plays, so it holds still on battery
-            animateWave: root.source.isPlaying && PowerSaving.animations && !PowerSaving.onBattery
+            animateWave: root.active && root.source.isPlaying && PowerSaving.animations && !PowerSaving.onBattery
             waveFrequency: 5
             waveDuration: 2000
             interactionOnMove: false

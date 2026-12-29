@@ -12,6 +12,7 @@
 #include <qvariantanimation.h>
 
 #include <atomic>
+#include <memory>
 
 namespace caelestia::shell::multimedia {
 
@@ -115,6 +116,8 @@ private:
     void onVideoFrame();
     void onMediaStatusChanged(QMediaPlayer::MediaStatus status);
     void syncPlayer();
+    QMediaPlayer& ensurePlayer();
+    void attachVideoOutput();
     void easeTo(qreal rate);
     void onEaseFinished();
     void unload();
@@ -146,7 +149,7 @@ private:
     QPointer<QQuickWindow> m_window;
     QMetaObject::Connection m_windowConn;
     QMetaObject::Connection m_sinkConn;
-    QMediaPlayer m_player;
+    std::unique_ptr<QMediaPlayer> m_player;
     QVariantAnimation m_rateAnim;
     QTimer m_unloadTimer;
 };

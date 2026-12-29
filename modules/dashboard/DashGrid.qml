@@ -28,6 +28,7 @@ Item {
 
     required property ScreenState screenState
     required property FileDialog facePicker
+    property bool current: true
     property bool editing
     // NOTE(fork): set to draw just that one tile, at its usual size, and nothing else: the desk
     // editor's drawer shows what each tile it offers looks like with these
@@ -953,6 +954,7 @@ Item {
             Item {
                 Media {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    active: root.current
                 }
             }
         }

@@ -248,7 +248,7 @@ ColumnLayout {
                     onTextChanged: x = 0
 
                     SequentialAnimation on x {
-                        running: titleText.scrolls
+                        running: titleText.scrolls && titleText.visible && PowerSaving.animations
                         loops: Animation.Infinite
 
                         PauseAnimation {

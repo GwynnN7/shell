@@ -120,66 +120,73 @@ WidgetCard {
     // The photo area. The picture is scaled to fit and centred, its own corners rounded, and the
     // space around it left unpainted so the card's plate, tint and wallpaper blur show through
     // exactly as they do beside the header
-    Item {
-        id: frame
-
-        // How much the picture has to shrink to fit the area, so the rounded frame can be cut to
-        // the picture rather than to the area
-        readonly property real fit: pic.sourceSize.width > 0 && pic.sourceSize.height > 0 ? Math.min(width / pic.sourceSize.width, height / pic.sourceSize.height) : 0
-
+    Loader {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 100
-        visible: photo.style === ""
+        active: photo.style === ""
+        visible: active
 
-        ClipRect {
-            anchors.centerIn: parent
-            width: Math.round(pic.sourceSize.width * frame.fit)
-            height: Math.round(pic.sourceSize.height * frame.fit)
-            radius: Tokens.rounding.large
+        sourceComponent: Item {
+            id: frame
 
-            Image {
-                id: pic
+            // How much the picture has to shrink to fit the area, so the rounded frame can be cut to
+            // the picture rather than to the area
+            readonly property real fit: pic.implicitWidth > 0 && pic.implicitHeight > 0 ? Math.min(width / pic.implicitWidth, height / pic.implicitHeight) : 0
 
-                anchors.fill: parent
-                asynchronous: true
-                fillMode: Image.PreserveAspectFit
-                source: photo.current !== "" ? Paths.absolutePath(photo.current) : ""
+            ClipRect {
+                anchors.centerIn: parent
+                width: Math.round(pic.implicitWidth * frame.fit)
+                height: Math.round(pic.implicitHeight * frame.fit)
+                radius: Tokens.rounding.large
+
+                Image {
+                    id: pic
+
+                    readonly property real dpr: photo.Window.window?.devicePixelRatio ?? 1
+
+                    anchors.fill: parent
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectFit
+                    // Cap decode size from outer card bounds so frame layout does not loop back into pic.implicitWidth
+                    sourceSize: Qt.size(Math.ceil(Math.max(photo.width, 64) * dpr / 64) * 64, Math.ceil(Math.max(photo.height, 64) * dpr / 64) * 64)
+                    source: photo.current !== "" ? Paths.absolutePath(photo.current) : ""
+                }
+
+                // Text buttons carry no plate, so nothing frames the arrows against the picture
+                IconButton {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: Tokens.spacing.small
+                    visible: photo.files.length > 1
+                    icon: "chevron_left"
+                    type: IconButton.Text
+                    inactiveOnColour: Colours.palette.onSurface
+                    onClicked: photo.step(-1)
+                }
+
+                IconButton {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: Tokens.spacing.small
+                    visible: photo.files.length > 1
+                    icon: "chevron_right"
+                    type: IconButton.Text
+                    inactiveOnColour: Colours.palette.onSurface
+                    onClicked: photo.step(1)
+                }
             }
 
-            // Text buttons carry no plate, so nothing frames the arrows against the picture
-            IconButton {
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                anchors.margins: Tokens.spacing.small
-                visible: photo.files.length > 1
-                icon: "chevron_left"
-                type: IconButton.Text
-                inactiveOnColour: Colours.palette.onSurface
-                onClicked: photo.step(-1)
+            StyledText {
+                anchors.centerIn: parent
+                width: parent.width - Tokens.padding.medium * 2
+                visible: photo.files.length === 0
+                horizontalAlignment: Text.AlignHCenter
+                text: Tr.tr("No photos in the folder")
+                color: Colours.palette.onSurfaceVariant
+                font: Tokens.font.label.medium
+                wrapMode: Text.Wrap
             }
-
-            IconButton {
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: Tokens.spacing.small
-                visible: photo.files.length > 1
-                icon: "chevron_right"
-                type: IconButton.Text
-                inactiveOnColour: Colours.palette.onSurface
-                onClicked: photo.step(1)
-            }
-        }
-
-        StyledText {
-            anchors.centerIn: parent
-            width: parent.width - Tokens.padding.medium * 2
-            visible: photo.files.length === 0
-            horizontalAlignment: Text.AlignHCenter
-            text: Tr.tr("No photos in the folder")
-            color: Colours.palette.onSurfaceVariant
-            font: Tokens.font.label.medium
-            wrapMode: Text.Wrap
         }
     }
 

@@ -11,6 +11,8 @@ import qs.services
 StyledRect {
     id: root
 
+    property bool active: true
+
     color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.extraLarge
 
@@ -70,7 +72,10 @@ StyledRect {
                 Connections {
                     function onValuesChanged(): void {
                         sparkline.targetMax = Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024);
-                        slideAnim.restart();
+                        if (root.active && PowerSaving.animations)
+                            slideAnim.restart();
+                        else
+                            sparkline.slideProgress = 1;
                     }
 
                     target: NetworkUsage.downloadBuffer
