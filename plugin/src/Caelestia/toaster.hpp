@@ -18,6 +18,8 @@ class Toast : public QObject {
     Q_PROPERTY(QString title READ title CONSTANT)
     Q_PROPERTY(QString message READ message CONSTANT)
     Q_PROPERTY(QString icon READ icon CONSTANT)
+    // The label of the toast's button, empty for a toast without one
+    Q_PROPERTY(QString action READ action CONSTANT)
     Q_PROPERTY(int timeout READ timeout CONSTANT)
     Q_PROPERTY(Type type READ type CONSTANT)
 
@@ -30,22 +32,27 @@ public:
     };
     Q_ENUM(Type)
 
-    explicit Toast(QString title, QString message, QString icon, Type type, int timeout, QObject* parent = nullptr);
+    explicit Toast(QString title, QString message, QString icon, Type type, int timeout, QString action,
+        QObject* parent = nullptr);
 
     [[nodiscard]] bool closed() const;
     [[nodiscard]] QString title() const;
     [[nodiscard]] QString message() const;
     [[nodiscard]] QString icon() const;
+    [[nodiscard]] QString action() const;
     [[nodiscard]] int timeout() const;
     [[nodiscard]] Type type() const;
 
     Q_INVOKABLE void close();
+    // Presses the button, which closes the toast as well
+    Q_INVOKABLE void activate();
     Q_INVOKABLE void lock(QObject* sender);
     Q_INVOKABLE void unlock(QObject* sender);
 
 signals:
     void closedChanged();
     void finishedClose();
+    void activated();
 
 private:
     QSet<QObject*> m_locks;
@@ -54,6 +61,7 @@ private:
     QString m_title;
     QString m_message;
     QString m_icon;
+    QString m_action;
     Type m_type;
     int m_timeout;
 };
@@ -71,8 +79,8 @@ public:
 
     [[nodiscard]] QQmlListProperty<Toast> toasts();
 
-    Q_INVOKABLE void toast(const QString& title, const QString& message, const QString& icon = {},
-        caelestia::shell::Toast::Type type = Toast::Type::Info, int timeout = 5000);
+    Q_INVOKABLE caelestia::shell::Toast* toast(const QString& title, const QString& message, const QString& icon = {},
+        caelestia::shell::Toast::Type type = Toast::Type::Info, int timeout = 5000, const QString& action = {});
 
 signals:
     void toastsChanged();

@@ -8,12 +8,13 @@ namespace caelestia::shell {
 
 using Qt::StringLiterals::operator""_s;
 
-Toast::Toast(QString title, QString message, QString icon, Type type, int timeout, QObject* parent)
+Toast::Toast(QString title, QString message, QString icon, Type type, int timeout, QString action, QObject* parent)
     : QObject(parent)
     , m_closed(false)
     , m_title(std::move(title))
     , m_message(std::move(message))
     , m_icon(std::move(icon))
+    , m_action(std::move(action))
     , m_type(type)
     , m_timeout(timeout) {
     QTimer::singleShot(timeout, this, &Toast::close);
@@ -66,6 +67,10 @@ QString Toast::icon() const {
     return m_icon;
 }
 
+QString Toast::action() const {
+    return m_action;
+}
+
 int Toast::timeout() const {
     return m_timeout;
 }
@@ -83,6 +88,14 @@ void Toast::close() {
     if (m_locks.isEmpty()) {
         emit finishedClose();
     }
+}
+
+void Toast::activate() {
+    if (m_closed)
+        return;
+
+    emit activated();
+    close();
 }
 
 void Toast::lock(QObject* sender) {
@@ -116,8 +129,9 @@ QQmlListProperty<Toast> Toaster::toasts() {
     return { this, &m_toasts };
 }
 
-void Toaster::toast(const QString& title, const QString& message, const QString& icon, Toast::Type type, int timeout) {
-    auto* const toast = new Toast(title, message, icon, type, timeout, this);
+Toast* Toaster::toast(const QString& title, const QString& message, const QString& icon, Toast::Type type, int timeout,
+    const QString& action) {
+    auto* const toast = new Toast(title, message, icon, type, timeout, action, this);
     QObject::connect(toast, &Toast::finishedClose, this, [toast, this] {
         if (m_toasts.removeOne(toast)) {
             emit toastsChanged();
@@ -126,6 +140,7 @@ void Toaster::toast(const QString& title, const QString& message, const QString&
     });
     m_toasts.push_front(toast);
     emit toastsChanged();
+    return toast;
 }
 
 } // namespace caelestia::shell

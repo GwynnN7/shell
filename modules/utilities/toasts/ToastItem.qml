@@ -5,6 +5,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
+import qs.components.controls
 import qs.components.effects
 import qs.services
 
@@ -127,6 +128,17 @@ StyledRect {
                 }
                 opacity: 0.8
                 elide: Text.ElideRight
+            }
+        }
+
+        Loader {
+            active: root.modelData.action !== ""
+            visible: active
+
+            sourceComponent: TextButton {
+                type: TextButton.Tonal
+                text: Tr.trMarked(root.modelData.action)
+                onClicked: root.modelData.activate()
             }
         }
     }
