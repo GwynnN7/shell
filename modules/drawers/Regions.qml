@@ -71,6 +71,13 @@ Region {
         height: panel.height * (1 - root.panels.utilities.offsetScale) + root.bar.insetBottom
     }
 
+    // NOTE(fork): the toasts, only while one of them has a button
+    R {
+        panel: root.panels.toasts
+        width: root.panels.toasts.takesPointer ? panel.width : 0
+        height: root.panels.toasts.takesPointer ? panel.height : 0
+    }
+
     // While a popout is open its input area is its final one, not the one it is animating through, so the pointer
     // can move onto it as soon as it starts to appear
     Region {

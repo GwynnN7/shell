@@ -18,6 +18,13 @@ Item {
     // Stack downwards from the top edge instead of upwards from the bottom one
     property bool fromTop
     property bool flag
+    // Clicks go through the toasts to what is behind them, unless one has a button to press
+    readonly property bool takesPointer: {
+        for (const toast of Toaster.toasts)
+            if (toast.action && !toast.closed && root.shouldShowToast(toast))
+                return true;
+        return false;
+    }
 
     function shouldShowToast(toast: Toast): bool {
         if (!root.fullscreen)
