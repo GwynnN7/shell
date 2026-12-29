@@ -173,7 +173,7 @@ class GeneralPowerManagement : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
     // NOTE(fork): keep the notch's music visualiser moving on battery, rather than only for the
     // moment after a track changes
-    CONFIG_GLOBAL_PROPERTY(bool, notchVisualiserOnBattery, false)
+    CONFIG_GLOBAL_PROPERTY(bool, notchVisualiserOnBattery, true)
     CONFIG_GLOBAL_PROPERTY(QVariantList, thresholds, {})
     CONFIG_GLOBAL_SUBOBJECT(GeneralShellShutdown, shellShutdown)
     CONFIG_GLOBAL_SUBOBJECT(GeneralChargingBehavior, onCharging)
