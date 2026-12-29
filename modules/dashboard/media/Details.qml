@@ -223,15 +223,39 @@ ColumnLayout {
             }
         }
 
-        StyledSlider {
-            id: volSlider
-
-            readonly property real activeVol: root.controllingPlayer ? root.source.volume : (Audio.muted ? 0 : Audio.volume)
-
+        MouseArea {
             Layout.fillWidth: true
-            to: root.controllingPlayer && (root.source.local || root.source.matchedStream === null) ? 1 : Math.max(1, GlobalConfig.services.maxVolume)
-            value: Math.min(to, activeVol)
-            onInteraction: value => root.controllingPlayer ? root.source.setVolume(value * to) : Audio.setVolume(value * to)
+            Layout.fillHeight: true
+            implicitHeight: volSlider.implicitHeight
+            acceptedButtons: Qt.NoButton
+
+            onWheel: wheel => {
+                if (wheel.angleDelta.y === 0 || Math.abs(wheel.angleDelta.x) > Math.abs(wheel.angleDelta.y)) {
+                    wheel.accepted = false;
+                    return;
+                }
+                const dir = wheel.angleDelta.y > 0 ? 1 : -1;
+                if (root.controllingPlayer) {
+                    const step = GlobalConfig.services.playerAudioIncrement;
+                    root.source.setVolume(Math.max(0, Math.min(volSlider.to, root.source.volume + dir * step)));
+                } else {
+                    const step = GlobalConfig.services.audioIncrement;
+                    Audio.setVolume(Math.max(0, Math.min(volSlider.to, Audio.volume + dir * step)));
+                }
+            }
+
+            StyledSlider {
+                id: volSlider
+
+                readonly property real activeVol: root.controllingPlayer ? root.source.volume : (Audio.muted ? 0 : Audio.volume)
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                to: root.controllingPlayer && (root.source.local || root.source.matchedStream === null) ? 1 : Math.max(1, GlobalConfig.services.maxVolume)
+                value: Math.min(to, activeVol)
+                onInteraction: value => root.controllingPlayer ? root.source.setVolume(value * to) : Audio.setVolume(value * to)
+            }
         }
 
         StyledText {

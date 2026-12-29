@@ -92,6 +92,8 @@ StyledRect {
             clip: true
             spacing: Tokens.spacing.medium
             model: Audio.streams
+            // Above WheelScroller (z: 1) so slider wheel handlers receive events before list scrolling
+            contentItem.z: 2
 
             StyledScrollBar.vertical: StyledScrollBar {
                 flickable: streams

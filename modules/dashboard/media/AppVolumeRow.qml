@@ -44,15 +44,20 @@ ColumnLayout {
         }
     }
 
-    CustomMouseArea {
-        function onWheel(event: WheelEvent): void {
-            const step = GlobalConfig.services.audioIncrement;
-            const volume = Audio.getStreamVolume(root.modelData);
-            Audio.setStreamVolume(root.modelData, volume + (event.angleDelta.y > 0 ? step : -step));
-        }
-
+    MouseArea {
         Layout.fillWidth: true
         implicitHeight: Math.ceil(slider.implicitHeight * slider.handleHeight)
+        acceptedButtons: Qt.NoButton
+
+        onWheel: wheel => {
+            if (wheel.angleDelta.y === 0 || Math.abs(wheel.angleDelta.x) > Math.abs(wheel.angleDelta.y)) {
+                wheel.accepted = false;
+                return;
+            }
+            const step = GlobalConfig.services.audioIncrement;
+            const volume = Audio.getStreamVolume(root.modelData);
+            Audio.setStreamVolume(root.modelData, volume + (wheel.angleDelta.y > 0 ? step : -step));
+        }
 
         StyledSlider {
             id: slider
