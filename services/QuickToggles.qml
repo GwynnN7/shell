@@ -7,6 +7,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import Caelestia.State
+import qs.services
 import qs.utils
 
 // NOTE(fork): the quick toggles the dashboard grid can hold, each with its name, icon, state, what
