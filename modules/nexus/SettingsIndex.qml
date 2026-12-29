@@ -742,6 +742,15 @@ QtObject {
             page: "panels",
             path: [3],
             title: Tr.tr("Launcher"),
+            section: Tr.tr("Closed windows"),
+            label: Tr.tr("Windows to remember"),
+            subtext: Tr.tr("How many closed windows can be opened again, 0 remembers none"),
+            keywords: "reopen undo close restore history"
+        },
+        {
+            page: "panels",
+            path: [3],
+            title: Tr.tr("Launcher"),
             section: Tr.tr("Fuzzy search"),
             label: Tr.tr("Apps")
         },

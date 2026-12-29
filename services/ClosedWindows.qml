@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Caelestia
+import Caelestia.Config
 import Caelestia.I18n
 import qs.services
 import qs.modules.launcher.services
@@ -14,7 +15,7 @@ import qs.modules.launcher.services
 Singleton {
     id: root
 
-    readonly property int maxWindows: 10
+    readonly property int maxWindows: Math.max(0, GlobalConfig.launcher.maxClosedWindows)
     // How long a reopened app has to show its window before it is no longer waited for
     readonly property int openTimeout: 30000
 
@@ -128,6 +129,8 @@ Singleton {
         }
     }
 
+    // Turned down, it forgets the oldest right away rather than when the next one is closed
+    onMaxWindowsChanged: root.windows = root.windows.slice(0, root.maxWindows)
     Component.onCompleted: {
         // The apps are only read once something asks for them, which would be too late for the first window
         DesktopEntries.applications;

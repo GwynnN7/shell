@@ -322,6 +322,24 @@ PageBase {
             onMoved: v => GlobalConfig.launcher.clipboardMaxBytes = v * 1024
         }
 
+        // Closed windows
+        SectionHeader {
+            text: Tr.tr("Closed windows")
+        }
+
+        StepperRow {
+            first: true
+            last: true
+            // SEARCH: reopen undo close restore history
+            label: Tr.tr("Windows to remember")
+            subtext: Tr.tr("How many closed windows can be opened again, 0 remembers none")
+            value: GlobalConfig.launcher.maxClosedWindows
+            from: 0
+            to: 50
+            stepSize: 1
+            onMoved: v => GlobalConfig.launcher.maxClosedWindows = v
+        }
+
         // Fuzzy search
         SectionHeader {
             text: Tr.tr("Fuzzy search")

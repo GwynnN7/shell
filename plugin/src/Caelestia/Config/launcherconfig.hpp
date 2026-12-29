@@ -62,6 +62,8 @@ class LauncherConfig : public settings::ObjectNode {
     // Hours before an unpinned entry is pruned, 0 keeps every entry
     CONFIG_GLOBAL_PROPERTY(int, clipboardExpireHours, 24)
     CONFIG_GLOBAL_PROPERTY(int, clipboardMaxBytes, 524288)
+    // How many closed windows are remembered to open again (">reopen " or shortcut), 0 for none
+    CONFIG_GLOBAL_PROPERTY(int, maxClosedWindows, 10)
     CONFIG_GLOBAL_PROPERTY(QString, aiProvider, u"gemini"_s)
     CONFIG_GLOBAL_PROPERTY(QString, aiApiKey, u""_s)
     CONFIG_GLOBAL_PROPERTY(QString, aiBaseUrl, u""_s)
