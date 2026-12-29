@@ -12,6 +12,12 @@ Variants {
 
         required property ShellScreen modelData
 
+        Exclusions {
+            screen: scope.modelData
+            bar: content.bar
+            dock: content.dock
+        }
+
         ContentWindow {
             id: content
 
@@ -21,12 +27,6 @@ Variants {
         FullscreenOverlay {
             screen: scope.modelData
             contentWindow: content
-        }
-
-        Exclusions {
-            screen: scope.modelData
-            bar: content.bar
-            dock: content.dock
         }
     }
 }

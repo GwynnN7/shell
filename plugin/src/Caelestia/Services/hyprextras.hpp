@@ -2,8 +2,6 @@
 
 #include <qjsvalue.h>
 #include <qlocalsocket.h>
-#include <qmap.h>
-#include <qmargins.h>
 #include <qobject.h>
 #include <qpointer.h>
 #include <qqmlintegration.h>
@@ -23,7 +21,6 @@ class HyprExtras : public QObject {
 
 public:
     explicit HyprExtras(QObject* parent = nullptr);
-    ~HyprExtras() override;
 
     [[nodiscard]] QVariantMap options() const;
     [[nodiscard]] HyprDevices* devices() const;
@@ -33,8 +30,6 @@ public:
     Q_INVOKABLE void batchRequest(const QStringList& requests, const QJSValue& callback);
     Q_INVOKABLE void applyOptions(const QVariantMap& options);
     Q_INVOKABLE void registerLayerRule(const QVariantMap& rule);
-    Q_INVOKABLE void setReservedArea(const QString& monitor, int top, int bottom, int left, int right);
-    Q_INVOKABLE void clearReservedArea(const QString& monitor);
 
     Q_INVOKABLE void refreshOptions();
     Q_INVOKABLE void refreshDevices();
@@ -57,7 +52,6 @@ private:
 
     QVariantMap m_options;
     QStringList m_layerRules;
-    QMap<QString, QMargins> m_reservedAreas;
     HyprDevices* const m_devices;
 
     SocketState m_optionsRefresh;
@@ -68,8 +62,6 @@ private:
     void readEvent();
     void handleEvent(const QString& event);
     void applyLayerRules();
-    void applyReservedAreas();
-    void updateReservedCleanupPayload() const;
 
     void makeSingleRequestJson(
         SocketState& state, const QString& request, const std::function<void(bool, QJsonDocument)>& callback);
