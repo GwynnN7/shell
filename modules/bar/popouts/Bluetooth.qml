@@ -20,6 +20,8 @@ ColumnLayout {
     width: Tokens.sizes.bar.bluetoothWidth
     spacing: Tokens.spacing.small
 
+    Component.onCompleted: BluetoothPower.check()
+
     StyledText {
         Layout.topMargin: Tokens.padding.medium
         Layout.rightMargin: Tokens.padding.extraSmall
@@ -30,16 +32,14 @@ ColumnLayout {
     Toggle {
         label: Tr.trCtx("Enabled", "toggle label")
         checked: Bluetooth.defaultAdapter?.enabled ?? false
-        toggle.onToggled: {
-            const adapter = Bluetooth.defaultAdapter;
-            if (adapter)
-                adapter.enabled = checked;
-        }
+        toggle.disabled: !BluetoothPower.available
+        toggle.onToggled: BluetoothPower.setEnabled(checked)
     }
 
     Toggle {
         label: Tr.trCtx("Discovering", "bluetooth adapter state")
         checked: Bluetooth.defaultAdapter?.discovering ?? false
+        toggle.disabled: !BluetoothPower.available
         toggle.onToggled: {
             const adapter = Bluetooth.defaultAdapter;
             if (adapter)
@@ -50,7 +50,11 @@ ColumnLayout {
     StyledText {
         Layout.topMargin: Tokens.spacing.small
         Layout.rightMargin: Tokens.padding.extraSmall
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
         text: {
+            if (!BluetoothPower.available)
+                return BluetoothPower.problem;
             const devices = Bluetooth.devices.values;
             const connected = devices.reduce((total, d) => total + d.connected, 0);
             if (connected > 0)

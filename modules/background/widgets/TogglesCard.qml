@@ -62,12 +62,8 @@ WidgetCard {
             Nmcli.toggleWifi();
             break;
         case "bluetooth":
-            {
-                const adapter = Bluetooth.defaultAdapter;
-                if (adapter)
-                    adapter.enabled = !adapter.enabled;
-                break;
-            }
+            BluetoothPower.toggle();
+            break;
         case "sound":
             Audio.toggleMuted();
             break;

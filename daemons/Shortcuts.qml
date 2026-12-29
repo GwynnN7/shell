@@ -363,9 +363,8 @@ Scope {
         name: "toggleBluetooth"
         description: "Toggle Bluetooth"
         onPressed: {
-            if (!QuickToggles.isAvailable("bluetooth"))
-                return;
-            root.toastToggle(Tr.tr("Bluetooth"), !QuickToggles.isOn("bluetooth"), "bluetooth", "bluetooth_disabled");
+            if (QuickToggles.isAvailable("bluetooth"))
+                root.toastToggle(Tr.tr("Bluetooth"), !QuickToggles.isOn("bluetooth"), "bluetooth", "bluetooth_disabled");
             QuickToggles.toggle("bluetooth");
         }
     }

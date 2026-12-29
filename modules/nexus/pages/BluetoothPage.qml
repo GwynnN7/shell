@@ -21,6 +21,8 @@ PageBase {
 
     title: Tr.tr("Connected devices")
 
+    Component.onCompleted: BluetoothPower.check()
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -36,10 +38,8 @@ PageBase {
             checked: root.btEnabled
             actionIcon: root.btEnabled ? "radar" : ""
             onActionClicked: root.nState.openSubPage(3) // Nearby map sub-page
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.enabled = checked;
-            }
+            disabled: !BluetoothPower.available
+            onToggled: BluetoothPower.setEnabled(checked)
         }
 
         ItemList {
@@ -47,7 +47,7 @@ PageBase {
 
             showList: root.btEnabled
             placeholderIcon: root.btEnabled ? "devices_other" : "bluetooth_disabled"
-            placeholderText: root.btEnabled ? Tr.tr("No saved devices") : Tr.tr("Bluetooth disabled")
+            placeholderText: root.btEnabled ? Tr.tr("No saved devices") : BluetoothPower.problem || Tr.tr("Bluetooth disabled")
 
             model: ScriptModel {
                 values: Bluetooth.devices.values.filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address))

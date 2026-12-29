@@ -760,11 +760,9 @@ StyledRect {
         Toggle {
             icon: "bluetooth"
             checked: Bluetooth.defaultAdapter?.enabled ?? false
-            onClicked: {
-                const adapter = Bluetooth.defaultAdapter;
-                if (adapter)
-                    adapter.enabled = !adapter.enabled;
-            }
+            // With no adapter a press only says why, so the button must not light up for it
+            optimistic: BluetoothPower.available
+            onClicked: BluetoothPower.toggle()
         }
     }
 
