@@ -21,6 +21,10 @@ Item {
 
     property real volume
     property bool muted
+    property bool playerMode
+    property real playerVolume
+    property bool playerMuted
+    property real playerMaxVolume: 1
     property real sourceVolume
     property bool sourceMuted
     property real brightness
@@ -44,22 +48,30 @@ Item {
     implicitHeight: content.implicitHeight
     opacity: 1 - offsetScale
 
+    onVisibleChanged: {
+        if (!visible)
+            playerMode = false;
+    }
+
     Behavior on offsetScale {
         Anim {}
     }
 
     Connections {
         function onMutedChanged(): void {
+            root.playerMode = false;
             root.show();
             root.muted = Audio.muted;
         }
 
         function onVolumeChanged(): void {
+            root.playerMode = false;
             root.show();
             root.volume = Audio.volume;
         }
 
         function onVolumeLimitReached(): void {
+            root.playerMode = false;
             root.show();
         }
 
@@ -74,6 +86,18 @@ Item {
         }
 
         target: Audio
+    }
+
+    Connections {
+        function onPlayerVolumeChanged(volume: real, muted: bool, maxVolume: real): void {
+            root.playerMode = true;
+            root.playerVolume = volume;
+            root.playerMuted = muted;
+            root.playerMaxVolume = maxVolume;
+            root.show();
+        }
+
+        target: Players
     }
 
     Connections {
@@ -112,6 +136,10 @@ Item {
             screenState: root.screenState
             volume: root.volume
             muted: root.muted
+            playerMode: root.playerMode
+            playerVolume: root.playerVolume
+            playerMuted: root.playerMuted
+            playerMaxVolume: root.playerMaxVolume
             sourceVolume: root.sourceVolume
             sourceMuted: root.sourceMuted
             brightness: root.brightness

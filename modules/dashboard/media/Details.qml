@@ -223,15 +223,52 @@ ColumnLayout {
             }
         }
 
-        StyledSlider {
-            id: volSlider
+        MouseArea {
+            id: volWheel
 
-            readonly property real activeVol: root.controllingPlayer ? root.source.volume : (Audio.muted ? 0 : Audio.volume)
+            property int scrollAccumulated: 0
 
             Layout.fillWidth: true
-            to: root.controllingPlayer && (root.source.local || root.source.matchedStream === null) ? 1 : Math.max(1, GlobalConfig.services.maxVolume)
-            value: Math.min(to, activeVol)
-            onInteraction: value => root.controllingPlayer ? root.source.setVolume(value * to) : Audio.setVolume(value * to)
+            Layout.fillHeight: true
+            implicitHeight: volSlider.implicitHeight
+            acceptedButtons: Qt.NoButton
+
+            onWheel: wheel => {
+                const dx = wheel.angleDelta.x !== 0 ? wheel.angleDelta.x : wheel.pixelDelta.x * 8;
+                const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y * 8;
+                if (dy === 0 || Math.abs(dx) > Math.abs(dy)) {
+                    volWheel.scrollAccumulated = 0;
+                    wheel.accepted = false;
+                    return;
+                }
+                if (Math.sign(dy) !== Math.sign(volWheel.scrollAccumulated))
+                    volWheel.scrollAccumulated = 0;
+                volWheel.scrollAccumulated += dy;
+                const steps = Math.trunc(volWheel.scrollAccumulated / 120);
+                if (steps === 0)
+                    return;
+                volWheel.scrollAccumulated -= steps * 120;
+                if (root.controllingPlayer) {
+                    const step = GlobalConfig.services.playerAudioIncrement;
+                    root.source.setVolume(Math.max(0, Math.min(volSlider.to, root.source.volume + steps * step)));
+                } else {
+                    const step = GlobalConfig.services.audioIncrement;
+                    Audio.setVolume(Math.max(0, Math.min(volSlider.to, Audio.volume + steps * step)));
+                }
+            }
+
+            StyledSlider {
+                id: volSlider
+
+                readonly property real activeVol: root.controllingPlayer ? root.source.volume : (Audio.muted ? 0 : Audio.volume)
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                to: root.controllingPlayer && (root.source.local || root.source.matchedStream === null) ? 1 : Math.max(1, GlobalConfig.services.maxVolume)
+                value: Math.min(to, activeVol)
+                onInteraction: value => root.controllingPlayer ? root.source.setVolume(value * to) : Audio.setVolume(value * to)
+            }
         }
 
         StyledText {

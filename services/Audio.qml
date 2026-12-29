@@ -115,6 +115,11 @@ Singleton {
         }
     }
 
+    function toggleSourceMuted(): void {
+        if (source?.ready && source?.audio)
+            source.audio.muted = !source.audio.muted;
+    }
+
     function incrementSourceVolume(amount: real): void {
         setSourceVolume(sourceVolume + (amount || GlobalConfig.services.audioIncrement));
     }
@@ -439,6 +444,10 @@ Singleton {
             root.toggleMuted();
         }
 
+        function toggleMicMute(): void {
+            root.toggleSourceMuted();
+        }
+
         target: "audio"
     }
 
@@ -464,5 +473,13 @@ Singleton {
         name: "volumeMute"
         description: "Toggle mute"
         onPressed: root.toggleMuted()
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "micMute"
+        description: "Toggle microphone mute"
+        onPressed: root.toggleSourceMuted()
     }
 }

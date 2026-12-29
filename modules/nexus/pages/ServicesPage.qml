@@ -224,6 +224,17 @@ PageBase {
         }
 
         StepperRow {
+            // SEARCH: scroll increment audio media player
+            label: Tr.tr("Player volume step")
+            subtext: Tr.tr("Amount the active player volume changes per step (%)")
+            value: Math.round(GlobalConfig.services.playerAudioIncrement * 100)
+            from: 1
+            to: 50
+            stepSize: 1
+            onMoved: v => GlobalConfig.services.playerAudioIncrement = v / 100
+        }
+
+        StepperRow {
             label: Tr.tr("Brightness step")
             subtext: Tr.tr("Amount the brightness changes per scroll (%)")
             value: Math.round(GlobalConfig.services.brightnessIncrement * 100)

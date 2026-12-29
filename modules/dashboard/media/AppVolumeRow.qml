@@ -17,6 +17,7 @@ ColumnLayout {
     id: root
 
     required property PwNode modelData
+    property bool listScrolling
 
     spacing: Tokens.spacing.extraSmall
 
@@ -44,15 +45,39 @@ ColumnLayout {
         }
     }
 
-    CustomMouseArea {
-        function onWheel(event: WheelEvent): void {
-            const step = GlobalConfig.services.audioIncrement;
-            const volume = Audio.getStreamVolume(root.modelData);
-            Audio.setStreamVolume(root.modelData, volume + (event.angleDelta.y > 0 ? step : -step));
-        }
+    MouseArea {
+        id: wheelArea
+
+        property int scrollAccumulated: 0
 
         Layout.fillWidth: true
         implicitHeight: Math.ceil(slider.implicitHeight * slider.handleHeight)
+        acceptedButtons: Qt.NoButton
+
+        onWheel: wheel => {
+            if (root.listScrolling) {
+                wheelArea.scrollAccumulated = 0;
+                wheel.accepted = false;
+                return;
+            }
+            const dx = wheel.angleDelta.x !== 0 ? wheel.angleDelta.x : wheel.pixelDelta.x * 8;
+            const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y * 8;
+            if (dy === 0 || Math.abs(dx) > Math.abs(dy)) {
+                wheelArea.scrollAccumulated = 0;
+                wheel.accepted = false;
+                return;
+            }
+            if (Math.sign(dy) !== Math.sign(wheelArea.scrollAccumulated))
+                wheelArea.scrollAccumulated = 0;
+            wheelArea.scrollAccumulated += dy;
+            const steps = Math.trunc(wheelArea.scrollAccumulated / 120);
+            if (steps === 0)
+                return;
+            wheelArea.scrollAccumulated -= steps * 120;
+            const step = GlobalConfig.services.audioIncrement;
+            const volume = Audio.getStreamVolume(root.modelData);
+            Audio.setStreamVolume(root.modelData, volume + steps * step);
+        }
 
         StyledSlider {
             id: slider

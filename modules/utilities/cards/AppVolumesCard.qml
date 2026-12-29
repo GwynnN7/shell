@@ -92,13 +92,17 @@ StyledRect {
             clip: true
             spacing: Tokens.spacing.medium
             model: Audio.streams
+            // Above WheelScroller (z: 1) so slider wheel handlers receive events before list scrolling
+            contentItem.z: 2
 
             StyledScrollBar.vertical: StyledScrollBar {
+                z: 3
                 flickable: streams
             }
 
             delegate: AppVolumeRow {
                 width: streams.width
+                listScrolling: streams.wheelScrolling || streams.moving
             }
 
             Behavior on Layout.preferredHeight {

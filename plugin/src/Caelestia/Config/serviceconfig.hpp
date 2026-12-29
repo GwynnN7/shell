@@ -86,6 +86,7 @@ class ServiceConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, effectiveGpuLoad, false)
     CONFIG_GLOBAL_PROPERTY(int, visualiserBars, 60)
     CONFIG_GLOBAL_PROPERTY(qreal, audioIncrement, 0.1)
+    CONFIG_GLOBAL_PROPERTY(qreal, playerAudioIncrement, 0.05)
     CONFIG_GLOBAL_PROPERTY(qreal, brightnessIncrement, 0.1)
     CONFIG_GLOBAL_PROPERTY(qreal, maxVolume, 1.0)
     // NOTE(fork): a plugin's own now (novae-dots/plugins); only here for scripts/caelestia-plugins.py to carry over
