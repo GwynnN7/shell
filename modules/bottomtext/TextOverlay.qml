@@ -104,6 +104,7 @@ Variants {
         screen: modelData
         name: "bottom-text"
         visible: GlobalConfig.utilities.bottomText.enabled
+        contentItem.opacity: 1 - Math.max(0, Math.min(1, win.desk?.deskCover ?? 0))
         implicitHeight: label.implicitHeight + GlobalConfig.appearance.padding.large * 2
         mask: empty
 

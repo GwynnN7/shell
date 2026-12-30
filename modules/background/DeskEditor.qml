@@ -4,6 +4,7 @@ import "../../utils/widgetgrid.js" as WidgetGrid
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
@@ -23,8 +24,8 @@ import qs.modules.lockeditor
 // Rearranging inside the card is the ordinary widget move mode (ScreenState.widgetEdit); this just
 // switches it on with the editor, hides its floating pills, and gives its picker the drawer to live in.
 // The drawer also holds the settings of the utilities, taskbar, dashboard and sidebar panels, which
-// are Nexus's own pages for them (DeskPanel.qml), and the desktop's own text and floor equalizer
-// settings (DeskSettingsPage.qml).
+// are Nexus's own pages for them (DeskPanel.qml), and the desktop's own text, floor equalizer and
+// lyrics settings and the session menu's (DeskSettingsPage.qml).
 //
 // The desktop sits under every window, so an editor opened over a covered desktop first moves this
 // monitor onto an empty workspace, and moves it back on the way out if nothing was opened meanwhile.
@@ -73,9 +74,57 @@ Item {
         })
 
     readonly property list<string> panelOrder: ["utilities", "taskbar", "dashboard", "sidebar"]
-    // Pages the drawer can show that are not one of the shell's panels: the desktop's own text and
-    // floor equalizer settings, which are single Nexus pages rather than panels
-    readonly property list<string> extraPages: ["text", "floorEq"]
+    // Pages the drawer can show that are not one of the shell's panels: the desktop's own text, floor
+    // equalizer and lyrics settings and the session menu's, which are single Nexus pages rather than
+    // panels (DeskSettingsPage.qml)
+    readonly property list<string> extraPages: ["text", "music", "session"]
+    // The toolbar's pages, in order. The desktop itself is the one with no key
+    readonly property var tabs: [
+        {
+            key: "",
+            icon: "desktop_windows",
+            text: Tr.tr("Desktop")
+        },
+        {
+            key: "widgets",
+            icon: "widgets",
+            text: Tr.tr("Widgets")
+        },
+        {
+            key: "text",
+            icon: "subtitles",
+            text: Tr.tr("Splash text")
+        },
+        {
+            key: "music",
+            icon: "lyrics",
+            text: Tr.tr("Lyrics & visualizer")
+        },
+        ...root.panelOrder.map(p => ({
+                    key: p,
+                    icon: root.panels[p].icon,
+                    text: root.panels[p].text
+                })),
+        {
+            key: "session",
+            icon: "power_settings_new",
+            text: Tr.tr("Session menu")
+        }
+    ]
+    // Whether the toolbar is too wide for the screen with every page's name on it, when only the open
+    // page keeps its name. Worked out from the names rather than the toolbar, which this changes
+    readonly property bool compactTabs: {
+        const chrome = done.implicitWidth - tabMetrics.advanceWidth(done.text);
+        let wide = toolbarRow.spacing * (root.tabs.length + 5) + Tokens.padding.small * 2;
+        for (const tab of root.tabs)
+            wide += chrome + tabMetrics.advanceWidth(tab.text);
+        wide += done.implicitWidth + undo.implicitWidth + redo.implicitWidth;
+        return wide > root.width - root.insetLeft - root.insetRight - root.margin * 2;
+    }
+    // How far the session menu's preview has covered the desktop, 0 to 1
+    readonly property alias sessionCover: sessionPreview.cover
+    // Whether the lyrics on the desktop are up to be changed, so they show with nothing playing too
+    readonly property bool lyricsPreview: root.open && root.page === "music"
     // What the drawer is showing: the widget picker (owned by the widget layer, so its own buttons and
     // the brush on a card open it too), one of the panels' settings, or nothing, which closes the drawer
     property string panelPage
@@ -198,6 +247,8 @@ Item {
             return ["sidebar"];
         case "utilities":
             return ["utilities"];
+        case "session":
+            return ["session"];
         case "text":
             // The splash text's settings live under utilities in the config
             return ["utilities"];
@@ -643,11 +694,11 @@ Item {
         }
     }
 
-    // The desktop's widgets are only for editing on the Desktop and Widgets pages
+    // The desktop's widgets are only for editing over the desktop itself, not a panel or the session menu
     Binding {
         target: root.widgets
         property: "editPaused"
-        value: root.open && root.panels[root.page] !== undefined
+        value: root.open && (root.panels[root.page] !== undefined || root.page === "session")
         when: root.widgets !== null
     }
 
@@ -799,6 +850,35 @@ Item {
         onTriggered: history.commit()
     }
 
+    // ── Session menu ────────────────────────────────────────────────────────────────────────────
+    // Laid out at the screen's size and shrunk into the card with the desktop, whose corner it takes
+    ClippingRectangle {
+        x: root.cardX
+        y: root.cardY
+        width: root.width * root.cardScale
+        height: root.height * root.cardScale
+        radius: root.cardRadius
+        color: "transparent"
+        visible: sessionPreview.active
+
+        DeskSessionPreview {
+            id: sessionPreview
+
+            width: root.width
+            height: root.height
+            scale: root.cardScale
+            transformOrigin: Item.TopLeft
+            screen: root.screen
+            shown: root.open && root.page === "session"
+        }
+    }
+
+    FontMetrics {
+        id: tabMetrics
+
+        font: Tokens.font.label.large
+    }
+
     // ── Toolbar ─────────────────────────────────────────────────────────────────────────────────
     StyledRect {
         id: toolbar
@@ -908,70 +988,29 @@ Item {
             anchors.centerIn: parent
             spacing: Tokens.spacing.small
 
-            EditorButton {
-                property string pageKey: ""
-
-                icon: "desktop_windows"
-                text: Tr.tr("Desktop")
-                tone: "plain"
-                fillChecked: false
-                checked: root.page === ""
-                onActivated: root.showPage("")
-            }
-
-            EditorButton {
-                property string pageKey: "widgets"
-
-                icon: "widgets"
-                text: Tr.tr("Widgets")
-                tone: "plain"
-                fillChecked: false
-                visible: root.widgets !== null
-                checked: root.page === "widgets"
-                onActivated: root.showPage(root.page === "widgets" ? "" : "widgets")
-            }
-
-            EditorButton {
-                property string pageKey: "text"
-
-                icon: "subtitles"
-                text: Tr.tr("Splash text")
-                tone: "plain"
-                fillChecked: false
-                checked: root.page === "text"
-                onActivated: root.showPage(root.page === "text" ? "" : "text")
-            }
-
-            EditorButton {
-                property string pageKey: "floorEq"
-
-                icon: "equalizer"
-                text: Tr.tr("Desktop visualizer")
-                tone: "plain"
-                fillChecked: false
-                checked: root.page === "floorEq"
-                onActivated: root.showPage(root.page === "floorEq" ? "" : "floorEq")
-            }
-
             Repeater {
-                model: root.panelOrder
+                model: root.tabs
 
                 EditorButton {
-                    required property string modelData
-                    readonly property string pageKey: modelData
+                    required property var modelData
+                    readonly property string pageKey: modelData.key
 
-                    icon: root.panels[modelData].icon
-                    text: root.panels[modelData].text
+                    icon: modelData.icon
+                    text: root.compactTabs && !checked ? "" : modelData.text
                     tone: "plain"
                     fillChecked: false
-                    checked: root.page === modelData
-                    onActivated: root.showPage(root.page === modelData ? "" : modelData)
+                    visible: pageKey !== "widgets" || root.widgets !== null
+                    checked: root.page === pageKey
+                    // Pressing the page that is open closes it, back to the desktop
+                    onActivated: root.showPage(checked ? "" : pageKey)
                 }
             }
 
             Separator {}
 
             EditorButton {
+                id: undo
+
                 icon: "undo"
                 tone: "plain"
                 disabled: history.undoStack.length === 0
@@ -979,6 +1018,8 @@ Item {
             }
 
             EditorButton {
+                id: redo
+
                 icon: "redo"
                 tone: "plain"
                 disabled: history.redoStack.length === 0
@@ -988,6 +1029,8 @@ Item {
             Separator {}
 
             EditorButton {
+                id: done
+
                 icon: "check"
                 text: Tr.tr("Done")
                 tone: "primary"
@@ -1030,8 +1073,8 @@ Item {
         }
 
         // NOTE(fork): switching to another kind of page while the drawer is open fades the new one
-        // up into place, rather than swapping it in on the spot. The two desktop pages (text and
-        // floor equalizer) slide between themselves instead (DeskSettingsPage.qml)
+        // up into place, rather than swapping it in on the spot. The single pages (extraPages) slide
+        // between themselves instead (DeskSettingsPage.qml)
         property string lastPage
         readonly property string pageGroup: root.extraPages.includes(root.shownPage) ? "desk" : root.shownPage
 
@@ -1098,7 +1141,7 @@ Item {
             }
         }
 
-        // The desktop's own settings - the bottom line and the floor equalizer, as Nexus has them
+        // The single pages, as Nexus has them
         Loader {
             anchors.fill: parent
             anchors.margins: Tokens.padding.large

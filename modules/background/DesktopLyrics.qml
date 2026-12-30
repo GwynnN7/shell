@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Caelestia.Config
+import Caelestia.I18n
 import Caelestia.Scheme
 import Caelestia.Services
 import qs.components
@@ -16,6 +17,22 @@ Item {
 
     required property ShellScreen screen
     required property real reveal
+    // NOTE(fork): the desktop editor has the lyrics' settings open, so they show whatever is playing, and
+    // sample lines stand in when there are none to show
+    property bool preview
+    readonly property bool sample: root.preview && !(root.source.available && Lyrics.hasLyrics)
+    readonly property var sampleLines: [
+        {
+            text: Tr.tr("The line that was just sung")
+        },
+        {
+            text: Tr.tr("The line being sung right now")
+        },
+        {
+            text: Tr.tr("The line that comes next")
+        }
+    ]
+    readonly property var lines: root.sample ? root.sampleLines : Lyrics.lines
     readonly property bool local: Music.playing || (Players.active?.isPlaying !== true && Music.recentlyPlaying && (!Players.recentPlayer || Music.lastPlayedAt >= Players.rememberedAt))
 
     readonly property MediaSource source: MediaSource {
@@ -55,20 +72,20 @@ Item {
     readonly property color dimColor: Qt.alpha(root.litColor, 0.6)
     // A soft shadow round the text in whatever sets it off: dark under light text, light under dark
     readonly property color haloColor: root.litColor.hslLightness > 0.5 ? Qt.rgba(0, 0, 0, 1) : Qt.rgba(1, 1, 1, 1)
-    readonly property string currentText: root.currentLine >= 0 ? (Lyrics.lines[root.currentLine]?.text ?? "") : ""
+    readonly property string currentText: root.currentLine >= 0 ? (root.lines[root.currentLine]?.text ?? "") : ""
     property bool playingRecently: root.source.isPlaying
-    property var lyricList: Lyrics.lines
-    readonly property int currentLine: Lyrics.hasLyrics ? Lyrics.indexForTime(root.clock.position) : -1
+    property var lyricList: root.lines
+    readonly property int currentLine: root.sample ? 1 : Lyrics.hasLyrics ? Lyrics.indexForTime(root.clock.position) : -1
     // NOTE(fork): how wide the song's longest line is drawn, backing included, so the desktop
     // visualiser can part just far enough for it
     readonly property real widestLine: {
         let widest = 0;
-        for (const line of Lyrics.lines)
+        for (const line of root.lines)
             for (const part of (line.text ?? "").split("\n"))
                 widest = Math.max(widest, lineMetrics.advanceWidth(part));
         return Math.ceil(widest * root.textScale) + Math.round(Tokens.padding.large * 3.5 * root.backdropSize);
     }
-    readonly property bool active: root.source.available && Lyrics.hasLyrics && (!root.autoHide || root.playingRecently)
+    readonly property bool active: root.preview || root.source.available && Lyrics.hasLyrics && (!root.autoHide || root.playingRecently)
 
     opacity: (root.active ? 1 : 0) * root.reveal
     visible: opacity > 0

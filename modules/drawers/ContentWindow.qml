@@ -24,6 +24,8 @@ StyledWindow {
     readonly property alias bar: bar
     readonly property alias interactionWrapper: interactions
     readonly property alias panels: panels
+    // NOTE(fork): for its preview in the desktop editor (modules/background/DeskSessionPreview.qml)
+    readonly property alias sessionMenu: sessionMenu
     // NOTE(fork): for the bottom exclusion zone, which keeps the dock's space free (see Exclusions.qml)
     readonly property Item dock: panels.dock
     readonly property bool onOverlayLayer: WlrLayershell.layer === WlrLayer.Overlay

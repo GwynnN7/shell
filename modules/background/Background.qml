@@ -32,6 +32,8 @@ Variants {
         readonly property alias deskCardX: deskEditor.cardX
         readonly property alias deskCardY: deskEditor.cardY
         readonly property alias deskCardScale: deskEditor.cardScale
+        // How far the editor has the desktop covered, which the line has to go out of sight for
+        readonly property alias deskCover: deskEditor.sessionCover
 
         screen: modelData
         name: "background"
@@ -714,7 +716,7 @@ Variants {
                 readonly property real room: parent.width - insets.barLeft - insets.barRight - 96
 
                 asynchronous: true
-                active: Config.background.desktopLyrics.enabled && !PowerSaving.pauseLyrics && !insets.deskSuspended && reveal > 0
+                active: Config.background.desktopLyrics.enabled && (!PowerSaving.pauseLyrics || deskEditor.lyricsPreview) && !insets.deskSuspended && reveal > 0
 
                 // Longer lines than half the screen wrap rather than push the visualiser off its sides
                 width: split && item ? Math.min(room / 2, Math.max(240, (item as DesktopLyrics).widestLine)) : room
@@ -727,6 +729,7 @@ Variants {
                     screen: win.modelData
                     // NOTE(fork): comes in with the rest of the desktop as the shell starts
                     reveal: lyricsLoader.reveal * win.introFront
+                    preview: deskEditor.lyricsPreview
                 }
 
                 Behavior on eqHeight {

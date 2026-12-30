@@ -211,7 +211,7 @@ def parse_props(lines: list[str], start: int, end: int) -> tuple[dict[str, str],
     return props, keywords
 
 
-def parse_page(path: Path) -> tuple[str, list[Row]]:
+def parse_page(path: Path, sources: dict[str, Path]) -> tuple[str, list[Row]]:
     """A page's title and its rows, in the order they are declared."""
     lines = path.read_text().split("\n")
 
@@ -257,6 +257,12 @@ def parse_page(path: Path) -> tuple[str, list[Row]]:
                 g_start = local_groups[typ]
                 g_rows, section = walk(g_start + 1, block_end(lines, g_start), section, True)
                 rows.extend(g_rows)
+            elif typ.endswith("Rows") and typ in sources:
+                # Rows in a file of their own, so more than one page can have them
+                g_rows = parse_page(sources[typ], sources)[1]
+                rows.extend(g_rows)
+                if g_rows:
+                    section = g_rows[-1].section
             elif typ == "SectionHeader":
                 props, _ = parse_props(lines, i, close)
                 section = props.get("text", "")
@@ -302,7 +308,7 @@ def build() -> list[dict[str, object]]:
                 titles[comp], parsed[comp] = "", []
                 continue
             sys.exit(f"No source found for {comp} (page {page_key})")
-        titles[comp], parsed[comp] = parse_page(src)
+        titles[comp], parsed[comp] = parse_page(src, sources)
 
     # Which page opens each sub-page, so a result can push the whole stack and the
     # back arrow walks out the way the user would have come in

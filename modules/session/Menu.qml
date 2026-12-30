@@ -12,7 +12,6 @@ import qs.components
 import qs.services
 import qs.utils
 import qs.modules.bar.components as BarComponents
-import "Dial.js" as Dial
 
 // The session menu: a dial in the corner the bar's power button is in, over a panel that covers the
 // screen. From caelestia-powermenu by DevMagician543.
@@ -46,51 +45,8 @@ Item {
     property matrix4x4 deformMatrix: Qt.matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 
     // Everything an entry id can map to
-    readonly property var builtinActions: ({
-            lock: {
-                icon: "lock",
-                title: Tr.tr("Lock"),
-                description: Tr.tr("Locks the screen and leaves everything\nrunning behind it.")
-            },
-            logout: {
-                icon: Config.session.icons.logout,
-                title: Tr.tr("Log out"),
-                description: Tr.tr("Ends your current session and closes all\nopen applications."),
-                command: Config.session.commands.logout
-            },
-            shutdown: {
-                icon: Config.session.icons.shutdown,
-                title: Tr.tr("Shut down"),
-                description: Tr.tr("Closes all open applications and safely\npowers off the machine."),
-                command: Config.session.commands.shutdown
-            },
-            sleep: {
-                icon: Config.session.icons.sleep,
-                title: Tr.tr("Sleep"),
-                description: Tr.tr("Keeps your session in memory and powers down\neverything else until you wake it."),
-                command: Config.session.commands.sleep
-            },
-            hibernate: {
-                icon: Config.session.icons.hibernate,
-                title: Tr.tr("Hibernate"),
-                description: Tr.tr("Snapshots your current memory state to disk\nand powers down to consume zero battery."),
-                command: Config.session.commands.hibernate
-            },
-            reboot: {
-                icon: Config.session.icons.reboot,
-                title: Tr.tr("Reboot"),
-                description: Tr.tr("Terminates all running services and cleanly\nrestarts the system kernel and display manager."),
-                command: Config.session.commands.reboot
-            }
-        })
-    readonly property var actions: {
-        const ids = Config.session.entries.values.filter(e => e.enabled && root.builtinActions[e.id]).map(e => e.id);
-        const angles = Dial.anglesFor(ids.length, root.flipDialY);
-        return ids.map((id, i) => Object.assign({
-                id: id,
-                angle: angles[i]
-            }, root.builtinActions[id]));
-    }
+    readonly property var builtinActions: SessionActions.builtin(Config.session)
+    readonly property var actions: SessionActions.onDial(Config.session, root.flipDialY)
 
     // Where the bar has what the menu takes the place of, and stands in for while it is up
     readonly property Item barContent: bar.barContent
