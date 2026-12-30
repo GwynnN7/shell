@@ -22,6 +22,7 @@ class VisualSource : public QObject {
 
     Q_PROPERTY(caelestia::shell::multimedia::VisualSource::Type type READ type NOTIFY typeChanged)
     Q_PROPERTY(bool videoReady READ videoReady NOTIFY videoReadyChanged)
+    Q_PROPERTY(bool playerActive READ playerActive NOTIFY playerActiveChanged)
     // The decode size for imagePath, in logical pixels for scalable sources and device pixels otherwise
     Q_PROPERTY(QSize sourceSize READ sourceSize NOTIFY sourceSizeChanged)
     // Where to draw the image or video in sizeSource, may overflow it so the texture maps 1:1 to device pixels
@@ -60,6 +61,7 @@ public:
 
     [[nodiscard]] Type type() const;
     [[nodiscard]] bool videoReady() const;
+    [[nodiscard]] bool playerActive() const;
     [[nodiscard]] QSize sourceSize() const;
     [[nodiscard]] QRectF imageRect() const;
     [[nodiscard]] QUrl imagePath() const;
@@ -90,6 +92,7 @@ public:
 signals:
     void typeChanged();
     void videoReadyChanged();
+    void playerActiveChanged();
     void sourceSizeChanged();
     void imageRectChanged();
     void imagePathChanged();
@@ -121,6 +124,7 @@ private:
     void easeTo(qreal rate);
     void onEaseFinished();
     void unload();
+    void scheduleReleaseResources();
     [[nodiscard]] QUrl rawUrl() const;
     [[nodiscard]] Qt::AspectRatioMode aspectMode() const;
 
