@@ -775,18 +775,37 @@ Item {
                 onCanceled: tile.cancelDrag()
             }
 
-            IconButton {
+            // The cross, the size of the resize corner and inside the tile, as the page clips at its edges
+            StyledRect {
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.margins: -Tokens.padding.small
+                anchors.margins: Tokens.padding.small
+                implicitWidth: 22
+                implicitHeight: 22
+                radius: Tokens.rounding.small
+                color: removeArea.containsMouse ? Colours.palette.error : Colours.palette.errorContainer
                 visible: !tile.moving && !tile.resizing
-                type: IconButton.Tonal
-                icon: "close"
-                font: Tokens.font.icon.small
-                isRound: true
-                inactiveColour: Colours.palette.errorContainer
-                inactiveOnColour: Colours.palette.onErrorContainer
-                onClicked: root.removeTile(tile.tileId)
+
+                Behavior on color {
+                    CAnim {}
+                }
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    text: "close"
+                    color: removeArea.containsMouse ? Colours.palette.onError : Colours.palette.onErrorContainer
+                    fontStyle: Tokens.font.icon.small
+                }
+
+                MouseArea {
+                    id: removeArea
+
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.removeTile(tile.tileId)
+                }
             }
 
             // The resize corner
