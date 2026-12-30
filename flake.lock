@@ -29,11 +29,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797780932,
-        "narHash": "sha256-R50nEBAKjzZXkZnlZgZO4JJ9CG+/PW5ESolSUuewD1k=",
+        "lastModified": 1798318050,
+        "narHash": "sha256-QAIuLwWwyhs6ZGffChnMfVukUDzOvLz9NwAA5urmwRw=",
         "owner": "novae-dots",
         "repo": "lib",
-        "rev": "4b30efa6a40e8e3268d3980a992ffa9aae1a880e",
+        "rev": "5b31fa3644390787095547ac3f364a7323e2d590",
         "type": "github"
       },
       "original": {
