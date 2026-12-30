@@ -271,6 +271,8 @@ This fork is only worth anything because of the people below.
   [@soramanew](https://github.com/soramanew) and the upstream contributors. Everything here is their
   work with our additions on top.
 - **[imnuclr](https://github.com/imnuclr)** - being the co-developer of this project and helping lots especially with the visuals and UI.
+- **[GwynnN7](https://github.com/GwynnN7)** - the C++ process monitor, the reworked game mode, notification sounds,
+  the media tab's volume controls, and a lot of work on memory use and fullscreen notifications.
 - **Battery power management** - based on [PR #1](https://github.com/novae-dots/shell/pull/1) by [@PixelKhaos](https://github.com/PixelKhaos).
 - **Displays page** - based on [PR #1629](https://github.com/caelestia-dots/shell/pull/1629) by
   [@devalentineomonya](https://github.com/devalentineomonya).
