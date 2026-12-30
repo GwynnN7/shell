@@ -902,15 +902,17 @@ Item {
                     onActivated: root.cycleSurfaceStyle(handle.modelData.index)
                 }
 
-                // NOTE(fork): pins the card to this screen, lit while it is, or leaves it on every one. The settings can
-                // put it on any of them, and are the way to for a card too narrow for a fourth button
+                // NOTE(fork): pins the card to this screen, or leaves it on every one. The icon changes as well as the
+                // colour, which is hard to tell apart in some schemes. The settings can put it on any of them, and
+                // are the way to for a card too narrow for a fourth button
                 HandleButton {
                     readonly property var entry: root.widgetConfig.entries.at(handle.modelData.index)
                     readonly property bool own: (entry?.screen ?? "") !== ""
 
-                    icon: "keep"
-                    fill: own ? Colours.palette.primary : Colours.palette.primaryContainer
-                    ink: own ? Colours.palette.onPrimary : Colours.palette.onPrimaryContainer
+                    icon: own ? "keep" : "keep_off"
+                    iconFill: own ? 1 : 0
+                    fill: own ? Colours.palette.primary : Colours.palette.secondaryContainer
+                    ink: own ? Colours.palette.onPrimary : Colours.palette.onSecondaryContainer
                     visible: handle.modelData.w >= 4 && (own || Quickshell.screens.length > 1)
                     onActivated: entry.screen = own ? "" : root.screenName
                 }
@@ -1015,6 +1017,7 @@ Item {
         required property string icon
         required property color fill
         required property color ink
+        property real iconFill
 
         signal activated
 
@@ -1028,6 +1031,7 @@ Item {
 
             anchors.centerIn: parent
             text: button.icon
+            fill: button.iconFill
             color: button.ink
             fontStyle: Tokens.font.icon.small
         }
