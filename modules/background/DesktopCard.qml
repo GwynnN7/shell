@@ -151,10 +151,7 @@ Item {
         active: root.blur && root.blurredWallpaper === null
 
         sourceComponent: MultiEffect {
-            source: ShaderEffectSource {
-                sourceItem: root.wallpaper
-                sourceRect: Qt.rect(root.origin.x, root.origin.y, root.width, root.height)
-            }
+            source: capture
             maskSource: plate
             maskEnabled: true
             blurEnabled: true
@@ -163,6 +160,17 @@ Item {
             blur: root.frosted ? 0.8 : 1
             blurMax: 64
             autoPaddingEnabled: false
+
+            // A child, so it lets go of the window. In place under `source` it never did once unloaded, and
+            // the shell crashed when the monitor went away
+            ShaderEffectSource {
+                id: capture
+
+                anchors.fill: parent
+                visible: false
+                sourceItem: root.wallpaper
+                sourceRect: Qt.rect(root.origin.x, root.origin.y, root.width, root.height)
+            }
         }
     }
 

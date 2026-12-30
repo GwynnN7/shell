@@ -399,16 +399,24 @@ Variants {
                 opacity: insets.editProg * (1 - deskEditor.progress)
 
                 sourceComponent: MultiEffect {
-                    source: ShaderEffectSource {
-                        sourceItem: behindClock
-                        live: true
-                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
-                    }
+                    source: capture
 
                     blurEnabled: true
                     blur: 0.6
                     blurMax: 32
                     autoPaddingEnabled: false
+
+                    // A child, so it lets go of the window. In place under `source` it never did once unloaded, and
+                    // the shell crashed when the monitor went away
+                    ShaderEffectSource {
+                        id: capture
+
+                        anchors.fill: parent
+                        visible: false
+                        sourceItem: behindClock
+                        live: true
+                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
+                    }
                 }
             }
 
@@ -434,17 +442,25 @@ Variants {
                 sourceComponent: MultiEffect {
                     anchors.fill: parent
                     visible: false
-                    source: ShaderEffectSource {
-                        sourceItem: behindClock
-                        live: true
-                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
-                    }
+                    source: capture
                     blurEnabled: true
                     blur: 0.9
                     blurMax: 32
                     autoPaddingEnabled: false
                     layer.enabled: true
                     layer.smooth: true
+
+                    // A child, so it lets go of the window. In place under `source` it never did once unloaded, and
+                    // the shell crashed when the monitor went away
+                    ShaderEffectSource {
+                        id: capture
+
+                        anchors.fill: parent
+                        visible: false
+                        sourceItem: behindClock
+                        live: true
+                        textureSize: Qt.size(Math.max(1, Math.round(behindClock.width * 0.25)), Math.max(1, Math.round(behindClock.height * 0.25)))
+                    }
                 }
             }
 
