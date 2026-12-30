@@ -46,8 +46,9 @@ class NotchConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showDownloads, true)
     // A screen recording, for as long as one is running (see services/Recorder.qml)
     CONFIG_PROPERTY(bool, showRecording, true)
-    // Notifications as they arrive, for the apps named in notifApps
+    // Notifications as they arrive, for all apps (when allNotifs is on) or those named in notifApps
     CONFIG_PROPERTY(bool, showNotifs, true)
+    CONFIG_PROPERTY(bool, allNotifs, false)
     // Which apps the island is for, matched the way silencedApps is: case-insensitively, against
     // any part of the name a notification carries. Empty - the default - means none: every popup
     // stays in the corner until an app is named here, and then only that app's come to the notch.
@@ -56,6 +57,8 @@ class NotchConfig : public settings::ObjectNode {
     // Whether the island stands in for the corner popup rather than doubling it. The notification
     // itself is untouched either way: it waits in the notification centre as usual
     CONFIG_PROPERTY(bool, notifsTakeOver, true)
+    // Expand a notch notification on hover, click to activate, and dismiss on unhover
+    CONFIG_PROPERTY(bool, notifHoverExpand, false)
     // Ask for a password in a panel that drops out of the notch, rather than a card in the middle
     // of the screen (see modules/polkit)
     CONFIG_PROPERTY(bool, showPolkit, true)

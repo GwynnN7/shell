@@ -228,12 +228,13 @@ Item {
     // NOTE(fork): the compact pill names the track while the pointer is over it, so it has to be
     // able to see the pointer then as well - but only while there is a name to bring out, so with
     // the compact look off (or nothing playing) it stays out of the way of what is under it
-    readonly property bool takesPointer: root.hasMarks || (Config.notch.compact && (root.musicShown || root.trackActive))
+    readonly property bool takesPointer: root.hasMarks || (root.activityShown && NotchIsland.activity === "notif" && Config.notch.notifHoverExpand) || (Config.notch.compact && (root.musicShown || root.trackActive))
 
     // The pointer over the pill, which the pill names the track by. Watched here rather than in the
     // pill so that the width below can be left alone while it happens: the name coming out is what
     // grows the pill then, and easing the width on top of that had the text out ahead of it
     readonly property bool pillHovered: pillHover.hovered
+    readonly property bool notifHovered: root.pillHovered && root.activityShown && NotchIsland.activity === "notif" && Config.notch.notifHoverExpand
 
     // Whether the pill's visualiser is allowed to run: the brief pill after a track change always, the standing
     // one (clock plus music, kept up as long as there is something playing) only on mains power, so a track playing
@@ -353,6 +354,13 @@ Item {
     implicitHeight: content.implicitHeight
 
     opacity: 1 - offsetScale
+
+    onNotifHoveredChanged: NotchIsland.notifHoverRefs += root.notifHovered ? 1 : -1
+
+    Component.onDestruction: {
+        if (root.notifHovered)
+            NotchIsland.notifHoverRefs -= 1;
+    }
 
     Socket {
         id: hyprSock
