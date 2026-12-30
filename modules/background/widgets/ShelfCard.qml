@@ -95,6 +95,20 @@ WidgetCard {
             elide: Text.ElideRight
         }
 
+        Repeater {
+            model: Shelf.files.length === 0 ? [] : Plugins.shareTargets
+
+            IconButton {
+                required property var modelData
+
+                icon: modelData.icon
+                type: IconButton.Text
+                padding: Tokens.padding.extraSmall / 2
+                font: Tokens.font.icon.small
+                onClicked: Shelf.sendTo(modelData)
+            }
+        }
+
         IconButton {
             icon: "delete_sweep"
             type: IconButton.Text

@@ -18,6 +18,7 @@ Singleton {
     // [{ path, name, mime, isDir, isImage }]
     property var items: []
     readonly property int count: items.length
+    readonly property var files: items.filter(i => !i.isDir)
 
     // Set while a file is being dragged out of the shelf, so the shell's own drop targets do not
     // take it as a file arriving and offer to shelve it again
@@ -69,6 +70,12 @@ Singleton {
     // space in a name survives
     function uriFor(path: string): string {
         return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    // Hands the files to a plugin's share target, such as a phone. Folders stay behind: what takes a
+    // file rarely takes one of those
+    function sendTo(target: var): void {
+        target.send(root.files.map(i => root.uriFor(i.path)));
     }
 
     function uriList(paths: var): string {

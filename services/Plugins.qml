@@ -23,7 +23,7 @@ Singleton {
 
     // The version of all that, which goes up when there is more a plugin can do. One asking for a newer
     // version than this is not started
-    readonly property int api: 3
+    readonly property int api: 4
 
     readonly property string script: Quickshell.shellPath("scripts/caelestia-plugins.py")
 
@@ -65,7 +65,8 @@ Singleton {
             dashboardTab: "dashboardTabs",
             audio: "audioRoutes",
             batteries: "batteries",
-            player: "players"
+            player: "players",
+            share: "shares"
         })
     // What a card was called in the utilities panel's order before it was a plugin's
     readonly property var formerCards: ({
@@ -86,6 +87,9 @@ Singleton {
     property var audioRoutes: ({})
     property var batteries: ({})
     property var players: ({})
+    property var shares: ({})
+    // Everywhere a file can be sent from the shell, as [{ id, name, icon, send(urls) }]
+    readonly property var shareTargets: [].concat(...Object.values(shares).map(s => Array.from(s.targets ?? [])))
     // What went wrong loading one, by plugin id
     property var failures: ({})
 

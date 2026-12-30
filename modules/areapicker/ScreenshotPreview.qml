@@ -74,6 +74,15 @@ Scope {
         });
     }
 
+    // Hand the capture to a plugin's share target, such as a phone.
+    function sendTo(target: var): void {
+        if (!root.capturePath)
+            return;
+
+        target.send([Shelf.uriFor(root.capturePath)]);
+        root.dismiss();
+    }
+
     // Write a copy of the capture to the desktop.
     function saveToDesktop(): void {
         if (!root.capturePath || saveProcess.running)
@@ -335,6 +344,21 @@ Scope {
                                 font: Tokens.font.label.small
                                 elide: Text.ElideRight
                             }
+                        }
+                    }
+
+                    Repeater {
+                        model: Plugins.shareTargets
+
+                        IconButton {
+                            required property var modelData
+
+                            Layout.alignment: Qt.AlignVCenter
+                            icon: modelData.icon
+                            type: IconButton.Tonal
+                            isRound: true
+                            radiusMorph: false
+                            onClicked: root.sendTo(modelData)
                         }
                     }
 
