@@ -168,7 +168,7 @@ Plugins are installed and removed in *Nexus → Plugins*, where each one also ha
 - **Special workspaces switch**: closes them and moves their windows over ([▶](https://cykler.dev/caelestia/demos/special-workspaces))
 - **Settings search**: finds individual options, not just pages
 - **Window rounding, window opacity and animation speed** (*Nexus → Wallpaper & style*)
-- **Game mode**: one toggle that turns off animations, blur, gaps and mouse acceleration, and pauses the shell's effects, visualisers, live wallpaper and frequent polling. Executables in `~/.config/caelestia/game-mode.d/` are run with `on` or `off` as it changes; `caelestia shell gameMode runHooks on` tries them out
+- **Game mode**: one toggle that turns off animations, blur, gaps and mouse acceleration, and pauses the shell's effects, visualisers, live wallpaper and frequent polling. Executables in `~/.config/caelestia/game-mode.d/` are run with `on` or `off` as it changes; `caelestia shell ipc gameMode runHooks on` tries them out
 - **Dashboard tabs in any order**: drag them around or switch them off (*Nexus → Panels → Dashboard*), or drag them right on the dashboard in the desktop editor
 - **Bluetooth battery** in the bar's popout and as a widget
 - **Desktop portals (Wormhole)**: Material 3 portal dialogs for files, screen sharing, app choice and permissions, enabled from *Nexus → Plugins* (needs git, CMake, Qt 6, PipeWire and Wayland development packages)
