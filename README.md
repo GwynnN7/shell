@@ -276,6 +276,8 @@ This fork is only worth anything because of the people below.
   [@devalentineomonya](https://github.com/devalentineomonya).
 - **KDE-Connect card** - based on [PR #4](https://github.com/novae-dots/shell/pull/4) by
   [@Mestane](https://github.com/Mestane).
+- **Phone mirroring control bar** - based on [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) by
+  [@P3DROVFX](https://github.com/P3DROVFX).
 - **Clipboard history** - from [PR #55](https://github.com/novae-dots/shell/pull/55) by
   [@obedjoshua](https://github.com/obedjoshua).
 - **Emoji picker**, **session menu** and **equalizer** - from
