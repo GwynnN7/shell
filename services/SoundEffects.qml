@@ -34,7 +34,7 @@ Singleton {
         if (!cfg)
             return false;
         if (root.notificationEvents.includes(event))
-            return cfg[event] ?? true;
+            return cfg[event] ?? false;
         if (!cfg.enabled)
             return false;
         return cfg[event] ?? true;

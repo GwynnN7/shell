@@ -64,7 +64,7 @@ class SoundEffectsConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, lowBattery, true)
     CONFIG_GLOBAL_PROPERTY(bool, screenRecord, true)
     CONFIG_GLOBAL_PROPERTY(bool, timerEnd, true)
-    CONFIG_GLOBAL_PROPERTY(bool, notification, true)
+    CONFIG_GLOBAL_PROPERTY(bool, notification, false)
 };
 
 class ServiceConfig : public settings::ObjectNode {
