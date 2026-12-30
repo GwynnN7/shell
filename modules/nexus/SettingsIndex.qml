@@ -1260,6 +1260,15 @@ QtObject {
             label: Tr.tr("Only workspaces in use"),
             subtext: Tr.tr("List just the workspaces with windows, the focused one and the next free one, instead of every workspace in groups of ten")
         },
+        {
+            page: "panels",
+            path: [12],
+            title: Tr.tr("Overview"),
+            section: Tr.tr("Window switcher"),
+            label: Tr.tr("Quick Alt+Tab"),
+            subtext: Tr.tr("Go straight to the next window, without showing the overview"),
+            keywords: "alt tab alt-tab switch cycle windows workspace fast instant"
+        },
 
         {
             page: "panels",

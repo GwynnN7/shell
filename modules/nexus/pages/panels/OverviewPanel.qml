@@ -61,5 +61,20 @@ PageBase {
             checked: GlobalConfig.overview.onlyInUse
             onToggled: GlobalConfig.overview.onlyInUse = checked
         }
+
+        // Window switcher
+        SectionHeader {
+            text: Tr.tr("Window switcher")
+        }
+
+        ToggleRow {
+            first: true
+            last: true
+            // SEARCH: alt tab alt-tab switch cycle windows workspace fast instant
+            text: Tr.tr("Quick Alt+Tab")
+            subtext: Tr.tr("Go straight to the next window, without showing the overview")
+            checked: GlobalConfig.overview.quickSwitch
+            onToggled: GlobalConfig.overview.quickSwitch = checked
+        }
     }
 }

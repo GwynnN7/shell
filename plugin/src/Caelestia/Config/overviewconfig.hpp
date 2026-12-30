@@ -18,6 +18,9 @@ class OverviewConfig : public settings::ObjectNode {
     // Only list workspaces that have windows (plus the focused one and the next free one)
     // instead of every workspace in groups of ten. Still shown ten to a page
     CONFIG_GLOBAL_PROPERTY(bool, onlyInUse, false)
+    // Alt+Tab goes straight to the next window, on whichever workspace it is, without showing the
+    // overview or the row of windows
+    CONFIG_GLOBAL_PROPERTY(bool, quickSwitch, false)
 };
 
 } // namespace caelestia::shell::config

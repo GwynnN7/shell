@@ -10,7 +10,8 @@ import qs.services
 // NOTE(fork): Alt+Tab. Opens the workspace overview with the picked window lit up in it; Tab (or
 // Shift+Tab) moves the pick for as long as Alt is held, and letting go of Alt switches to it. Enter
 // or a click does too, and Escape leaves the focus alone. With the overview turned off, a row of
-// windows with a live picture of each stands in for it (SwitcherWindow.qml).
+// windows with a live picture of each stands in for it (SwitcherWindow.qml). With the quick mode on
+// nothing is shown at all: each Tab focuses the next window there and then.
 //
 // The keybinds themselves are made in services/Hypr.qml, so it works without editing the Hyprland
 // config. The release of Alt is one of them rather than a key the window listens for: a quick tap
@@ -22,6 +23,8 @@ Scope {
     // the cycle lands on the window used before this one
     property var recent: []
     property bool open
+    // Whether this round goes from window to window directly, with nothing shown
+    property bool quick
     // The screen whose overview is showing the pick, or null while the row of windows is
     property ScreenState overviewState: null
     // The monitor the row of windows is on, empty while it is closed or the overview is used
@@ -67,8 +70,9 @@ Scope {
     function begin(delta: int): void {
         root.noteActive();
         const monitor = Hypr.focusedMonitor;
-        root.overviewState = GlobalConfig.forScreen(monitor?.name ?? "").overview.enabled ? ShellState.forActive() : null;
-        root.monitorName = root.overviewState ? "" : monitor?.name ?? "";
+        root.quick = GlobalConfig.overview.quickSwitch;
+        root.overviewState = !root.quick && GlobalConfig.forScreen(monitor?.name ?? "").overview.enabled ? ShellState.forActive() : null;
+        root.monitorName = root.quick || root.overviewState ? "" : monitor?.name ?? "";
         root.open = true;
         // From the focused window, or from just before the first where that one is not listed or there
         // is none. Which one it is is not known until the focus first moves after the shell starts, so
@@ -77,6 +81,9 @@ Scope {
         const active = Hypr.activeToplevel?.address ?? "";
         const listed = active !== "" ? first?.address === active : first?.workspace?.id === monitor?.activeWorkspace?.id;
         root.index = listed || delta < 0 ? 0 : -1;
+        // Every step moves the focus, and Hyprland's history with it, so the order is pinned first
+        if (root.quick)
+            root.recent = root.windows.map(t => t.address);
         root.step(delta);
         if (root.overviewState)
             showTimer.restart();
@@ -93,6 +100,8 @@ Scope {
             return;
 
         root.index = ((root.index + delta) % count + count) % count;
+        if (root.quick)
+            Hypr.focusWindow(root.chosen?.address ?? "");
     }
 
     function pick(place: int): void {
@@ -105,8 +114,15 @@ Scope {
             return;
 
         const client = root.chosen;
+        const quick = root.quick;
         root.close();
-        if (client?.address)
+        if (!client?.address)
+            return;
+
+        // The quick mode has focused it already, and only has the order left to bring up to date
+        if (quick)
+            root.recent = [client.address, ...root.recent.filter(a => a !== client.address)].slice(0, 32);
+        else
             Hypr.focusWindow(client.address);
     }
 
@@ -118,6 +134,7 @@ Scope {
         const state = root.overviewState;
         showTimer.stop();
         root.open = false;
+        root.quick = false;
         root.monitorName = "";
         root.overviewState = null;
         if (state) {
