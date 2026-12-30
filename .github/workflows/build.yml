@@ -109,12 +109,75 @@ jobs:
             -DVERSION= -DGIT_REVISION=
           cmake --build build
 
+  # Fedora's packages are older than Arch's and named and split differently. No image of its own: the
+  # packages take a couple of minutes, and scripts/fedora-build.sh, which the installer uses for what
+  # Fedora does not have, is tried out on the way
+  build-fedora:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The current stable release
+    container: fedora:latest
+
+    env:
+      CCACHE_SLOPPINESS: pch_defines,time_macros
+      CCACHE_COMPILERCHECK: "%compiler% --version"
+
+    steps:
+      # Before the checkout, which without git only downloads the files
+      - name: Install packages
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git sudo curl tar cmake ninja-build ccache python3 gcc-c++ meson pkgconf-pkg-config gettext fish \
+            qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel \
+            qt6-qtmultimedia-devel qt6-qtwayland-devel wayland-devel wayland-protocols-devel \
+            libqalculate-devel pipewire-devel aubio-devel taglib-devel lm_sensors-devel tomlplusplus-devel \
+            fftw-devel iniparser-devel alsa-lib-devel pulseaudio-libs-devel \
+            libavcodec-free-devel libavformat-free-devel libavutil-free-devel libswscale-free-devel
+
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Build what Fedora does not package
+        shell: bash
+        run: |
+          source scripts/fedora-build.sh
+          caelestia_fedora_build_m3shapes
+          caelestia_fedora_build_libcava
+
+      # From this org's repo, as the installer does
+      - name: Build caelestia-lib
+        run: |
+          git clone --quiet https://github.com/novae-dots/lib.git /tmp/caelestia-lib
+          cmake -S /tmp/caelestia-lib -B /tmp/caelestia-lib/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build /tmp/caelestia-lib/build
+          cmake --install /tmp/caelestia-lib/build
+          ldconfig
+
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: build-cpp-fedora
+          save: ${{ github.event_name == 'push' }}
+
+      # Without -Werror: Fedora's compiler and Qt warn about different things, and build-arch covers it
+      - name: CMake build
+        run: |
+          # Set version and git rev for CI build so we don't call git
+          cmake -B build -G Ninja \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DVERSION= -DGIT_REVISION=
+          cmake --build build
+
   build-check:
     if: always()
     needs:
       - changes
       - build-nix
       - build-cpp
+      - build-fedora
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -125,5 +188,6 @@ jobs:
           checks: |
             {
               "build-nix": "build",
-              "build-cpp": "build"
+              "build-cpp": "build",
+              "build-fedora": "build"
             }
