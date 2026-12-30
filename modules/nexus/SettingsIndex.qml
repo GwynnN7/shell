@@ -1168,6 +1168,22 @@ QtObject {
             path: [11],
             title: Tr.tr("Notch"),
             section: Tr.tr("Dynamic island"),
+            label: Tr.tr("Expand on hover"),
+            subtext: Tr.tr("Hover a notification in the notch to read it in full, click to open, and unhover to dismiss")
+        },
+        {
+            page: "panels",
+            path: [11],
+            title: Tr.tr("Notch"),
+            section: Tr.tr("Dynamic island"),
+            label: Tr.tr("All notifications"),
+            subtext: Tr.tr("Show notifications from every app in the notch")
+        },
+        {
+            page: "panels",
+            path: [11],
+            title: Tr.tr("Notch"),
+            section: Tr.tr("Dynamic island"),
             label: Tr.tr("Notification duration"),
             subtext: Tr.tr("How long a notification stays in the notch (ms)")
         },
@@ -2308,6 +2324,14 @@ QtObject {
             page: "services",
             path: [1],
             title: Tr.tr("Notifications"),
+            section: Tr.tr("Notifications"),
+            label: Tr.tr("Notch notifications"),
+            subtext: Tr.tr("Configure which notifications appear in the notch")
+        },
+        {
+            page: "services",
+            path: [1],
+            title: Tr.tr("Notifications"),
             section: Tr.tr("Sources"),
             label: Tr.tr("Notification sources"),
             subtext: Tr.tr("Allow, discard or silence notifications from particular apps")
@@ -2861,6 +2885,21 @@ QtObject {
             page: "audio",
             path: [],
             title: Tr.tr("Audio"),
+            section: Tr.tr("Notifications"),
+            label: Tr.tr("Notification sound"),
+            subtext: Tr.tr("Play a sound when desktop notifications arrive")
+        },
+        {
+            page: "audio",
+            path: [],
+            title: Tr.tr("Audio"),
+            section: Tr.tr("Notifications"),
+            label: Tr.tr("Notification volume")
+        },
+        {
+            page: "audio",
+            path: [],
+            title: Tr.tr("Audio"),
             section: Tr.tr("Sound effects"),
             label: Tr.tr("Enable sound effects"),
             subtext: Tr.tr("Play short sounds for things like screen lock, low battery and screenshots")
@@ -2871,13 +2910,6 @@ QtObject {
             title: Tr.tr("Audio"),
             section: Tr.tr("Sound effects"),
             label: Tr.tr("SFX volume")
-        },
-        {
-            page: "audio",
-            path: [],
-            title: Tr.tr("Audio"),
-            section: Tr.tr("Sound effects"),
-            label: Tr.tr("Notification volume")
         },
         {
             page: "audio",
