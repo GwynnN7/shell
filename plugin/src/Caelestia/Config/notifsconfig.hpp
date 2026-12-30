@@ -17,6 +17,7 @@ class NotifSourceRule : public settings::ObjectNode {
     // does not have to be an installed app, so a script or a notify-send caller can be named too
     CONFIG_PROPERTY(QString, match, {})
     CONFIG_ENUM_PROPERTY(NotifSourceAction, action, NotifSourceAction::Silence)
+    CONFIG_PROPERTY(bool, muteSound, false)
 };
 CONFIG_LIST_TYPE(NotifSourceRule, NotifSourceRuleList)
 

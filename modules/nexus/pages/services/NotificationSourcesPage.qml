@@ -38,6 +38,11 @@ PageBase {
         root.rules.at(index).action = action;
     }
 
+    function toggleMuteSound(index: int): void {
+        const rule = root.rules.at(index);
+        rule.muteSound = !rule.muteSound;
+    }
+
     function removeRule(index: int): void {
         root.rules.remove(index);
     }
@@ -205,6 +210,13 @@ PageBase {
 
                         Item {
                             Layout.fillWidth: true
+                        }
+
+                        TextButton {
+                            text: Tr.trCtx("Mute sound", "notification source action")
+                            type: ruleRow.modelData.muteSound ? TextButton.Tonal : TextButton.Text
+                            disabled: ruleRow.modelData.action === NotifSourceAction.Silence
+                            onClicked: root.toggleMuteSound(ruleRow.index)
                         }
                     }
                 }

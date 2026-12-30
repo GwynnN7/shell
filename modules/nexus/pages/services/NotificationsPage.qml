@@ -97,7 +97,6 @@ PageBase {
         }
 
         StepperRow {
-            last: true
             label: Tr.tr("Group preview count")
             subtext: Tr.tr("Notifications shown per group before collapsing")
             value: GlobalConfig.notifs.groupPreviewNum
@@ -105,6 +104,18 @@ PageBase {
             to: 10
             stepSize: 1
             onMoved: v => GlobalConfig.notifs.groupPreviewNum = Math.round(v)
+        }
+
+        NavRow {
+            last: true
+            icon: "pill"
+            text: Tr.tr("Notch notifications")
+            subtext: Tr.tr("Configure which notifications appear in the notch")
+            onClicked: root.nState.openSetting({
+                pageIdx: 2,
+                path: [11],
+                label: Tr.tr("Show notifications")
+            })
         }
 
         // Sources

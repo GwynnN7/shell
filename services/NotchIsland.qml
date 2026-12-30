@@ -100,7 +100,27 @@ Singleton {
     property string notifImage
     property string notifAppIcon
     property int notifUrgency
+    property var notifData
     property bool notifShown
+    property bool notifExpanded
+    property int notifHoverRefs
+
+    function activateNotif(): void {
+        const notif = root.notifData;
+        if (notif) {
+            if (notif.actions.length > 0) {
+                Notifs.invokeDefaultAction(notif);
+            } else {
+                const window = Notifs.sourceWindow(notif);
+                if (window)
+                    Hypr.focusWindow(window.address);
+            }
+        }
+        root.notifShown = false;
+        root.notifExpanded = false;
+        root.notifData = null;
+        notifTimer.stop();
+    }
 
     // Brings the island down to say a lock key changed. Ignored until the first keyboard state has
     // settled, so startup is not mistaken for a keypress.
@@ -130,6 +150,9 @@ Singleton {
     // notifications stay in the corner until an app is chosen. Matched the way silenced sources are, case-insensitively
     // against any part of the name, so "discord" covers vesktop, equibop and the rest.
     function wantsApp(appName: string): bool {
+        if (GlobalConfig.notch.allNotifs)
+            return true;
+
         const apps = GlobalConfig.notch.notifApps;
         if (!apps || apps.length === 0)
             return false;
@@ -161,8 +184,13 @@ Singleton {
         root.notifImage = notif.image;
         root.notifAppIcon = notif.appIcon;
         root.notifUrgency = notif.urgency;
+        root.notifData = notif;
         root.notifShown = true;
-        notifTimer.restart();
+        root.notifExpanded = GlobalConfig.notch.notifHoverExpand && root.notifHoverRefs > 0;
+        if (root.notifExpanded)
+            notifTimer.stop();
+        else
+            notifTimer.restart();
 
         // A lock key underneath would otherwise come back for whatever is left of its moment once
         // this one is over
@@ -182,9 +210,27 @@ Singleton {
         root.lockShown = false;
         root.privacyShown = false;
         root.notifShown = false;
+        root.notifExpanded = false;
+        root.notifData = null;
         lockTimer.stop();
         privacyTimer.stop();
         notifTimer.stop();
+    }
+
+    onNotifHoverRefsChanged: {
+        if (!root.notifShown)
+            return;
+        if (GlobalConfig.notch.notifHoverExpand && root.notifHoverRefs > 0) {
+            root.notifExpanded = true;
+            notifTimer.stop();
+        } else if (root.notifExpanded) {
+            // Dismiss from the notch once the user finishes reading on hover; it stays in the
+            // notification centre history
+            root.notifShown = false;
+            root.notifExpanded = false;
+            root.notifData = null;
+            notifTimer.stop();
+        }
     }
 
     // Nothing left to tuck away: the next one starts out on show again
@@ -297,6 +343,10 @@ Singleton {
         id: notifTimer
 
         interval: GlobalConfig.notch.notifDuration
-        onTriggered: root.notifShown = false
+        onTriggered: {
+            root.notifShown = false;
+            root.notifExpanded = false;
+            root.notifData = null;
+        }
     }
 }

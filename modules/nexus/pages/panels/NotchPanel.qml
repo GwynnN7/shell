@@ -195,6 +195,7 @@ PageBase {
         }
 
         ToggleRow {
+            last: !Config.notch.showNotifs
             text: Tr.tr("Show notifications")
             subtext: Tr.tr("Show notifications as they arrive in the notch")
             checked: Config.notch.showNotifs
@@ -202,16 +203,33 @@ PageBase {
         }
 
         ToggleRow {
-            last: true
+            visible: Config.notch.showNotifs
             text: Tr.tr("Replace popups")
             subtext: Tr.tr("Skip the corner popup for what the notch has shown; notifications still wait in the notification centre")
             checked: Config.notch.notifsTakeOver
-            enabled: Config.notch.showNotifs
             onToggled: GlobalConfig.notch.notifsTakeOver = checked
+        }
+
+        ToggleRow {
+            visible: Config.notch.showNotifs
+            text: Tr.tr("Expand on hover")
+            subtext: Tr.tr("Hover a notification in the notch to read it in full, click to open, and unhover to dismiss")
+            checked: Config.notch.notifHoverExpand
+            onToggled: GlobalConfig.notch.notifHoverExpand = checked
+        }
+
+        ToggleRow {
+            last: true
+            visible: Config.notch.showNotifs
+            text: Tr.tr("All notifications")
+            subtext: Tr.tr("Show notifications from every app in the notch")
+            checked: Config.notch.allNotifs
+            onToggled: GlobalConfig.notch.allNotifs = checked
         }
 
         // Which apps the island is for
         StyledText {
+            visible: Config.notch.showNotifs && !Config.notch.allNotifs
             Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.largeIncreased
             Layout.rightMargin: Tokens.padding.largeIncreased
@@ -237,6 +255,7 @@ PageBase {
                 readonly property var entry: root.appEntryFor(appRow.modelData)
 
                 Layout.fillWidth: true
+                visible: Config.notch.showNotifs && !Config.notch.allNotifs
                 first: appRow.index === 0
                 last: false
                 implicitHeight: appLayout.implicitHeight + Tokens.padding.medium * 2
@@ -281,6 +300,7 @@ PageBase {
 
         // Picked off the installed apps rather than typed
         DialogSelectButton {
+            visible: Config.notch.showNotifs && !Config.notch.allNotifs
             rootParent: root.flickable
             first: notifAppList.count === 0
             icon: "add"
@@ -297,6 +317,7 @@ PageBase {
         // under a different name than the one it is installed as
         ConnectedRect {
             last: true
+            visible: Config.notch.showNotifs && !Config.notch.allNotifs
 
             Layout.fillWidth: true
             implicitHeight: notifAppsRow.implicitHeight + Tokens.padding.medium * 2
@@ -335,6 +356,7 @@ PageBase {
 
         StepperRow {
             first: true
+            visible: Config.notch.showNotifs
             label: Tr.tr("Notification duration")
             // TRANSLATORS: ms is the millisecond unit, leave it untranslated
             subtext: Tr.tr("How long a notification stays in the notch (ms)")
@@ -346,6 +368,7 @@ PageBase {
         }
 
         ToggleRow {
+            first: !Config.notch.showNotifs
             last: true
             text: Tr.tr("Authentication prompt")
             subtext: Tr.tr("Ask for a password in a panel dropping out of the notch instead of a card in the middle of the screen")

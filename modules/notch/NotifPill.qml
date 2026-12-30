@@ -21,30 +21,36 @@ import qs.services
 RowLayout {
     id: root
 
+    readonly property bool expanded: NotchIsland.notifExpanded
+
     readonly property bool hasImage: NotchIsland.notifImage !== ""
     // An icon name no theme carries draws as a missing-image chequer, so it counts as no icon at
     // all and the bell below stands in (same rule as modules/notifications/Notification.qml)
     readonly property bool hasAppIcon: NotchIsland.notifAppIcon !== "" && (NotchIsland.notifAppIcon.includes("/") || Quickshell.hasThemeIcon(NotchIsland.notifAppIcon))
     readonly property bool critical: NotchIsland.notifUrgency === NotificationUrgency.Critical
     readonly property int avatarSize: Tokens.padding.extraLarge
-    // Wrapped lines would grow the pill down the screen, so both lines elide instead
-    readonly property int textWidth: Math.max(160, Config.notch.maxTitleWidth)
+    // Wrapped lines would grow the pill down the screen when collapsed, so both lines elide; on
+    // hover the pill widens and wraps to show the full message
+    readonly property int textWidth: Math.max(root.expanded ? 280 : 160, Config.notch.maxTitleWidth)
 
     readonly property color onAvatar: root.critical ? Colours.palette.onError : Colours.palette.onSecondaryContainer
     readonly property string titleText: NotchIsland.notifSummary || NotchIsland.notifAppName
     // The message itself for a chat app; the app's name stands in when the notification is a bare
     // summary, and nothing at all when the summary was already the app's name
     readonly property string subText: {
-        const body = NotchIsland.notifBody.replace(/\s*\n+\s*/g, " ").trim();
+        const body = root.expanded ? NotchIsland.notifBody.trim() : NotchIsland.notifBody.replace(/\s*\n+\s*/g, " ").trim();
         if (body !== "")
             return body;
         return NotchIsland.notifSummary === "" ? "" : NotchIsland.notifAppName;
     }
 
-    spacing: Tokens.spacing.medium
+    spacing: root.expanded ? Tokens.spacing.large : Tokens.spacing.medium
 
     StyledRect {
-        Layout.alignment: Qt.AlignVCenter
+        Layout.alignment: root.expanded ? Qt.AlignTop : Qt.AlignVCenter
+        Layout.leftMargin: root.expanded ? Tokens.padding.small : 0
+        Layout.topMargin: root.expanded ? Tokens.padding.small : 0
+        Layout.bottomMargin: root.expanded ? Tokens.padding.small : 0
 
         implicitWidth: root.avatarSize
         implicitHeight: root.avatarSize
@@ -118,8 +124,21 @@ RowLayout {
 
     ColumnLayout {
         Layout.alignment: Qt.AlignVCenter
+        Layout.rightMargin: root.expanded ? Tokens.padding.small : 0
+        Layout.topMargin: root.expanded ? Tokens.padding.small : 0
+        Layout.bottomMargin: root.expanded ? Tokens.padding.small : 0
 
-        spacing: 0
+        spacing: root.expanded ? Tokens.spacing.extraSmall : 0
+
+        StyledText {
+            Layout.maximumWidth: root.textWidth
+
+            visible: root.expanded && NotchIsland.notifSummary !== "" && NotchIsland.notifAppName !== ""
+            text: NotchIsland.notifAppName
+            color: Colours.palette.outline
+            font: Tokens.font.label.small
+            elide: Text.ElideRight
+        }
 
         StyledText {
             Layout.maximumWidth: root.textWidth
@@ -127,7 +146,8 @@ RowLayout {
             text: root.titleText
             color: Colours.palette.onSurface
             font: Tokens.font.label.large
-            elide: Text.ElideRight
+            wrapMode: root.expanded ? Text.Wrap : Text.NoWrap
+            elide: root.expanded ? Text.ElideNone : Text.ElideRight
         }
 
         StyledText {
@@ -137,6 +157,8 @@ RowLayout {
             text: root.subText
             color: Colours.palette.onSurfaceVariant
             font: Tokens.font.label.small
+            wrapMode: root.expanded ? Text.Wrap : Text.NoWrap
+            maximumLineCount: root.expanded ? 10 : 1
             elide: Text.ElideRight
         }
     }
