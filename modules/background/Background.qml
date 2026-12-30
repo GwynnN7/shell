@@ -423,7 +423,7 @@ Variants {
                     const dw = GlobalConfig.background.desktopWidgets;
                     if (dw.blur || dw.surfaceStyle === "blur" || dw.surfaceStyle === "frosted")
                         return true;
-                    return dw.entries.values.some(e => e.enabled && (e.style === "blur" || e.style === "frosted"));
+                    return dw.entries.values.some(e => e.enabled && (e.screen === "" || e.screen === win.modelData?.name) && (e.style === "blur" || e.style === "frosted"));
                 }
 
                 // Size the MultiEffect at 0.25x so its internal blur pyramid scales down too
@@ -659,6 +659,7 @@ Variants {
                     wallpaper: behindClock
                     blurredWallpaper: blurredBackdrop.item as Item
                     screenState: widgetsLoader.screenState
+                    screenName: win.modelData?.name ?? ""
                     deskClear: !insets.occupied
                     // The notch centres on the screen minus the bar insets (see modules/drawers/Panels.qml), while the
                     // widget grid covers the whole screen, so the editor's button needs the same shift to sit under it

@@ -138,6 +138,8 @@ class DesktopWidgetEntry : public settings::ObjectNode {
     // Whether col counts from the right edge (to the widget's right side) rather than the left, so a widget placed on
     // the right of one screen stays on the right of a wider one
     CONFIG_PROPERTY(bool, right, false)
+    // NOTE(fork): the only screen the widget is on, by name (such as "DP-1"); empty is every screen
+    CONFIG_PROPERTY(QString, screen, {})
     // This card's own surface, overriding background.desktopWidgets.surfaceStyle ("glass", "blur", "frosted",
     // "material"); empty follows the default
     CONFIG_PROPERTY(QString, style, {})

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
@@ -128,12 +129,37 @@ PageBase {
                 return item.enabled;
             }
 
+            function sizeFor(item: var): var {
+                return item.screen;
+            }
+
+            // NOTE(fork): the screens a widget can be on. One that is unplugged stays in the list for the
+            // widgets that are on it, and with a single screen there is nothing to pick
+            function sizeOptionsFor(item: var): var {
+                const names = Quickshell.screens.map(s => s.name);
+                if (item.screen !== "" && !names.includes(item.screen))
+                    names.push(item.screen);
+                else if (names.length < 2 && item.screen === "")
+                    return [];
+                return [
+                    {
+                        value: "",
+                        label: Tr.tr("All screens")
+                    },
+                    ...names.map(name => ({
+                                value: name,
+                                label: name
+                            }))
+                ];
+            }
+
             z: 1
             first: true
             values: root.widgetsConfig.entries.values
             onItemMoved: (from, to) => GlobalConfig.background.desktopWidgets.entries.move(from, to)
             onItemRemoved: index => GlobalConfig.background.desktopWidgets.entries.remove(index)
             onItemToggled: (index, checked) => GlobalConfig.background.desktopWidgets.entries.at(index).enabled = checked
+            onItemResized: (index, screen) => GlobalConfig.background.desktopWidgets.entries.at(index).screen = screen
         }
 
         NavRow {
