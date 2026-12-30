@@ -26,7 +26,9 @@ StyledRect {
     // NOTE(fork): with the pointer on the strip the marks give way to the workspace numbers, so
     // they read at a glance without the display type having to be changed for it
     property bool hovered: false
-    readonly property bool numbersShown: root.hovered && root.displayType === BarWorkspaceDisplay.Shapes
+    // The workspace a window dragged over the strip would go to, 0 for none
+    property int dropWs: 0
+    readonly property bool numbersShown: (root.hovered || root.dropWs > 0) && root.displayType === BarWorkspaceDisplay.Shapes
 
     readonly property var wsIds: {
         if (Config.bar.workspaces.showUnoccupied) {
@@ -48,6 +50,22 @@ StyledRect {
         return workspaces.slice(start, end).map(w => w.id);
     }
 
+    // The workspace nearest a point along the strip, so the gaps between them belong to one as well
+    function wsAt(x: real): int {
+        const inRow = row.mapFromItem(root, x, 0).x;
+        let nearest = Infinity;
+        let ws = 0;
+        for (const id of root.wsIds) {
+            const cell = cells.itemAt(root.wsIds.indexOf(id));
+            const away = cell ? Math.abs(cell.x + cell.width / 2 - inRow) - cell.width / 2 : Infinity;
+            if (away < nearest) {
+                nearest = away;
+                ws = id;
+            }
+        }
+        return ws;
+    }
+
     implicitWidth: row.implicitWidth + Tokens.padding.extraSmall * 2
     implicitHeight: Tokens.sizes.bar.innerWidth
 
@@ -59,6 +77,26 @@ StyledRect {
         onHoveredChanged: root.hovered = hovered
     }
 
+    // NOTE(fork): a window dragged over the strip lights the workspace it would go to, and goes there when
+    // it is let go (see Hypr.draggingWindow)
+    Connections {
+        function onWindowDragPosChanged(): void {
+            const pos = root.mapFromItem(null, Hypr.windowDragPos.x - root.screen.x, Hypr.windowDragPos.y - root.screen.y);
+            root.dropWs = root.visible && root.contains(pos) ? root.wsAt(pos.x) : 0;
+        }
+
+        function onWindowDropped(address: string, floating: bool): void {
+            Hypr.dropWindow(address, floating, root.dropWs);
+        }
+
+        function onDraggingWindowChanged(): void {
+            if (!Hypr.draggingWindow)
+                root.dropWs = 0;
+        }
+
+        target: Hypr
+    }
+
     RowLayout {
         id: row
 
@@ -66,6 +104,8 @@ StyledRect {
         spacing: Tokens.spacing.extraSmall
 
         Repeater {
+            id: cells
+
             model: ScriptModel {
                 values: root.wsIds
             }
@@ -90,6 +130,8 @@ StyledRect {
                 readonly property color fgColour: {
                     if (pilled)
                         return Colours.palette.onPrimary;
+                    if (root.dropWs === ws)
+                        return Colours.palette.onPrimaryContainer;
                     if (onOtherMonitor)
                         return Colours.palette.outlineVariant;
                     if (focused || occupied || Config.bar.workspaces.occupiedBg)
@@ -105,7 +147,7 @@ StyledRect {
                 StyledRect {
                     anchors.fill: parent
                     radius: Tokens.rounding.full
-                    color: cell.pilled ? Colours.palette.primary : Config.bar.workspaces.occupiedBg && cell.occupied ? Colours.layer(Colours.palette.surfaceContainerHighest, 2) : "transparent"
+                    color: cell.pilled ? Colours.palette.primary : root.dropWs === cell.ws ? Colours.palette.primaryContainer : Config.bar.workspaces.occupiedBg && cell.occupied ? Colours.layer(Colours.palette.surfaceContainerHighest, 2) : "transparent"
                 }
 
                 RowLayout {

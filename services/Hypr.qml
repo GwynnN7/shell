@@ -91,7 +91,17 @@ Singleton {
         return `eval pcall(hl.unbind, ${luaString(b.combo)}) hl.bind(${luaString(b.combo)}, ${action})`;
     }).join("\n")
 
+    // NOTE(fork): a window being dragged with Super held, so it can be let go over a workspace on the bar
+    // (Workspaces.qml, HWorkspaces.qml). Hyprland runs that drag itself: it says nothing of it, and no
+    // window or panel gets the pointer until it is over. So a bind of the shell's own on the same keys
+    // tells it one began and where it ended (see windowDragConf), and it asks for the pointer in between
+    property bool draggingWindow
+    // Where the pointer is during one, over all the screens
+    property point windowDragPos
+
     signal configReloaded
+    // One was let go, with the pointer still at windowDragPos
+    signal windowDropped(address: string, floating: bool)
 
     function dispatch(request: string): void {
         Hyprland.dispatch(request);
@@ -167,6 +177,18 @@ Singleton {
             return;
 
         dispatch(`hl.dsp.window.move({ workspace = ${ws}, follow = false, window = "address:0x${address}" })`);
+    }
+
+    // Where a window let go over a workspace on the bar goes. A floating one was left hanging off the
+    // screen by the bar, so it is put in the middle
+    function dropWindow(address: string, floating: bool, ws: int): void {
+        const current = toplevels.values.find(t => t.address === address)?.workspace;
+        if (ws <= 0 || !current || current.id === ws)
+            return;
+
+        moveWindowToWorkspace(address, ws);
+        if (floating)
+            dispatch(`hl.dsp.window.center({ window = "address:0x${address}" })`);
     }
 
     // Moves a window to a workspace, splitting it in on the given side (l/r/u/d) of whatever it
@@ -452,6 +474,29 @@ Singleton {
         return `eval hl.gesture({ fingers = ${fingers}, direction = "${direction}", action = function() hl.dispatch(hl.dsp.global("caelestia:${shortcut}")) end })`;
     }
 
+    // The binds that report a window drag. They go beside the drag's own bind rather than in its place, and
+    // take nothing from it or from a click. The one for the button coming up is made as it goes down: one
+    // there already would be held back by the longer combination, and it has to work with Super let go
+    // first. A press with no window under it, on the desktop or the bar, is not a drag.
+    // No ";" in here, as Hyprland splits a batch on them
+    function windowDragConf(): string {
+        const passive = "non_consuming = true, transparent = true";
+        return `eval if caelestia_drag then pcall(function() caelestia_drag:remove() end) end
+            caelestia_drag = hl.bind("SUPER + mouse:272", function()
+                if caelestia_drop then pcall(function() caelestia_drop:remove() end) end
+                local w, c = hl.get_active_window(), hl.get_cursor_pos()
+                if not w or not c or c.x < w.at.x or c.y < w.at.y or c.x > w.at.x + w.size.x or c.y > w.at.y + w.size.y then return end
+                local address, held = w.address, true
+                hl.dispatch(hl.dsp.event("caelestia:drag"))
+                caelestia_drop = hl.bind("mouse:272", function()
+                    if not held then return end
+                    held = false
+                    local d, p = hl.get_window("address:" .. address), hl.get_cursor_pos()
+                    hl.dispatch(hl.dsp.event(string.format("caelestia:drop,%s,%s,%d,%d", address, tostring(d and d.floating), math.floor(p.x), math.floor(p.y))))
+                end, { release = true, ignore_mods = true, ${passive} })
+            end, { ${passive} })`;
+    }
+
     function reloadDynamicConfs(): void {
         // hl.bind adds rather than replaces, and this runs on every reload, so unbind first
         // or each run stacks another copy of the same bind.
@@ -482,6 +527,7 @@ Singleton {
         // onPluginBindsChanged below). The old bind goes first, as above
         for (const id in pluginBinds)
             confs.push(`eval pcall(hl.unbind, "${pluginBinds[id]}") hl.bind("${pluginBinds[id]}", hl.dsp.global("caelestia:plugin-${id}"))`);
+        confs.push(windowDragConf());
         // Last, so a bind the user made wins over any of the above on the same keys
         if (customBinds)
             confs.push(...customBinds.split("\n"));
@@ -540,6 +586,16 @@ Singleton {
     Component.onCompleted: reloadDynamicConfs()
 
     Timer {
+        interval: 33
+        repeat: true
+        running: root.draggingWindow
+        onTriggered: extras.batchRequest(["j/cursorpos"], pos => {
+            if (root.draggingWindow && typeof pos === "object")
+                root.windowDragPos = Qt.point(pos.x, pos.y);
+        })
+    }
+
+    Timer {
         property int checks
 
         interval: 3000
@@ -574,7 +630,17 @@ Singleton {
             if (n.endsWith("v2"))
                 return;
 
-            if (n === "configreloaded") {
+            if (n === "custom") {
+                const drop = /^caelestia:drop,(?:0x)?([0-9a-f]+),(\w+),(-?\d+),(-?\d+)$/.exec(event.data);
+                if (event.data === "caelestia:drag") {
+                    root.draggingWindow = true;
+                } else if (drop) {
+                    root.windowDragPos = Qt.point(Number(drop[3]), Number(drop[4]));
+                    root.windowDropped(drop[1], drop[2] === "true");
+                    root.draggingWindow = false;
+                }
+            } else if (n === "configreloaded") {
+                root.draggingWindow = false;
                 root.configReloaded();
                 root.gesturesRegistered = false;
                 root.reloadDynamicConfs();

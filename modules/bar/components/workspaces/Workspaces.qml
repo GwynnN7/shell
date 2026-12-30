@@ -85,6 +85,20 @@ ClipRect {
         return index % shown;
     }
 
+    // The workspace at a point on the strip.
+    // NOTE(fork): in the gap between two workspaces there is no item under the pointer, and an empty
+    // hover put the pill back on the workspace already open, so moving between two others flashed it
+    // home. The gap goes to the nearer of its neighbours instead, looking a little further out each way
+    // until one is found
+    function wsAt(from: Item, x: real, y: real): string {
+        // The strip's coordinates, which the list itself is inset from
+        const local = workspaces.mapFromItem(from, x, y);
+        let item = workspaces.itemAt(local.x, local.y) as Workspace;
+        for (let d = 1; !item && d <= 24; d++)
+            item = (workspaces.itemAt(local.x, local.y - d) ?? workspaces.itemAt(local.x - d, local.y) ?? workspaces.itemAt(local.x, local.y + d) ?? workspaces.itemAt(local.x + d, local.y)) as Workspace;
+        return item?.ws ?? "";
+    }
+
     implicitWidth: Tokens.sizes.bar.innerWidth
     implicitHeight: workspaces.layoutHeight + workspaces.anchors.margins * 2
 
@@ -240,6 +254,8 @@ ClipRect {
         // over the window icons and would take their hover with it, so the preview popouts would
         // never open. A HoverHandler is passive - it watches without holding the pointer
         HoverHandler {
+            id: hover
+
             onHoveredChanged: {
                 root.stripHovered = hovered;
                 if (!hovered)
@@ -247,17 +263,9 @@ ClipRect {
             }
 
             onPointChanged: {
-                // The handler reads in the strip's coordinates, the list itself is inset from them
-                const local = workspaces.mapFromItem(strip, point.position.x, point.position.y);
-                let item = workspaces.itemAt(local.x, local.y) as Workspace;
-                // NOTE(fork): in the gap between two workspaces there is no item under the pointer,
-                // and an empty hover put the pill back on the workspace already open, so moving
-                // between two others flashed it home. The gap goes to the nearer of its neighbours
-                // instead, looking a little further out each way until one is found
-                for (let d = 1; !item && d <= 24; d++)
-                    item = (workspaces.itemAt(local.x, local.y - d) ?? workspaces.itemAt(local.x - d, local.y) ?? workspaces.itemAt(local.x, local.y + d) ?? workspaces.itemAt(local.x + d, local.y)) as Workspace;
-                if (item)
-                    root.hoveredWs = item.ws;
+                const ws = root.wsAt(strip, point.position.x, point.position.y);
+                if (ws)
+                    root.hoveredWs = ws;
             }
         }
     }
@@ -298,6 +306,31 @@ ClipRect {
                 type: Anim.DefaultEffects
             }
         }
+    }
+
+    // NOTE(fork): a window dragged over the strip lights the workspace it would go to, the way the
+    // pointer on its own does, and goes there when it is let go (see Hypr.draggingWindow)
+    Connections {
+        function onWindowDragPosChanged(): void {
+            const pos = root.mapFromItem(null, Hypr.windowDragPos.x - root.screen.x, Hypr.windowDragPos.y - root.screen.y);
+            const over = !root.onSpecial && !root.fullscreen && root.contains(pos);
+            root.stripHovered = over;
+            root.hoveredWs = over ? root.wsAt(root, pos.x, pos.y) : "";
+        }
+
+        function onWindowDropped(address: string, floating: bool): void {
+            if (root.hoveredWs)
+                Hypr.dropWindow(address, floating, Number(root.hoveredWs));
+        }
+
+        function onDraggingWindowChanged(): void {
+            if (!Hypr.draggingWindow && !hover.hovered) {
+                root.stripHovered = false;
+                root.hoveredWs = "";
+            }
+        }
+
+        target: Hypr
     }
 
     Behavior on blur {
