@@ -30,6 +30,7 @@ Singleton {
     // Hyprland has already forgotten a window by the time its closewindow event gets here, so its Lua
     // side is asked to send along where the window was. A dialog closes like any other window and nothing
     // says it is one, so a floating window with a bigger one of the same process behind it is taken for one.
+    // A title can have tabs and line breaks of its own, which would be taken for the ends of these.
     // No ";" in here, see Hypr.reloadDynamicConfs
     readonly property string hook: `
         if caelestia_closed_windows then caelestia_closed_windows:remove() end
@@ -39,9 +40,10 @@ Singleton {
                     if o.pid == w.pid and o.address ~= w.address and o.size.x > w.size.x and o.size.y > w.size.y then return end
                 end
             end
+            local function clean(s) return (string.gsub(s or "", "%c", " ")) end
             hl.dispatch(hl.dsp.event(table.concat({
                 "caelestia-closed", w.floating and "1" or "0", w.at.x, w.at.y, w.size.x, w.size.y,
-                w.workspace and w.workspace.addressable_name or "", w.initial_class, w.initial_title, w.title
+                clean(w.workspace and w.workspace.addressable_name), clean(w.initial_class), clean(w.initial_title), clean(w.title)
             }, "\\t")))
         end)`.replace(/\s*\n\s*/g, " ").trim()
 
@@ -93,7 +95,7 @@ Singleton {
         // Toasts take markup in their message, and a title can be anything a web page likes
         const title = closed.title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         // TRANSLATORS: %1 = an app's name
-        const toast = Toaster.toast(Tr.tr("%1 was closed").arg(closed.name), title, "history", Toast.Info, 5000, Tr.trCtx("Undo", "button"));
+        const toast = Toaster.toast(Tr.tr("%1 was closed").arg(closed.name), title, "history", Toast.Info, 3000, Tr.trCtx("Undo", "button"));
         toast.activated.connect(() => root.reopen(closed));
         toast.closedChanged.connect(() => delete root.toasts[closed.id]);
         root.toasts[closed.id] = toast;
@@ -118,8 +120,9 @@ Singleton {
             }
         ];
 
-        // Gone to first, so the window opens there on its own and is there to be seen
-        if (closed.workspace)
+        // Gone to first, so the window opens there on its own and is there to be seen. Not when it is in view
+        // already: with binds:workspace_back_and_forth that would leave it for the one before
+        if (closed.workspace && (Hypr.focusedSpecialWorkspace || closed.workspace.replace(/^name:/, "") !== Hypr.currentWsName))
             Hypr.focusWorkspace(closed.workspace);
         Apps.launch(closed.entry);
     }
