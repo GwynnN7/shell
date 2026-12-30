@@ -2983,7 +2983,8 @@ QtObject {
             path: [],
             title: Tr.tr("Input"),
             section: Tr.tr("Mouse"),
-            label: Tr.tr("Sensitivity")
+            label: Tr.tr("Mouse sensitivity"),
+            keywords: "mouse pointer cursor speed"
         },
         {
             page: "input",
@@ -3000,6 +3001,14 @@ QtObject {
             title: Tr.tr("Input"),
             section: Tr.tr("Mouse"),
             label: Tr.tr("Scroll sensitivity")
+        },
+        {
+            page: "input",
+            path: [],
+            title: Tr.tr("Input"),
+            section: Tr.tr("Touchpad"),
+            label: Tr.tr("Touchpad sensitivity"),
+            keywords: "trackpad touchpad pointer cursor speed"
         },
         {
             page: "input",

@@ -35,6 +35,9 @@ PageBase {
 
     title: Tr.tr("Input")
 
+    // One may have been plugged in since
+    Component.onCompleted: InputSettings.findTouchpads()
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -85,13 +88,14 @@ PageBase {
         SliderRow {
             first: true
             icon: "mouse"
-            label: Tr.tr("Sensitivity")
+            // SEARCH: mouse pointer cursor speed
+            label: Tr.tr("Mouse sensitivity")
             valueLabel: root.signed(InputSettings.sensitivity)
             value: InputSettings.sensitivity
             from: -1
             to: 1
             stepSize: 0.05
-            onMoved: v => InputSettings.set(InputSettings.sensitivityKey, Math.round(v * 100) / 100)
+            onMoved: v => InputSettings.setSensitivity(InputSettings.sensitivityKey, Math.round(v * 100) / 100)
         }
 
         ToggleRow {
@@ -120,7 +124,23 @@ PageBase {
         }
 
         SliderRow {
+            id: touchpadSensitivity
+
+            visible: InputSettings.knownTouchpads.length > 0
             first: true
+            icon: "touchpad_mouse"
+            // SEARCH: trackpad touchpad pointer cursor speed
+            label: Tr.tr("Touchpad sensitivity")
+            valueLabel: root.signed(InputSettings.touchpadSensitivity)
+            value: InputSettings.touchpadSensitivity
+            from: -1
+            to: 1
+            stepSize: 0.05
+            onMoved: v => InputSettings.setSensitivity(InputSettings.touchpadSensitivityKey, Math.round(v * 100) / 100)
+        }
+
+        SliderRow {
+            first: !touchpadSensitivity.visible
             icon: "touch_app"
             label: Tr.tr("Scroll sensitivity")
             valueLabel: root.factor(InputSettings.touchpadScrollFactor)

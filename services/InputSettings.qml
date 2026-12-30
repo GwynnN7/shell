@@ -19,6 +19,9 @@ Singleton {
     readonly property string accelProfileKey: "input:accel_profile"
     readonly property string forceNoAccelKey: "input:force_no_accel"
     readonly property string scrollFactorKey: "input:scroll_factor"
+    // Not an option of Hyprland's: it only has the one sensitivity, for every pointer, and a device
+    // can be given its own. This is that, for each touchpad there is (see deviceLines)
+    readonly property string touchpadSensitivityKey: "touchpad:sensitivity"
     readonly property string touchpadScrollFactorKey: "input:touchpad:scroll_factor"
     readonly property string naturalScrollKey: "input:touchpad:natural_scroll"
     readonly property string kbLayoutKey: "input:kb_layout"
@@ -40,8 +43,15 @@ Singleton {
     // would delete every setting made before the last restart - which is what stopped these
     // surviving a reboot.
     property var fileOverrides: ({})
+    // The touchpads connected now, and the ones the block already names, which are kept so one that
+    // is unplugged still has its sensitivity when it is back. All by the names Hyprland has for them
+    property list<string> touchpads: []
+    property list<string> fileTouchpads: []
+    readonly property list<string> knownTouchpads: [...new Set([...root.fileTouchpads, ...root.touchpads])].sort()
 
     readonly property real sensitivity: root.current(root.sensitivityKey, 0)
+    // The mouse's until it is given one of its own, which is what Hyprland does as well
+    readonly property real touchpadSensitivity: root.current(root.touchpadSensitivityKey, root.sensitivity)
     readonly property string accelProfile: root.current(root.accelProfileKey, "")
     readonly property real scrollFactor: root.current(root.scrollFactorKey, 1)
     readonly property real touchpadScrollFactor: root.current(root.touchpadScrollFactorKey, 1)
@@ -71,17 +81,55 @@ Singleton {
         commitTimer.restart();
     }
 
-    // Acceleration is two Hyprland options: the profile, and the flag that switches acceleration
-    // off outright. A config that pins force_no_accel - the dots' own user config does - would
-    // otherwise ignore whatever the profile says, so both move with the switch.
+    // The flat profile is what switches acceleration off. force_no_accel does too, but by taking the
+    // pointer's movement from before the sensitivity is worked in, so neither slider did anything with
+    // it on. It is written as off rather than left alone, for a config that pins it
     function setAccel(enabled: bool): void {
         root.set(root.accelProfileKey, enabled ? "adaptive" : "flat");
-        root.set(root.forceNoAccelKey, !enabled);
+        root.set(root.forceNoAccelKey, false);
+    }
+
+    // This page used to turn force_no_accel on with acceleration off, so it goes the first time a
+    // sensitivity is moved. The flat profile written beside it keeps acceleration off
+    function setSensitivity(key: string, value: real): void {
+        if (root.current(root.forceNoAccelKey, false))
+            root.set(root.forceNoAccelKey, false);
+        root.set(key, value);
+    }
+
+    function findTouchpads(): void {
+        if (!touchpadFinder.running)
+            touchpadFinder.running = true;
+    }
+
+    // One that wasn't there when the sensitivity was set gets it as well
+    function coverTouchpads(): void {
+        const value = root.merged()[root.touchpadSensitivityKey];
+        if (root.loaded && value !== undefined && root.touchpads.some(name => !root.fileTouchpads.includes(name)))
+            root.set(root.touchpadSensitivityKey, value);
+    }
+
+    // The settings that are options of Hyprland's, without the touchpads' own
+    function options(overrides: var): var {
+        const next = Object.assign({}, overrides);
+        delete next[root.touchpadSensitivityKey];
+        return next;
+    }
+
+    // One line for each touchpad, with the sensitivity they share
+    function deviceLines(): list<string> {
+        const value = root.merged()[root.touchpadSensitivityKey];
+        return value === undefined ? [] : root.knownTouchpads.map(name => `hl.device({ name = ${root.luaValue(name)}, sensitivity = ${root.luaValue(value)} })`);
     }
 
     function apply(): void {
-        if (Object.keys(root.overrides).length > 0)
-            Hypr.extras.applyOptions(root.overrides);
+        const options = root.options(root.overrides);
+        if (Object.keys(options).length > 0)
+            Hypr.extras.applyOptions(options);
+        if (root.overrides[root.touchpadSensitivityKey] !== undefined) {
+            for (const line of root.deviceLines())
+                Hypr.extras.message(`eval ${line}`);
+        }
     }
 
     function commit(): void {
@@ -155,8 +203,14 @@ Singleton {
 
         const parsed = {};
         const path = [];
+        const device = /^hl\.device\(\{ name = "(.*)", sensitivity = (\S+) \}\)$/;
         for (const raw of text.slice(start + root.blockStart.length, end).split("\n")) {
             const line = raw.trim();
+            const touchpad = device.exec(line);
+            if (touchpad) {
+                parsed[root.touchpadSensitivityKey] = root.parseLuaValue(touchpad[2]);
+                continue;
+            }
             if (line === "" || line.startsWith("--") || line.startsWith("hl.config") || line === "})")
                 continue;
             if (line === "}," || line === "}") {
@@ -177,13 +231,30 @@ Singleton {
         return parsed;
     }
 
+    // The touchpads the block names, in the lines deviceLines() wrote
+    function parseTouchpads(text: string): var {
+        const start = text.indexOf(root.blockStart);
+        const end = text.indexOf(root.blockEnd, start);
+        const names = [];
+        if (start === -1 || end === -1)
+            return names;
+        for (const line of text.slice(start, end).split("\n")) {
+            const touchpad = /^hl\.device\(\{ name = (".+"), sensitivity = /.exec(line.trim());
+            if (touchpad)
+                names.push(root.parseLuaValue(touchpad[1]));
+        }
+        return names;
+    }
+
     // What the block already held, with this session's changes on top
     function merged(): var {
         return Object.assign({}, root.fileOverrides, root.overrides);
     }
 
     function block(): string {
-        return `${root.blockStart}\nhl.config({\n${root.luaTable(root.nest(root.merged()), "    ")}\n})\n${root.blockEnd}\n`;
+        const options = root.options(root.merged());
+        const config = Object.keys(options).length > 0 ? [`hl.config({\n${root.luaTable(root.nest(options), "    ")}\n})`] : [];
+        return [root.blockStart, ...config, ...root.deviceLines(), root.blockEnd, ""].join("\n");
     }
 
     // Appended to the end of the file, so it is read after whatever the user wrote there and wins
@@ -214,6 +285,31 @@ Singleton {
             root.fileOverrides = Object.assign({}, props.overrides);
     }
 
+    // Hyprland doesn't say which of its pointers are touchpads, so that comes from udev. The names are
+    // then matched to Hyprland's own, which are in lower case with dashes for spaces, and a number on
+    // the end when another device has the same one
+    Process {
+        id: touchpadFinder
+
+        running: true
+        command: ["sh", "-c", `for d in /sys/class/input/event*; do grep -qs '^E:ID_INPUT_TOUCHPAD=1' "/run/udev/data/c$(cat "$d/dev")" && cat "$d/device/name"; done; echo; hyprctl -j devices`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const split = text.indexOf("\n{");
+                if (split === -1)
+                    return;
+                const names = text.slice(0, split).split("\n").filter(n => n).map(n => n.toLowerCase().replace(/[ ,]/g, "-"));
+                try {
+                    const mice = JSON.parse(text.slice(split)).mice.map(m => m.name);
+                    root.touchpads = mice.filter(m => names.some(n => m === n || (m.startsWith(`${n}-`) && /^\d+$/.test(m.slice(n.length + 1)))));
+                    root.coverTouchpads();
+                } catch (e) {
+                    console.warn("Could not read Hyprland's devices:", e);
+                }
+            }
+        }
+    }
+
     Timer {
         id: commitTimer
 
@@ -241,7 +337,9 @@ Singleton {
         onLoaded: {
             root.savedText = text();
             root.fileOverrides = root.parseBlock(root.savedText);
+            root.fileTouchpads = root.parseTouchpads(root.savedText);
             root.loaded = true;
+            root.coverTouchpads();
             // Anything changed before this could be written down lands in the config now
             root.write();
         }
@@ -251,6 +349,7 @@ Singleton {
             if (err === FileViewError.FileNotFound) {
                 root.savedText = "";
                 root.fileOverrides = ({});
+                root.fileTouchpads = [];
                 root.loaded = true;
                 root.write();
             }
