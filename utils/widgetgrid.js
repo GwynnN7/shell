@@ -57,8 +57,9 @@ function heightOf(id) {
 // when `right` is set, so the result is in the screen's own columns whatever its width. Widgets that have been placed keep
 // their cell (kept on screen). Any other widget, and any placed one whose cell another has taken since (say it was
 // turned off, something moved in, and it was turned back on), flows into the first free space in `columns` columns
-// from the `position` corner, so no two widgets ever overlap.
-function place(entries, gridCols, gridRows, columns, position, heights, widths) {
+// from the `position` corner, so no two widgets ever overlap. One with `shown[i]` false is on another screen, and is
+// laid out as if it were off.
+function place(entries, gridCols, gridRows, columns, position, heights, widths, shown) {
     const out = entries.map((e, i) => {
         const placed = e.col >= 0 && e.row >= 0;
         // The card's variant decides how many cells it takes; the widget itself is the fallback
@@ -70,7 +71,7 @@ function place(entries, gridCols, gridRows, columns, position, heights, widths) 
             type: e.type ?? "",
             // Where this placement's entry sits in the entry list, which is how cards and drags are keyed
             index: i,
-            enabled: e.enabled,
+            enabled: e.enabled && (shown?.[i] ?? true),
             placed: placed,
             w: w,
             h: h,

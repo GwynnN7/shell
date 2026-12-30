@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import "../../utils/widgetgrid.js" as WidgetGrid
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
@@ -20,6 +21,8 @@ Item {
     property Item blurredWallpaper: null
     // The screen's own state, which carries whether the layout is being rearranged
     property var screenState
+    // NOTE(fork): the screen this is on, for the widgets that are only on one
+    property string screenName
     // How far the bar band's centre sits from the screen's own, so anything that should line up with the notch
     // (which centres on the band, not the screen) can be shifted by it
     property real notchOffset: 0
@@ -90,14 +93,14 @@ Item {
             return root.frozenPlacements;
         const entries = widgetConfig.entries.values;
         for (const e of entries)
-            void [e.enabled, e.col, e.row, e.right, e.type, e.w, e.h];
+            void [e.enabled, e.col, e.row, e.right, e.type, e.w, e.h, e.screen];
         // The variant decides how many squares the card takes. The heights go in alongside the entries rather than
         // into copies of them: entries.values hands out the config nodes themselves, and copying those into plain
         // objects loses every property the layout needs
         // NOTE(fork): a card resized by hand takes its own size instead (see resizeCorner)
         const heights = entries.map(e => WidgetCatalog.entryHeight(e.id, e.type, e.h));
         const widths = entries.map(e => WidgetCatalog.entryWidth(e.id, e.type, e.w));
-        const out = WidgetGrid.place(entries, gridCols, gridRows, widgetConfig.columns, widgetConfig.position, heights, widths);
+        const out = WidgetGrid.place(entries, gridCols, gridRows, widgetConfig.columns, widgetConfig.position, heights, widths, entries.map(e => e.screen === "" || e.screen === root.screenName));
         // A resized card is held to exactly its size, rather than growing to whatever its content asks
         out.forEach((p, i) => p.sized = entries[i].w > 0 || entries[i].h > 0);
         return out;
@@ -897,6 +900,19 @@ Item {
                     ink: Colours.palette.onTertiaryContainer
                     visible: handle.modelData.w >= 3
                     onActivated: root.cycleSurfaceStyle(handle.modelData.index)
+                }
+
+                // NOTE(fork): pins the card to this screen, lit while it is, or leaves it on every one. The settings can
+                // put it on any of them, and are the way to for a card too narrow for a fourth button
+                HandleButton {
+                    readonly property var entry: root.widgetConfig.entries.at(handle.modelData.index)
+                    readonly property bool own: (entry?.screen ?? "") !== ""
+
+                    icon: "keep"
+                    fill: own ? Colours.palette.primary : Colours.palette.primaryContainer
+                    ink: own ? Colours.palette.onPrimary : Colours.palette.onPrimaryContainer
+                    visible: handle.modelData.w >= 4 && (own || Quickshell.screens.length > 1)
+                    onActivated: entry.screen = own ? "" : root.screenName
                 }
             }
         }

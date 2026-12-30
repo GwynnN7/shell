@@ -712,6 +712,7 @@ Item {
                         col: e.col,
                         row: e.row,
                         right: e.right,
+                        screen: e.screen,
                         w: e.w,
                         h: e.h
                     }));
@@ -760,7 +761,7 @@ Item {
                     return;
                 }
                 const node = list.at(i);
-                for (const key of ["id", "type", "enabled", "col", "row", "right", "w", "h"])
+                for (const key of ["id", "type", "enabled", "col", "row", "right", "screen", "w", "h"])
                     if (e[key] !== undefined && node[key] !== e[key])
                         node[key] = e[key];
             });
