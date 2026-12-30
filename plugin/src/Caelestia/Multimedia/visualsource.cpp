@@ -519,10 +519,10 @@ void VisualSource::unload() {
 
     emit playerActiveChanged();
 
-    if (!m_videoOutput) {
-        setVideoReady(false);
+    // The next load has to report its first frame again, to take the preview down
+    setVideoReady(false);
+    if (!m_videoOutput)
         scheduleReleaseResources();
-    }
 }
 
 void VisualSource::scheduleReleaseResources() {
