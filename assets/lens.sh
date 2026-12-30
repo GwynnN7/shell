@@ -1,44 +1,60 @@
 #!/usr/bin/env bash
 
 # NOTE(fork): Google Lens for a screen region. The capture goes straight to Google's own image
-# upload, which answers with a Lens session link, so no third-party image host is involved. The old
-# uguu.se host stopped resolving, which is what made it say the upload failed; catbox and the other
-# hosts were tried too, but Lens would not open an image from them (uploadbyurl answers 404).
+# upload, so no third-party image host is involved. It is the browser that uploads it, from a page
+# made here that sends itself off: Google only shows a picture to whoever uploaded it, so a link
+# from an upload made with curl opens on results with no picture and nothing found.
 #
-# The consent cookie skips the consent page Google otherwise answers with for this upload.
+# lens.google.com/v3/upload is the address to use. The older www.google.com/searchbyimage/upload
+# answers a browser with the cookie consent page, whatever has been agreed to before.
 #
 # The first argument is the capture of the region, which the shell picks with its own region
 # picker (see modules/areapicker/AreaPicker.qml). Any further arguments are the browser command to
-# open the result in (Nexus → Apps → Web browser); with none, the desktop's default browser opens it
-# through xdg-open.
+# open the result in (Nexus → Apps → Web browser); with none, the desktop's default browser is used.
 
 image=$1
 shift
 [ -f "$image" ] || exit 0
 
-lens_url=$(curl \
-    --silent --show-error --fail \
-    --max-time 30 \
-    --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36" \
-    --cookie "SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiA_LyaBg" \
-    --output /dev/null \
-    --write-out '%{redirect_url}' \
-    --form "encoded_image=@$image" \
-    --form "image_content=" \
-    "https://www.google.com/searchbyimage/upload?hl=en&gl=us" 2>/dev/null)
+# Google goes by where the computer is otherwise, unless signed in
+lang=${LC_ALL:-${LC_MESSAGES:-$LANG}}
+lang=${lang%%[_.@]*}
+[[ $lang =~ ^[a-z]{2,3}$ ]] || lang=en
 
-case "$lens_url" in
-    *consent.google.com*) lens_url="" ;;
-esac
+# Only readable by the user, as the capture is in it
+page=$(mktemp --suffix=.html "${XDG_RUNTIME_DIR:-/tmp}/caelestia-lens-XXXXXX") || exit 1
 
-if [ -z "$lens_url" ]; then
-    notify-send -a caelestia-shell -u low "Google Lens" "Image upload failed"
-    exit 1
-fi
+{
+    cat <<EOF
+<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Google Lens</title>
+<style>body { background: #1f1f23 }</style>
+<form method="post" enctype="multipart/form-data" action="https://lens.google.com/v3/upload?hl=$lang"><input type="file" name="encoded_image" hidden></form>
+<script>
+const data = Uint8Array.from(atob(\`
+EOF
+    base64 -- "$image"
+    cat <<'EOF'
+`), c => c.charCodeAt(0));
+const files = new DataTransfer();
+files.items.add(new File([data], "region.png", { type: "image/png" }));
+document.querySelector("input").files = files.files;
+document.forms[0].submit();
+</script>
+EOF
+} >"$page"
 
 if [ $# -gt 0 ]; then
-    setsid -f "$@" "$lens_url" >/dev/null 2>&1
+    setsid -f "$@" "$page" >/dev/null 2>&1
 else
-    xdg-open "$lens_url" >/dev/null 2>&1
+    # By its desktop file: xdg-open would go by what opens HTML files, which can be a text editor
+    browser=$(xdg-settings get default-web-browser 2>/dev/null)
+    { [ -n "$browser" ] && gtk-launch "$browser" "$page" >/dev/null 2>&1; } || xdg-open "$page" >/dev/null 2>&1
 fi
 notify-send -a caelestia-shell "Google Lens" "Analysis opened in your browser"
+
+# Long enough for a browser that still has to start
+sleep 60
+rm -f -- "$page"
