@@ -43,6 +43,8 @@ StyledListView {
             return clipItem;
         case "browser":
             return browserItem;
+        case "reopen":
+            return closedWindowItem;
         default:
             return appItem;
         }
@@ -101,6 +103,9 @@ StyledListView {
             if (text === `${prefix}b` || text.startsWith(`${prefix}b `))
                 return "browser";
 
+            if (text === `${prefix}reopen` || text.startsWith(`${prefix}reopen `))
+                return "reopen";
+
             return "actions";
         }
 
@@ -119,6 +124,8 @@ StyledListView {
             return SSH.search(text);
         case "browser":
             return [0];
+        case "reopen":
+            return ClosedWindows.search(text.slice(`${GlobalConfig.launcher.actionPrefix}reopen`.length));
         case "clip": {
             if (screenState.launcherClipboardMode) {
                 Clipboard.search = text;
@@ -193,6 +200,9 @@ StyledListView {
         },
         State {
             name: "browser"
+        },
+        State {
+            name: "reopen"
         }
     ]
 
@@ -359,6 +369,14 @@ StyledListView {
         id: browserItem
 
         BrowserItem {
+            list: root
+        }
+    }
+
+    Component {
+        id: closedWindowItem
+
+        ClosedWindowItem {
             list: root
         }
     }

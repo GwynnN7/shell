@@ -33,6 +33,8 @@ class UtilitiesToasts : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, kbLayoutChanged, true)
     CONFIG_GLOBAL_PROPERTY(bool, kbLimit, true)
     CONFIG_GLOBAL_PROPERTY(bool, vpnChanged, true)
+    // With a button to open the window again
+    CONFIG_GLOBAL_PROPERTY(bool, windowClosed, false)
     CONFIG_GLOBAL_PROPERTY(bool, repoUpdateAvailable, false)
 };
 

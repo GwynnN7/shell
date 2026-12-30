@@ -57,6 +57,8 @@ ShellRoot {
         ChargeLimit;
         // NOTE(fork): starts the installed plugins' services, whether or not they draw anything
         Plugins;
+        // NOTE(fork): remembers the windows closed from here on, to open them again
+        ClosedWindows;
         // NOTE(fork): plays the start sound and keeps the indicators' clock going for a recording
         // started from a keybind as well, before anything showing it has asked for it
         Recording;

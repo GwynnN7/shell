@@ -62,6 +62,8 @@ class LauncherConfig : public settings::ObjectNode {
     // Hours before an unpinned entry is pruned, 0 keeps every entry
     CONFIG_GLOBAL_PROPERTY(int, clipboardExpireHours, 24)
     CONFIG_GLOBAL_PROPERTY(int, clipboardMaxBytes, 524288)
+    // How many closed windows are remembered to open again (">reopen " or shortcut), 0 for none
+    CONFIG_GLOBAL_PROPERTY(int, maxClosedWindows, 10)
     CONFIG_GLOBAL_PROPERTY(QString, aiProvider, u"gemini"_s)
     CONFIG_GLOBAL_PROPERTY(QString, aiApiKey, u""_s)
     CONFIG_GLOBAL_PROPERTY(QString, aiBaseUrl, u""_s)
@@ -109,6 +111,12 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"icon"_s, u"terminal"_s },
                 { u"description"_s, mark(u"Connect to a configured SSH host"_s) },
                 { u"command"_s, QStringList{ u"autocomplete"_s, u"ssh"_s } },
+            }),
+            vmap({
+                { u"name"_s, markCtx(u"Reopen window"_s, u"launcher action"_s) },
+                { u"icon"_s, u"history"_s },
+                { u"description"_s, mark(u"Open a window you closed again, where it was"_s) },
+                { u"command"_s, QStringList{ u"autocomplete"_s, u"reopen"_s } },
             }),
             vmap({
                 { u"name"_s, markCtx(u"GPU mode"_s, u"launcher action"_s) },

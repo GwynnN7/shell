@@ -86,6 +86,7 @@ Singleton {
             action(toggles, "cycleKeepAwake", Tr.tr("Keep awake")),
             action(toggles, "floatingWorkspace", Tr.tr("Floating workspace"), "kbFloatingWs"),
             action(toggles, "floatingAll", Tr.tr("Floating everywhere")),
+            action(toggles, "reopenWindow", Tr.tr("Reopen closed window")),
             action(toggles, "toggleLiveWallpaper", Tr.tr("Live wallpaper")),
             action(toggles, "toggleDnd", Tr.tr("Do not disturb"), "kbDoNotDisturb"),
             action(toggles, "toggleNightLight", Tr.tr("Night light")),
