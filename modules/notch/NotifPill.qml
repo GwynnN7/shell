@@ -162,11 +162,4 @@ RowLayout {
             elide: Text.ElideRight
         }
     }
-
-    MouseArea {
-        anchors.fill: parent
-        enabled: root.expanded
-        cursorShape: Qt.PointingHandCursor
-        onClicked: NotchIsland.activateNotif()
-    }
 }

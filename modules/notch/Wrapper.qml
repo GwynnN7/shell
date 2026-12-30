@@ -507,6 +507,14 @@ Item {
     // Kept off the bubbles, which stand outside the notch's own rect
     HoverHandler {
         id: pillHover
+
+        cursorShape: root.notifHovered ? Qt.PointingHandCursor : undefined
+    }
+
+    // On the whole pill rather than in NotifPill, so its padding opens the notification too
+    TapHandler {
+        enabled: root.notifHovered
+        onTapped: NotchIsland.activateNotif()
     }
 
     Behavior on implicitHeight {
