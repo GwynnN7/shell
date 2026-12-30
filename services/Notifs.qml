@@ -48,13 +48,25 @@ Singleton {
     // NOTE(fork): what a notification source rule says to do with this app, from the notification
     // sources page in settings. The first rule whose source is a case-insensitive substring of the
     // app name wins, and anything unmatched is allowed.
-    function sourceAction(appName: string): int {
+    function sourceRule(appName: string): var {
         const name = appName.toLowerCase();
         if (!name)
-            return NotifSourceAction.Allow;
+            return null;
 
-        const rule = GlobalConfig.notifs.sourceRules.values.find(r => r.match && name.includes(r.match.toLowerCase()));
+        return GlobalConfig.notifs.sourceRules.values.find(r => r.match && name.includes(r.match.toLowerCase())) ?? null;
+    }
+
+    function sourceAction(appName: string): int {
+        const rule = root.sourceRule(appName);
         return rule ? rule.action : NotifSourceAction.Allow;
+    }
+
+    // NOTE(fork): apps that play their own sound may set the standard suppress-sound hint, or the
+    // user can mute a source's notification sound in Settings › Services › Notifications › Sources
+    function isSoundMuted(notif: NotifData): bool {
+        if (notif.hints["suppress-sound"])
+            return true;
+        return root.sourceRule(notif.appName)?.muteSound ?? false;
     }
 
     // NOTE(fork): silenced sources never pop up, so ask this rather than shouldShowPopup() wherever a
@@ -155,7 +167,12 @@ Singleton {
         onMessageReplaced: notif => store.renotify(notif, root.canPopup(notif.appName))
         // With fullscreen popups turned off, a fullscreen window anywhere keeps the island quiet too,
         // as it did before popups were decided per monitor
-        onNotified: (notif, popup) => root.notified(notif, popup && !(GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && root.hasFullscreen()))
+        onNotified: (notif, popup) => {
+            const shouldPopup = popup && !(GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && root.hasFullscreen());
+            if (shouldPopup && !root.isSoundMuted(notif))
+                SoundEffects.play("notification");
+            root.notified(notif, shouldPopup);
+        }
     }
 
     NotificationServer {

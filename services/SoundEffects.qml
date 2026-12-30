@@ -17,11 +17,13 @@ Singleton {
             screenUnlock: "/usr/share/sounds/freedesktop/stereo/complete.oga",
             lowBattery: "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga",
             screenRecord: "/usr/share/sounds/freedesktop/stereo/screen-capture.oga",
-            timerEnd: "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
+            timerEnd: "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga",
+            notification: "/usr/share/sounds/freedesktop/stereo/message.oga"
         })
 
-    // Status alerts use the notification volume; direct interaction feedback uses the SFX one
-    readonly property var notificationEvents: ["lowBattery", "chargingStarted"]
+    // Desktop notifications use the notification volume independently of the SFX master toggle;
+    // system sound effects use the SFX volume and master toggle
+    readonly property var notificationEvents: ["notification"]
 
     function enabledFor(event: string): bool {
         // The config node lives in the C++ plugin, so it is absent when the loaded plugin
@@ -29,7 +31,11 @@ Singleton {
         // must never be able to break the flow that triggered it, so a missing node just
         // reads as disabled rather than throwing on the next line.
         const cfg = GlobalConfig.services?.soundEffects;
-        if (!cfg || !cfg.enabled)
+        if (!cfg)
+            return false;
+        if (root.notificationEvents.includes(event))
+            return cfg[event] ?? true;
+        if (!cfg.enabled)
             return false;
         return cfg[event] ?? true;
     }

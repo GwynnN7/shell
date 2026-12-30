@@ -148,6 +148,28 @@ PageBase {
             onClicked: root.nState.openSubPage(1)
         }
 
+        // Notifications
+        SectionHeader {
+            text: Tr.tr("Notifications")
+        }
+
+        ToggleRow {
+            first: true
+            text: Tr.tr("Notification sound")
+            subtext: Tr.tr("Play a sound when desktop notifications arrive")
+            checked: GlobalConfig.services.soundEffects.notification
+            onToggled: GlobalConfig.services.soundEffects.notification = checked
+        }
+
+        SliderRow {
+            last: true
+            icon: "notifications"
+            label: Tr.tr("Notification volume")
+            valueLabel: Strings.percentOne(value)
+            value: GlobalConfig.services.soundEffects.notificationVolume
+            onMoved: v => GlobalConfig.services.soundEffects.notificationVolume = v
+        }
+
         // Sound effects
         SectionHeader {
             text: Tr.tr("Sound effects")
@@ -155,6 +177,7 @@ PageBase {
 
         ToggleRow {
             first: true
+            last: !GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Enable sound effects")
             subtext: Tr.tr("Play short sounds for things like screen lock, low battery and screenshots")
             checked: GlobalConfig.services.soundEffects.enabled
@@ -162,70 +185,61 @@ PageBase {
         }
 
         SliderRow {
+            visible: GlobalConfig.services.soundEffects.enabled
             icon: "volume_up"
             label: Tr.tr("SFX volume")
             valueLabel: Strings.percentOne(value)
             value: GlobalConfig.services.soundEffects.sfxVolume
-            enabled: GlobalConfig.services.soundEffects.enabled
             onMoved: v => GlobalConfig.services.soundEffects.sfxVolume = v
         }
 
-        SliderRow {
-            icon: "notifications"
-            label: Tr.tr("Notification volume")
-            valueLabel: Strings.percentOne(value)
-            value: GlobalConfig.services.soundEffects.notificationVolume
-            enabled: GlobalConfig.services.soundEffects.enabled
-            onMoved: v => GlobalConfig.services.soundEffects.notificationVolume = v
-        }
-
         ToggleRow {
+            visible: GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Camera click")
             checked: GlobalConfig.services.soundEffects.cameraClick
-            enabled: GlobalConfig.services.soundEffects.enabled
             onToggled: GlobalConfig.services.soundEffects.cameraClick = checked
         }
 
         ToggleRow {
+            visible: GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Charging started")
             checked: GlobalConfig.services.soundEffects.chargingStarted
-            enabled: GlobalConfig.services.soundEffects.enabled
             onToggled: GlobalConfig.services.soundEffects.chargingStarted = checked
         }
 
         ToggleRow {
+            visible: GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Volume tick")
             checked: GlobalConfig.services.soundEffects.volumeTick
-            enabled: GlobalConfig.services.soundEffects.enabled
             onToggled: GlobalConfig.services.soundEffects.volumeTick = checked
         }
 
         ToggleRow {
+            visible: GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Screen lock")
             checked: GlobalConfig.services.soundEffects.screenLock
-            enabled: GlobalConfig.services.soundEffects.enabled
             onToggled: GlobalConfig.services.soundEffects.screenLock = checked
         }
 
         ToggleRow {
+            visible: GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Screen unlock")
             checked: GlobalConfig.services.soundEffects.screenUnlock
-            enabled: GlobalConfig.services.soundEffects.enabled
             onToggled: GlobalConfig.services.soundEffects.screenUnlock = checked
         }
 
         ToggleRow {
+            visible: GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Low battery")
             checked: GlobalConfig.services.soundEffects.lowBattery
-            enabled: GlobalConfig.services.soundEffects.enabled
             onToggled: GlobalConfig.services.soundEffects.lowBattery = checked
         }
 
         ToggleRow {
             last: true
+            visible: GlobalConfig.services.soundEffects.enabled
             text: Tr.tr("Screen record")
             checked: GlobalConfig.services.soundEffects.screenRecord
-            enabled: GlobalConfig.services.soundEffects.enabled
             onToggled: GlobalConfig.services.soundEffects.screenRecord = checked
         }
     }
