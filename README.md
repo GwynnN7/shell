@@ -66,7 +66,7 @@ are grouped by area below.
 | **Drop shelf** | A shelf for files: drag them in from any window and back out where you want them | Notch / desktop widgets | [▶](https://cykler.dev/caelestia/demos/drop-shelf) |
 | **Live wallpapers** | Video wallpapers with play, pause and speed, a matching login frame, and a pause while nothing can see them | *Nexus → Wallpaper & style* | [▶](https://cykler.dev/caelestia/demos/live-wallpapers) |
 | **Per-screen wallpapers** | Give each monitor its own wallpaper, picked from the launcher or the wallpaper page | *Nexus → Wallpaper & style* | - |
-| **GitHub build watcher** | A repository's GitHub Actions or website build: the step it is on and whether it passed, in the notch, or in the taskbar when the notch is hidden, and as a desktop widget | *Nexus → Plugins → Build watcher* | [▶](https://cykler.dev/caelestia/demos/website-builds) |
+| **GitHub build watcher** | A repository's GitHub Actions or website build: the step it is on and whether it passed, in the notch, or in the taskbar when the notch is hidden, and as a desktop widget | *Nexus → Plugins → GitHub build watcher* | [▶](https://cykler.dev/caelestia/demos/website-builds) |
 | **Calendar events** | Your GNOME Calendar events on the dashboard, desktop widgets and lock screen | *Nexus → Panels → Dashboard* | [▶](https://cykler.dev/caelestia/demos/calendar-events) |
 | **Notch** | A dynamic island for the clock, music, timers, notifications, dropped files and password prompts, and for mic or camera use | *Nexus → Panels → Notch* | [▶](https://cykler.dev/caelestia/demos/notch) |
 | **Download progress** | Browser and Steam downloads as a filling ring in the bar or notch | Bar / notch | [▶](https://cykler.dev/caelestia/demos/download-progress) |
@@ -127,7 +127,7 @@ are grouped by area below.
 | Feature | What it does | Where | Demo |
 |---|---|---|---|
 | **Wi-Fi & Bluetooth device map** | Nearby networks and devices as a solar system; click one to connect or pair | *Nexus → Network / Connected devices* | [▶](https://cykler.dev/caelestia/demos/nearby-map) |
-| **Phone integration** | Send files, browse storage and mirror the screen of an Android phone over KDE Connect | *Nexus → Plugins*, then *Utilities card* | [▶](https://cykler.dev/caelestia/demos/phone-integration) |
+| **KDE Connect integration** | Send files, browse storage and mirror the screen of an Android phone over KDE Connect | *Nexus → Plugins*, then *Utilities card* | [▶](https://cykler.dev/caelestia/demos/phone-integration) |
 | **Displays page** | Arrange monitors and set resolution, refresh rate and scale, with automatic revert | *Nexus → Displays* | [▶](https://cykler.dev/caelestia/demos/displays) |
 | **Battery & power management** | Automatic power saving per plug state and power profile, with battery thresholds, a charge history, idle timeouts on a timeline and a charge limit where the laptop's firmware allows one | *Nexus → Power & battery* | [▶](https://cykler.dev/caelestia/demos/battery) |
 | **Input settings** | Mouse and touchpad speed, scrolling and acceleration | *Nexus → Input* | [▶](https://cykler.dev/caelestia/demos/input) |
@@ -151,7 +151,7 @@ Plugins are installed and removed in *Nexus → Plugins*, where each one also ha
 
 | Feature | What it does | Where | Demo |
 |---|---|---|---|
-| **GPU mode switching** | Integrated, hybrid and dedicated graphics through `supergfxctl` | Launcher `>gpu` | [▶](https://cykler.dev/caelestia/demos/launcher-gpu) |
+| **supergfxctl integration** | Integrated, hybrid and dedicated graphics through `supergfxctl` | Launcher `>gpu` | [▶](https://cykler.dev/caelestia/demos/launcher-gpu) |
 | **Shell priority fix** | A scheduling rule that stops ananicy treating the shell as a background daemon | Whole session | [▶](https://cykler.dev/caelestia/demos/shell-priority-fix) |
 | **Christmas lights** | A string of lights along the top of the screen and around the settings window, twinkling, chasing or steady | Screen and *Nexus* | [▶](https://cykler.dev/caelestia/demos/christmas-lights) |
 | **Drag select** | A selection box you can draw across the bare wallpaper, for fun | Desktop | [▶](https://cykler.dev/caelestia/demos/drag-select) |
@@ -233,7 +233,7 @@ Optional dependencies:
     wireless mirroring. Without it the pairing code is shown as text instead
 -   [`gh`](https://cli.github.com/) (`github-cli` on Arch) - for the build watcher, which follows a GitHub
     repository's deploys in the notch and on the builds card. Sign in once with `gh auth login`. Without
-    it the card and *Nexus → Plugins → Build watcher* say it is missing instead of waiting on builds that never come
+    it the card and *Nexus → Plugins → GitHub build watcher* say it is missing instead of waiting on builds that never come
 -   [EasyEffects](https://github.com/wwmm/easyeffects) 8.3 or newer (the native package, with the LSP LV2
     plugins) - only for running the equalizer through EasyEffects. It uses PipeWire on its own otherwise
 -   [`ydotool`](https://github.com/ReimuNotMoe/ydotool) - for pasting straight from the emoji picker with
