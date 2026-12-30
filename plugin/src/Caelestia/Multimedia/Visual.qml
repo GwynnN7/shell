@@ -42,7 +42,9 @@ Item {
         width: vis.imageRect.width
         height: vis.imageRect.height
 
-        active: vis.type === VisualSource.Live
+        // Keep VideoOutput alive only while the player is loaded (or while the cached static
+        // preview finishes loading on unload) so the last VA-API/GL video frame is released
+        active: vis.type === VisualSource.Live && (vis.playerActive || (vis.imagePath.toString() !== "" && image.status !== Image.Ready && image.status !== Image.Error))
         sourceComponent: VideoOutput {
             fillMode: vis.fillMode
             endOfStreamPolicy: VideoOutput.KeepLastFrame

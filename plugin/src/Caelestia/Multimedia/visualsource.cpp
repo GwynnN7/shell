@@ -53,6 +53,10 @@ bool VisualSource::videoReady() const {
     return m_videoReady;
 }
 
+bool VisualSource::playerActive() const {
+    return m_player != nullptr;
+}
+
 QSize VisualSource::sourceSize() const {
     return m_sourceSize;
 }
@@ -189,8 +193,12 @@ void VisualSource::setVideoOutput(QObject* videoOutput) {
     m_videoOutput = videoOutput;
     emit videoOutputChanged();
 
-    if (m_player)
+    if (m_player) {
         attachVideoOutput();
+    } else if (!m_videoOutput) {
+        setVideoReady(false);
+        scheduleReleaseResources();
+    }
 }
 
 QMediaPlayer& VisualSource::ensurePlayer() {
@@ -201,6 +209,7 @@ QMediaPlayer& VisualSource::ensurePlayer() {
         QObject::connect(m_player.get(), &QMediaPlayer::mediaStatusChanged, this, &VisualSource::onMediaStatusChanged);
         if (m_videoOutput)
             attachVideoOutput();
+        emit playerActiveChanged();
     }
     return *m_player;
 }
@@ -503,6 +512,31 @@ void VisualSource::unload() {
     m_player->setSource({});
     m_player->setVideoOutput(nullptr);
     m_player.reset();
+    m_loading = false;
+
+    if (m_type == Type::Live && !m_preview.isEmpty())
+        setImagePath(m_preview);
+
+    emit playerActiveChanged();
+
+    if (!m_videoOutput) {
+        setVideoReady(false);
+        scheduleReleaseResources();
+    }
+}
+
+void VisualSource::scheduleReleaseResources() {
+    if (!m_window)
+        return;
+
+    const QPointer<QQuickWindow> win = m_window;
+    QMetaObject::invokeMethod(
+        this,
+        [win] {
+            if (win)
+                win->releaseResources();
+        },
+        Qt::QueuedConnection);
 }
 
 QUrl VisualSource::rawUrl() const {
