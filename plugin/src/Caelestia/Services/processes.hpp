@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "gpu.hpp"
 #include "service.hpp"
@@ -43,10 +44,45 @@ signals:
     void processesChanged();
 
 private:
+    struct CachedDrmFd {
+        std::string fdName;
+        std::string device;
+        std::string clientId;
+    };
+
+    struct CachedSocketOwner {
+        int pid = 0;
+        std::uint64_t startTime = 0;
+    };
+
     struct ProcPrev {
         std::uint64_t cpuTicks = 0;
         std::uint64_t ioBytes = 0;
         std::uint64_t netBytes = 0;
+
+        bool hasOwner = false;
+        bool mine = false;
+
+        bool hasMetadata = false;
+        bool kernel = false;
+        std::string rawComm;
+        std::uint64_t startCode = 0;
+        std::string name;
+        QString command;
+        std::string app;
+
+        bool ioDenied = false;
+        bool fdDenied = false;
+        bool pssDenied = false;
+
+        bool hasPss = false;
+        std::uint64_t pssBytes = 0;
+        std::uint64_t pssRssBytes = 0;
+        std::chrono::steady_clock::time_point nextPssRefresh;
+
+        bool fdDiscovered = false;
+        std::vector<CachedDrmFd> drmFds;
+        std::chrono::steady_clock::time_point nextFdDiscovery;
     };
 
     struct DrmClientPrev {
@@ -82,6 +118,7 @@ private:
     struct SnapshotState {
         std::unordered_map<ProcKey, ProcPrev, ProcKeyHash> previous;
         std::unordered_map<DrmClientKey, DrmClientPrev, DrmClientKeyHash> previousDrm;
+        std::unordered_map<std::uint64_t, CachedSocketOwner> socketOwners;
         std::uint64_t previousCpuTotal = 0;
         bool hasPrevious = false;
         std::chrono::steady_clock::time_point previousTime{};
@@ -103,7 +140,8 @@ private:
     void onScanFinished();
 
     [[nodiscard]] static SnapshotResult takeSnapshot(SnapshotState state, int generation, bool publish,
-        const QList<gpuutil::DrmCard>& drmPowerCards, const QString& ssExecutable, const QString& nvidiaSmiExecutable);
+        const QList<gpuutil::DrmCard>& drmPowerCards, const QString& ssExecutable, const QString& nvidiaSmiExecutable,
+        const std::vector<std::string>& nvidiaRuntimeStatusFiles);
 
     QVariantList m_processes;
     bool m_hasGpu = false;
@@ -115,6 +153,7 @@ private:
     QList<gpuutil::DrmCard> m_drmPowerCards;
     QString m_ssExecutable;
     QString m_nvidiaSmiExecutable;
+    std::vector<std::string> m_nvidiaRuntimeStatusFiles;
     SnapshotState m_state;
     QTimer* const m_timer;
     QFutureWatcher<SnapshotResult>* const m_futureWatcher;

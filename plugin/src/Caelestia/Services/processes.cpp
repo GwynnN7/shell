@@ -9,8 +9,16 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <linux/inet_diag.h>
+#include <linux/netlink.h>
+#include <linux/rtnetlink.h>
+#include <linux/sock_diag.h>
+#include <linux/tcp.h>
+#include <netinet/in.h>
 #include <pwd.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -19,6 +27,8 @@
 #include <cerrno>
 #include <charconv>
 #include <cmath>
+#include <cstddef>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <string>
@@ -37,11 +47,98 @@ constexpr int k_warmupMs = 500;
 constexpr int k_pollIntervalMs = 2000;
 constexpr int k_subprocessTimeoutMs = 1200;
 constexpr qsizetype k_maxCommandLength = 300;
+constexpr std::size_t k_maxCommandUtf8Bytes = static_cast<std::size_t>(k_maxCommandLength) * 4U;
 constexpr int k_maxParentDepth = 4;
+constexpr std::uint64_t k_pssMinRssBytes = 4ULL * 1024ULL * 1024ULL;
+constexpr std::uint64_t k_pssRssDeltaBytes = 4ULL * 1024ULL * 1024ULL;
+constexpr int k_pssRefreshIntervalMs = 30'000;
+constexpr int k_fdDiscoveryIntervalMs = 20'000;
+constexpr unsigned int k_tcpTimeWait = 6U;
+constexpr unsigned int k_tcpClose = 7U;
+constexpr unsigned int k_tcpListen = 10U;
 constexpr double k_kib = 1024.0;
 constexpr double k_mib = 1024.0 * 1024.0;
 constexpr double k_gib = 1024.0 * 1024.0 * 1024.0;
 constexpr double k_tib = 1024.0 * 1024.0 * 1024.0 * 1024.0;
+
+class UniqueFd {
+public:
+    explicit UniqueFd(int fd = -1) noexcept
+        : m_fd(fd) {}
+
+    ~UniqueFd() {
+        if (m_fd >= 0) {
+            ::close(m_fd);
+        }
+    }
+
+    UniqueFd(const UniqueFd&) = delete;
+    UniqueFd& operator=(const UniqueFd&) = delete;
+
+    UniqueFd(UniqueFd&& other) noexcept
+        : m_fd(std::exchange(other.m_fd, -1)) {}
+
+    UniqueFd& operator=(UniqueFd&& other) noexcept {
+        if (this != &other) {
+            if (m_fd >= 0) {
+                ::close(m_fd);
+            }
+            m_fd = std::exchange(other.m_fd, -1);
+        }
+        return *this;
+    }
+
+    [[nodiscard]] int get() const noexcept { return m_fd; }
+
+    [[nodiscard]] int release() noexcept { return std::exchange(m_fd, -1); }
+
+    [[nodiscard]] explicit operator bool() const noexcept { return m_fd >= 0; }
+
+private:
+    int m_fd = -1;
+};
+
+[[nodiscard]] constexpr std::size_t alignUp4(std::size_t n) noexcept {
+    return (n + 3U) & ~std::size_t{ 3U };
+}
+
+[[nodiscard]] std::chrono::milliseconds staggeredOffset(int pid, int maxMs) noexcept {
+    const std::uint64_t h = static_cast<std::uint64_t>(std::max(0, pid)) * std::uint64_t{ 2654435761U };
+    return std::chrono::milliseconds(static_cast<std::int64_t>(h % static_cast<std::uint64_t>(maxMs)));
+}
+
+[[nodiscard]] bool formatSubpath(char* dst, std::size_t cap, std::string_view a, std::string_view b) noexcept {
+    if (a.size() + 1U + b.size() >= cap) {
+        return false;
+    }
+    std::memcpy(dst, a.data(), a.size());
+    dst[a.size()] = '/';
+    std::memcpy(dst + a.size() + 1U, b.data(), b.size());
+    dst[a.size() + 1U + b.size()] = '\0';
+    return true;
+}
+
+[[nodiscard]] bool formatSubpath2(
+    char* dst, std::size_t cap, std::string_view a, std::string_view b, std::string_view c) noexcept {
+    if (a.size() + 1U + b.size() + 1U + c.size() >= cap) {
+        return false;
+    }
+    std::size_t off = 0;
+    std::memcpy(dst + off, a.data(), a.size());
+    off += a.size();
+    dst[off++] = '/';
+    std::memcpy(dst + off, b.data(), b.size());
+    off += b.size();
+    dst[off++] = '/';
+    std::memcpy(dst + off, c.data(), c.size());
+    off += c.size();
+    dst[off] = '\0';
+    return true;
+}
+
+[[nodiscard]] bool isAccessDenied(int err) noexcept {
+    return err == EACCES || err == EPERM;
+}
 
 [[nodiscard]] std::uint64_t pageSizeBytes() {
     static const std::uint64_t k_pageSize = [] {
@@ -105,25 +202,57 @@ constexpr double k_tib = 1024.0 * 1024.0 * 1024.0 * 1024.0;
     return count;
 }
 
+[[nodiscard]] std::optional<std::size_t> readFdChunk(int fd, char* buf, std::size_t cap) {
+    for (;;) {
+        const ssize_t n = ::read(fd, buf, cap);
+        if (n >= 0) {
+            return static_cast<std::size_t>(n);
+        }
+        if (errno != EINTR) {
+            return std::nullopt;
+        }
+    }
+}
+
+[[nodiscard]] bool readFdInto(
+    int fd, std::string& out, std::size_t maxBytes = std::numeric_limits<std::size_t>::max()) {
+    out.clear();
+    char buf[4096];
+    while (out.size() < maxBytes) {
+        const std::size_t toRead = std::min(sizeof(buf), maxBytes - out.size());
+        const ssize_t n = ::read(fd, buf, toRead);
+        if (n > 0) {
+            out.append(buf, static_cast<std::size_t>(n));
+        } else if (n == 0) {
+            return true;
+        } else if (errno == EINTR) {
+            continue;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+[[nodiscard]] bool readFileAtInto(
+    int dirFd, const char* name, std::string& out, std::size_t maxBytes = std::numeric_limits<std::size_t>::max()) {
+    const UniqueFd fd(::openat(dirFd, name, O_RDONLY | O_CLOEXEC));
+    if (!fd) {
+        return false;
+    }
+    return readFdInto(fd.get(), out, maxBytes);
+}
+
 [[nodiscard]] std::optional<std::string> readFileBytes(const char* path) {
-    const int fd = ::open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) {
+    const UniqueFd fd(::open(path, O_RDONLY | O_CLOEXEC));
+    if (!fd) {
         return std::nullopt;
     }
 
     std::string out;
-    std::array<char, 4096> buf{};
-    for (;;) {
-        const ssize_t n = ::read(fd, buf.data(), buf.size());
-        if (n > 0) {
-            out.append(buf.data(), static_cast<std::size_t>(n));
-        } else if (n < 0 && errno == EINTR) {
-            continue;
-        } else {
-            break;
-        }
+    if (!readFdInto(fd.get(), out)) {
+        return std::nullopt;
     }
-    ::close(fd);
     return out;
 }
 
@@ -271,17 +400,32 @@ constexpr double k_tib = 1024.0 * 1024.0 * 1024.0 * 1024.0;
     return std::nullopt;
 }
 
+[[nodiscard]] std::string_view nextWhitespaceToken(std::string_view& rest) {
+    std::size_t i = 0;
+    while (i < rest.size() && std::isspace(static_cast<unsigned char>(rest[i]))) {
+        ++i;
+    }
+    const std::size_t start = i;
+    while (i < rest.size() && !std::isspace(static_cast<unsigned char>(rest[i]))) {
+        ++i;
+    }
+    const std::string_view tok = rest.substr(start, i - start);
+    rest.remove_prefix(i);
+    return tok;
+}
+
 [[nodiscard]] std::optional<std::uint64_t> parseScaledUint64(
     std::string_view raw, std::optional<double> (*unitLookup)(std::string_view)) {
-    const auto parts = splitWhitespace(raw);
-    if (parts.empty()) {
+    const std::string_view numTok = nextWhitespaceToken(raw);
+    if (numTok.empty()) {
         return std::nullopt;
     }
-    const auto val = parseDoubleExact(parts[0]);
+    const auto val = parseDoubleExact(numTok);
     if (!val.has_value() || *val < 0.0) {
         return std::nullopt;
     }
-    const auto scale = unitLookup(parts.size() > 1 ? parts[1] : std::string_view{});
+    const std::string_view unitTok = nextWhitespaceToken(raw);
+    const auto scale = unitLookup(unitTok);
     if (!scale.has_value()) {
         return std::nullopt;
     }
@@ -315,53 +459,84 @@ constexpr double k_tib = 1024.0 * 1024.0 * 1024.0 * 1024.0;
     return { out.constData(), static_cast<std::size_t>(out.size()) };
 }
 
-[[nodiscard]] bool allNvidiaGpusSuspended() {
+[[nodiscard]] std::vector<std::string> discoverNvidiaRuntimeStatusFiles() {
+    std::vector<std::string> files;
     DIR* const pciDir = ::opendir("/sys/bus/pci/devices");
     if (!pciDir) {
-        return false;
+        return files;
     }
-    bool foundNvidiaGpu = false;
-    bool allSuspended = true;
+    const int pciDirFd = ::dirfd(pciDir);
+    if (pciDirFd < 0) {
+        ::closedir(pciDir);
+        return files;
+    }
+    std::string scratch;
     while (const dirent* const entry = ::readdir(pciDir)) {
         if (entry->d_name[0] == '.') {
             continue;
         }
-        const std::string base = std::string("/sys/bus/pci/devices/") + entry->d_name;
-        const auto vendor = readFileBytes((base + "/vendor").c_str());
-        if (!vendor.has_value() || !equalsLowerAscii(trimView(*vendor), "0x10de")) {
+        const UniqueFd devFd(::openat(pciDirFd, entry->d_name, O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+        if (!devFd) {
             continue;
         }
-        const auto pciClass = readFileBytes((base + "/class").c_str());
-        if (!pciClass.has_value()) {
+        if (!readFileAtInto(devFd.get(), "vendor", scratch) || !equalsLowerAscii(trimView(scratch), "0x10de")) {
             continue;
         }
-        const std::string_view cls = trimView(*pciClass);
+        if (!readFileAtInto(devFd.get(), "class", scratch)) {
+            continue;
+        }
+        const std::string_view cls = trimView(scratch);
         // PCI class 0x03xxxx = display controller
         if (cls.size() < 4 || !equalsLowerAscii(cls.substr(0, 4), "0x03")) {
             continue;
         }
-        foundNvidiaGpu = true;
-        const auto status = readFileBytes((base + "/power/runtime_status").c_str());
-        if (!status.has_value() || trimView(*status) != "suspended") {
-            allSuspended = false;
-            break;
-        }
+        files.push_back(std::string("/sys/bus/pci/devices/") + entry->d_name + "/power/runtime_status");
     }
     ::closedir(pciDir);
-    return foundNvidiaGpu && allSuspended;
+    return files;
+}
+
+[[nodiscard]] bool allNvidiaGpusSuspended(const std::vector<std::string>& runtimeStatusFiles) {
+    if (runtimeStatusFiles.empty()) {
+        return false;
+    }
+    char buf[64];
+    for (const std::string& path : runtimeStatusFiles) {
+        const UniqueFd fd(::open(path.c_str(), O_RDONLY | O_CLOEXEC));
+        if (!fd) {
+            return false;
+        }
+        const auto n = readFdChunk(fd.get(), buf, sizeof(buf));
+        if (!n.has_value() || trimView(std::string_view(buf, *n)) != "suspended") {
+            return false;
+        }
+    }
+    return true;
 }
 
 [[nodiscard]] std::uint64_t readCpuTotal() {
-    const auto data = readFileBytes("/proc/stat");
-    if (!data.has_value()) {
+    const UniqueFd fd(::open("/proc/stat", O_RDONLY | O_CLOEXEC));
+    if (!fd) {
         return 0;
     }
-    const std::string_view view(*data);
-    const std::size_t nl = view.find('\n');
-    const auto parts = splitWhitespace(nl == std::string_view::npos ? view : view.substr(0, nl));
+    char buf[512];
+    const auto n = readFdChunk(fd.get(), buf, sizeof(buf));
+    if (!n.has_value() || *n == 0) {
+        return 0;
+    }
+    std::string_view line(buf, *n);
+    if (const std::size_t nl = line.find('\n'); nl != std::string_view::npos) {
+        line = line.substr(0, nl);
+    }
+    // Skip leading "cpu" label
+    (void)nextWhitespaceToken(line);
     std::uint64_t total = 0;
-    for (std::size_t i = 1; i < parts.size(); ++i) {
-        if (const auto v = parseUint64Exact(parts[i])) {
+    for (;;) {
+        const std::string_view tok = nextWhitespaceToken(line);
+        if (tok.empty()) {
+            break;
+        }
+        if (const auto v = parseUint64Exact(tok)) {
             total += *v;
         }
     }
@@ -369,26 +544,188 @@ constexpr double k_tib = 1024.0 * 1024.0 * 1024.0 * 1024.0;
 }
 
 [[nodiscard]] std::uint64_t readMemoryTotal() {
-    const auto data = readFileBytes("/proc/meminfo");
-    if (!data.has_value()) {
+    const UniqueFd fd(::open("/proc/meminfo", O_RDONLY | O_CLOEXEC));
+    if (!fd) {
         return 1;
     }
-    std::string_view rest(*data);
-    while (!rest.empty()) {
-        const std::size_t nl = rest.find('\n');
-        const std::string_view line = nl == std::string_view::npos ? rest : rest.substr(0, nl);
-        rest = nl == std::string_view::npos ? std::string_view{} : rest.substr(nl + 1);
-        if (line.starts_with("MemTotal:")) {
-            const auto parts = splitWhitespace(line.substr(9));
-            if (!parts.empty()) {
-                if (const auto kib = parseUint64Exact(parts[0])) {
+    const auto parseMemTotal = [](std::string_view data) -> std::optional<std::uint64_t> {
+        std::string_view rest = data;
+        while (!rest.empty()) {
+            const std::size_t nl = rest.find('\n');
+            const std::string_view line = nl == std::string_view::npos ? rest : rest.substr(0, nl);
+            if (line.starts_with("MemTotal:")) {
+                std::string_view valRest = line.substr(9);
+                const std::string_view tok = nextWhitespaceToken(valRest);
+                if (const auto kib = parseUint64Exact(tok)) {
                     return *kib > 0 ? *kib * 1024ULL : 1ULL;
                 }
+                return 1ULL;
             }
+            if (nl == std::string_view::npos) {
+                break;
+            }
+            rest.remove_prefix(nl + 1);
+        }
+        return std::nullopt;
+    };
+
+    char buf[512];
+    const auto n = readFdChunk(fd.get(), buf, sizeof(buf));
+    if (!n.has_value() || *n == 0) {
+        return 1;
+    }
+    if (const auto found = parseMemTotal(std::string_view(buf, *n))) {
+        return *found;
+    }
+    // Fallback if MemTotal wasn't in the first chunk
+    std::string full(buf, *n);
+    char more[4096];
+    for (;;) {
+        const auto m = readFdChunk(fd.get(), more, sizeof(more));
+        if (!m.has_value() || *m == 0) {
             break;
         }
+        full.append(more, *m);
     }
-    return 1;
+    return parseMemTotal(full).value_or(1ULL);
+}
+
+[[nodiscard]] int queryTcpSockDiag(int sockFd, std::uint8_t family, std::uint32_t seq, std::vector<char>& buf,
+    std::unordered_map<std::uint64_t, std::uint64_t>& out) {
+    struct DiagRequest {
+        nlmsghdr nlh;
+        inet_diag_req_v2 req;
+    };
+
+    DiagRequest msg{};
+    msg.nlh.nlmsg_len = sizeof(msg);
+    msg.nlh.nlmsg_type = SOCK_DIAG_BY_FAMILY;
+    msg.nlh.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
+    msg.nlh.nlmsg_seq = seq;
+    msg.req.sdiag_family = family;
+    msg.req.sdiag_protocol = IPPROTO_TCP;
+    msg.req.idiag_ext = 1U << (INET_DIAG_INFO - 1U);
+    msg.req.idiag_states = ~((1U << k_tcpTimeWait) | (1U << k_tcpClose) | (1U << k_tcpListen));
+
+    sockaddr_nl dst{};
+    dst.nl_family = AF_NETLINK;
+    for (;;) {
+        const ssize_t sent =
+            ::sendto(sockFd, &msg, sizeof(msg), 0, reinterpret_cast<const sockaddr*>(&dst), sizeof(dst));
+        if (sent >= 0) {
+            break;
+        }
+        if (errno != EINTR) {
+            return -errno;
+        }
+    }
+
+    constexpr std::size_t k_nlHdrLen = alignUp4(sizeof(nlmsghdr));
+    constexpr std::size_t k_diagHdrLen = alignUp4(sizeof(inet_diag_msg));
+    constexpr std::size_t k_rtaHdrLen = alignUp4(sizeof(rtattr));
+    constexpr std::size_t k_recvEnd = offsetof(tcp_info, tcpi_bytes_received) + sizeof(tcp_info::tcpi_bytes_received);
+    constexpr std::size_t k_sentEnd = offsetof(tcp_info, tcpi_bytes_sent) + sizeof(tcp_info::tcpi_bytes_sent);
+
+    for (;;) {
+        const ssize_t received = ::recv(sockFd, buf.data(), buf.size(), 0);
+        if (received < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return -errno;
+        }
+        if (received == 0) {
+            return 0;
+        }
+
+        const auto totalBytes = static_cast<std::size_t>(received);
+        std::size_t offset = 0;
+        while (offset + sizeof(nlmsghdr) <= totalBytes) {
+            nlmsghdr hdr{};
+            std::memcpy(&hdr, buf.data() + offset, sizeof(hdr));
+            if (hdr.nlmsg_len < k_nlHdrLen || hdr.nlmsg_len > totalBytes - offset) {
+                break;
+            }
+
+            if (hdr.nlmsg_type == NLMSG_DONE) {
+                return 0;
+            }
+
+            const std::size_t payloadOff = offset + k_nlHdrLen;
+            const std::size_t payloadLen = hdr.nlmsg_len - k_nlHdrLen;
+
+            if (hdr.nlmsg_type == NLMSG_ERROR) {
+                if (payloadLen >= sizeof(nlmsgerr)) {
+                    nlmsgerr err{};
+                    std::memcpy(&err, buf.data() + payloadOff, sizeof(err));
+                    if (err.error != 0) {
+                        return err.error;
+                    }
+                }
+                offset += alignUp4(hdr.nlmsg_len);
+                continue;
+            }
+
+            if (payloadLen >= sizeof(inet_diag_msg)) {
+                inet_diag_msg diag{};
+                std::memcpy(&diag, buf.data() + payloadOff, sizeof(diag));
+                if (diag.idiag_inode != 0) {
+                    const std::size_t msgEnd = offset + hdr.nlmsg_len;
+                    std::size_t attrOff = payloadOff + k_diagHdrLen;
+                    while (attrOff + sizeof(rtattr) <= msgEnd) {
+                        rtattr rta{};
+                        std::memcpy(&rta, buf.data() + attrOff, sizeof(rta));
+                        if (rta.rta_len < k_rtaHdrLen || rta.rta_len > msgEnd - attrOff) {
+                            break;
+                        }
+                        if (rta.rta_type == INET_DIAG_INFO) {
+                            const std::size_t dataOff = attrOff + k_rtaHdrLen;
+                            const std::size_t dataLen = rta.rta_len - k_rtaHdrLen;
+                            tcp_info info{};
+                            std::memcpy(&info, buf.data() + dataOff, std::min(dataLen, sizeof(info)));
+                            std::uint64_t bytes = 0;
+                            if (dataLen >= k_recvEnd) {
+                                bytes += info.tcpi_bytes_received;
+                            }
+                            if (dataLen >= k_sentEnd) {
+                                bytes += info.tcpi_bytes_sent;
+                            }
+                            out[diag.idiag_inode] = bytes;
+                            break;
+                        }
+                        attrOff += alignUp4(rta.rta_len);
+                    }
+                }
+            }
+
+            offset += alignUp4(hdr.nlmsg_len);
+        }
+    }
+}
+
+[[nodiscard]] std::optional<std::unordered_map<std::uint64_t, std::uint64_t>> readTcpBytesByInode() {
+    const UniqueFd sock(::socket(AF_NETLINK, SOCK_DGRAM | SOCK_CLOEXEC, NETLINK_SOCK_DIAG));
+    if (!sock) {
+        return std::nullopt;
+    }
+
+    timeval tv{};
+    tv.tv_usec = 500'000;
+    (void)::setsockopt(sock.get(), SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
+    std::unordered_map<std::uint64_t, std::uint64_t> bytesByInode;
+    std::vector<char> buf(32768);
+
+    const int rc4 = queryTcpSockDiag(sock.get(), AF_INET, 1U, buf, bytesByInode);
+    if (rc4 < 0) {
+        return std::nullopt;
+    }
+    const int rc6 = queryTcpSockDiag(sock.get(), AF_INET6, 2U, buf, bytesByInode);
+    if (rc6 < 0 && rc6 != -EAFNOSUPPORT && rc6 != -ENOENT && rc6 != -EPROTONOSUPPORT) {
+        return std::nullopt;
+    }
+
+    return bytesByInode;
 }
 
 [[nodiscard]] bool isWordChar(char c) {
@@ -491,7 +828,7 @@ struct RawProcess {
     std::uint64_t cpuTicks = 0;
     std::uint64_t startTime = 0;
     std::uint64_t ioBytes = 0;
-    std::uint64_t rssBytes = 0;
+    std::uint64_t memoryBytes = 0;
     double cpu = 0.0;
     std::uint64_t diskDelta = 0;
     double memory = 0.0;
@@ -499,137 +836,232 @@ struct RawProcess {
     double network = 0.0;
 };
 
-[[nodiscard]] std::optional<RawProcess> readProcess(int pid) {
-    const std::string procDir = "/proc/" + std::to_string(pid);
-    const auto statData = readFileBytes((procDir + "/stat").c_str());
-    if (!statData.has_value()) {
-        return std::nullopt;
-    }
+struct ParsedStat {
+    std::string name;
+    int ppid = 0;
+    std::uint64_t utime = 0;
+    std::uint64_t stime = 0;
+    std::uint64_t startTime = 0;
+    std::uint64_t vsize = 0;
+    std::uint64_t rssPages = 0;
+    std::uint64_t startCode = 0;
+};
 
-    const std::string_view statView(*statData);
+[[nodiscard]] bool parseProcStatView(std::string_view statView, ParsedStat& out) {
     const std::size_t openParen = statView.find('(');
     const std::size_t closeParen = statView.rfind(')');
     if (openParen == std::string_view::npos || closeParen == std::string_view::npos || closeParen <= openParen ||
         closeParen + 2 >= statView.size()) {
-        return std::nullopt;
+        return false;
     }
 
-    std::string name(statView.substr(openParen + 1, closeParen - openParen - 1));
-    const auto fields = splitWhitespace(statView.substr(closeParen + 2));
-    if (fields.size() <= 19) {
-        return std::nullopt;
+    std::string_view rest = statView.substr(closeParen + 2);
+    std::optional<int> ppid;
+    std::optional<std::uint64_t> utime;
+    std::optional<std::uint64_t> stime;
+    std::optional<std::uint64_t> startTime;
+    std::optional<std::uint64_t> vsize;
+    std::optional<std::uint64_t> rssPages;
+    std::uint64_t startCode = 0;
+
+    for (int idx = 0; idx <= 23; ++idx) {
+        const std::string_view tok = nextWhitespaceToken(rest);
+        if (tok.empty()) {
+            if (idx <= 21) {
+                return false;
+            }
+            break;
+        }
+        switch (idx) {
+        case 1:
+            ppid = parseIntPrefix(tok);
+            break;
+        case 11:
+            utime = parseUint64Exact(tok);
+            break;
+        case 12:
+            stime = parseUint64Exact(tok);
+            break;
+        case 19:
+            startTime = parseUint64Exact(tok);
+            break;
+        case 20:
+            vsize = parseUint64Exact(tok);
+            break;
+        case 21:
+            rssPages = parseUint64Exact(tok);
+            break;
+        case 23:
+            startCode = parseUint64Exact(tok).value_or(0ULL);
+            break;
+        default:
+            break;
+        }
     }
 
-    const auto ppid = parseIntPrefix(fields[1]);
-    const auto utime = parseUint64Exact(fields[11]);
-    const auto stime = parseUint64Exact(fields[12]);
-    const auto startTime = parseUint64Exact(fields[19]);
-    if (!ppid.has_value() || !utime.has_value() || !stime.has_value() || !startTime.has_value()) {
-        return std::nullopt;
+    if (!ppid.has_value() || !utime.has_value() || !stime.has_value() || !startTime.has_value() || !vsize.has_value() ||
+        !rssPages.has_value()) {
+        return false;
     }
 
-    // /proc/<pid>/io is only readable for own processes
-    std::uint64_t ioBytes = 0;
-    if (const auto ioData = readFileBytes((procDir + "/io").c_str())) {
-        std::string_view rest(*ioData);
+    out.name.assign(statView.substr(openParen + 1, closeParen - openParen - 1));
+    out.ppid = *ppid;
+    out.utime = *utime;
+    out.stime = *stime;
+    out.startTime = *startTime;
+    out.vsize = *vsize;
+    out.rssPages = *rssPages;
+    out.startCode = startCode;
+    return true;
+}
+
+[[nodiscard]] bool readProcStatAt(int dirFd, const char* relPath, ParsedStat& out, std::string& scratch) {
+    const UniqueFd fd(::openat(dirFd, relPath, O_RDONLY | O_CLOEXEC));
+    if (!fd) {
+        return false;
+    }
+    char buf[1024];
+    const auto n = readFdChunk(fd.get(), buf, sizeof(buf));
+    if (!n.has_value() || *n == 0) {
+        return false;
+    }
+    if (buf[*n - 1] == '\n') {
+        return parseProcStatView(std::string_view(buf, *n), out);
+    }
+
+    scratch.assign(buf, *n);
+    char more[4096];
+    for (;;) {
+        const auto m = readFdChunk(fd.get(), more, sizeof(more));
+        if (!m.has_value()) {
+            return false;
+        }
+        if (*m == 0) {
+            break;
+        }
+        scratch.append(more, *m);
+    }
+    return parseProcStatView(scratch, out);
+}
+
+[[nodiscard]] std::uint64_t readIoBytesAt(int dirFd, const char* relPath, std::string& scratch, bool& denied) {
+    const UniqueFd fd(::openat(dirFd, relPath, O_RDONLY | O_CLOEXEC));
+    if (!fd) {
+        if (isAccessDenied(errno)) {
+            denied = true;
+        }
+        return 0;
+    }
+
+    const auto parseIo = [](std::string_view data, bool requireNewline, std::uint64_t& totalOut) -> bool {
+        bool sawRead = false;
+        bool sawWrite = false;
+        std::uint64_t total = 0;
+        std::string_view rest = data;
         while (!rest.empty()) {
             const std::size_t nl = rest.find('\n');
-            const std::string_view line = nl == std::string_view::npos ? rest : rest.substr(0, nl);
-            rest = nl == std::string_view::npos ? std::string_view{} : rest.substr(nl + 1);
-            if (line.starts_with("read_bytes:")) {
-                if (const auto v = parseUint64Exact(trimView(line.substr(11)))) {
-                    ioBytes += *v;
-                }
-            } else if (line.starts_with("write_bytes:")) {
-                if (const auto v = parseUint64Exact(trimView(line.substr(12)))) {
-                    ioBytes += *v;
-                }
-            }
-        }
-    }
-
-    const auto cmdData = readFileBytes((procDir + "/cmdline").c_str());
-    const auto statmData = readFileBytes((procDir + "/statm").c_str());
-    if (!cmdData.has_value() || !statmData.has_value()) {
-        return std::nullopt;
-    }
-
-    const auto statmFields = splitWhitespace(*statmData);
-    if (statmFields.size() < 2) {
-        return std::nullopt;
-    }
-    const auto rssPages = parseUint64Exact(statmFields[1]);
-    if (!rssPages.has_value()) {
-        return std::nullopt;
-    }
-
-    std::vector<std::string_view> args;
-    {
-        std::string_view rest(*cmdData);
-        while (!rest.empty()) {
-            const std::size_t nul = rest.find('\0');
-            const std::string_view part = nul == std::string_view::npos ? rest : rest.substr(0, nul);
-            if (!part.empty()) {
-                args.push_back(part);
-            }
-            if (nul == std::string_view::npos) {
+            if (requireNewline && nl == std::string_view::npos) {
                 break;
             }
-            rest = rest.substr(nul + 1);
-        }
-    }
-
-    std::string fullCommand;
-    if (!args.empty()) {
-        for (std::size_t i = 0; i < args.size(); ++i) {
-            if (i > 0) {
-                fullCommand.push_back(' ');
+            const std::string_view line = nl == std::string_view::npos ? rest : rest.substr(0, nl);
+            if (line.starts_with("read_bytes:")) {
+                if (const auto v = parseUint64Exact(trimView(line.substr(11)))) {
+                    total += *v;
+                }
+                sawRead = true;
+            } else if (line.starts_with("write_bytes:")) {
+                if (const auto v = parseUint64Exact(trimView(line.substr(12)))) {
+                    total += *v;
+                }
+                sawWrite = true;
             }
-            fullCommand.append(args[i]);
+            if (nl == std::string_view::npos) {
+                break;
+            }
+            rest.remove_prefix(nl + 1);
         }
-    } else {
-        fullCommand = name;
-    }
-
-    std::string app;
-    if (containsLowerAscii(name, "electron")) {
-        app = extractElectronApp(fullCommand);
-    }
-
-    // Replace kernel-truncated 15-character names with the matching executable basename
-    if (name.size() >= 15 && !args.empty()) {
-        std::string_view first = args[0];
-        const std::size_t space = first.find(' ');
-        if (space != std::string_view::npos) {
-            first = first.substr(0, space);
+        if (sawRead && sawWrite) {
+            totalOut = total;
+            return true;
         }
-        const std::size_t slash = first.rfind('/');
-        const std::string_view exe = slash == std::string_view::npos ? first : first.substr(slash + 1);
-        if (exe.starts_with(name)) {
-            name = std::string(exe);
+        if (!requireNewline) {
+            totalOut = total;
+            return true;
         }
+        return false;
+    };
+
+    char buf[512];
+    const auto n = readFdChunk(fd.get(), buf, sizeof(buf));
+    if (!n.has_value() || *n == 0) {
+        return 0;
+    }
+    std::uint64_t ioBytes = 0;
+    if (parseIo(std::string_view(buf, *n), true, ioBytes)) {
+        return ioBytes;
     }
 
-    bool mine = false;
-    struct stat st{};
-    if (::stat(procDir.c_str(), &st) == 0) {
-        mine = st.st_uid == ownUid();
+    scratch.assign(buf, *n);
+    char more[4096];
+    for (;;) {
+        const auto m = readFdChunk(fd.get(), more, sizeof(more));
+        if (!m.has_value() || *m == 0) {
+            break;
+        }
+        scratch.append(more, *m);
+    }
+    (void)parseIo(scratch, false, ioBytes);
+    return ioBytes;
+}
+
+[[nodiscard]] std::optional<std::uint64_t> readPssBytesAt(
+    int dirFd, const char* relPath, std::string& scratch, bool& denied) {
+    const UniqueFd fd(::openat(dirFd, relPath, O_RDONLY | O_CLOEXEC));
+    if (!fd) {
+        if (isAccessDenied(errno)) {
+            denied = true;
+        }
+        return std::nullopt;
     }
 
-    RawProcess proc;
-    proc.pid = pid;
-    proc.ppid = *ppid;
-    proc.name = std::move(name);
-    proc.command =
-        QString::fromUtf8(fullCommand.data(), static_cast<qsizetype>(fullCommand.size())).left(k_maxCommandLength);
-    proc.kernel = args.empty();
-    proc.app = std::move(app);
-    proc.mine = mine;
-    proc.cpuTicks = *utime + *stime;
-    proc.startTime = *startTime;
-    proc.ioBytes = ioBytes;
-    proc.rssBytes = *rssPages * pageSizeBytes();
-    return proc;
+    const auto parsePss = [](std::string_view data, bool requireNewline) -> std::optional<std::uint64_t> {
+        std::string_view rest = data;
+        while (!rest.empty()) {
+            const std::size_t nl = rest.find('\n');
+            if (requireNewline && nl == std::string_view::npos) {
+                break;
+            }
+            const std::string_view line = nl == std::string_view::npos ? rest : rest.substr(0, nl);
+            if (line.starts_with("Pss:")) {
+                return parseScaledUint64(trimView(line.substr(4)), &sizeUnitScale);
+            }
+            if (nl == std::string_view::npos) {
+                break;
+            }
+            rest.remove_prefix(nl + 1);
+        }
+        return std::nullopt;
+    };
+
+    char buf[1024];
+    const auto n = readFdChunk(fd.get(), buf, sizeof(buf));
+    if (!n.has_value() || *n == 0) {
+        return std::nullopt;
+    }
+    if (const auto pss = parsePss(std::string_view(buf, *n), true)) {
+        return pss;
+    }
+
+    scratch.assign(buf, *n);
+    char more[4096];
+    for (;;) {
+        const auto m = readFdChunk(fd.get(), more, sizeof(more));
+        if (!m.has_value() || *m == 0) {
+            break;
+        }
+        scratch.append(more, *m);
+    }
+    return parsePss(scratch, false);
 }
 
 struct ParsedFdinfo {
@@ -642,7 +1074,8 @@ struct ParsedFdinfo {
     std::optional<std::uint64_t> vram;
 };
 
-[[nodiscard]] std::optional<ParsedFdinfo> parseDrmFdinfo(std::string_view text, std::string_view fdName) {
+[[nodiscard]] std::optional<ParsedFdinfo> parseDrmFdinfo(
+    std::string_view text, std::string_view fdName, bool includeVram) {
     std::string driver;
     std::string pdev;
     std::string clientId;
@@ -651,12 +1084,20 @@ struct ParsedFdinfo {
     std::optional<std::uint64_t> residentVram;
     std::optional<std::uint64_t> memoryVram;
     std::optional<std::uint64_t> totalVram;
+    std::optional<std::uint64_t> sharedVram;
 
     std::string_view rest = text;
     while (!rest.empty()) {
         const std::size_t nl = rest.find('\n');
-        const std::string_view line = nl == std::string_view::npos ? rest : rest.substr(0, nl);
+        std::string_view line = nl == std::string_view::npos ? rest : rest.substr(0, nl);
         rest = nl == std::string_view::npos ? std::string_view{} : rest.substr(nl + 1);
+
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.front()))) {
+            line.remove_prefix(1);
+        }
+        if (!line.starts_with("drm-")) {
+            continue;
+        }
 
         const std::size_t colon = line.find(':');
         if (colon == std::string_view::npos) {
@@ -687,25 +1128,34 @@ struct ParsedFdinfo {
             if (const auto tot = parseUint64Exact(value)) {
                 out.totalCycles[std::string(key.substr(17))] = *tot;
             }
-        } else if (key.starts_with("drm-resident-")) {
-            const std::string_view region = key.substr(13);
-            if (region.starts_with("vram") || region.starts_with("local")) {
-                if (const auto bytes = parseScaledUint64(value, &sizeUnitScale)) {
-                    residentVram = residentVram.value_or(0) + *bytes;
+        } else if (includeVram) {
+            if (key.starts_with("drm-resident-")) {
+                const std::string_view region = key.substr(13);
+                if (region.starts_with("vram") || region.starts_with("local")) {
+                    if (const auto bytes = parseScaledUint64(value, &sizeUnitScale)) {
+                        residentVram = residentVram.value_or(0) + *bytes;
+                    }
                 }
-            }
-        } else if (key.starts_with("drm-memory-")) {
-            const std::string_view region = key.substr(11);
-            if (region.starts_with("vram") || region.starts_with("local")) {
-                if (const auto bytes = parseScaledUint64(value, &sizeUnitScale)) {
-                    memoryVram = memoryVram.value_or(0) + *bytes;
+            } else if (key.starts_with("drm-memory-")) {
+                const std::string_view region = key.substr(11);
+                if (region.starts_with("vram") || region.starts_with("local")) {
+                    if (const auto bytes = parseScaledUint64(value, &sizeUnitScale)) {
+                        memoryVram = memoryVram.value_or(0) + *bytes;
+                    }
                 }
-            }
-        } else if (key.starts_with("drm-total-")) {
-            const std::string_view region = key.substr(10);
-            if (region.starts_with("vram") || region.starts_with("local")) {
-                if (const auto bytes = parseScaledUint64(value, &sizeUnitScale)) {
-                    totalVram = totalVram.value_or(0) + *bytes;
+            } else if (key.starts_with("drm-total-")) {
+                const std::string_view region = key.substr(10);
+                if (region.starts_with("vram") || region.starts_with("local")) {
+                    if (const auto bytes = parseScaledUint64(value, &sizeUnitScale)) {
+                        totalVram = totalVram.value_or(0) + *bytes;
+                    }
+                }
+            } else if (key.starts_with("drm-shared-")) {
+                const std::string_view region = key.substr(11);
+                if (region.starts_with("vram") || region.starts_with("local")) {
+                    if (const auto bytes = parseScaledUint64(value, &sizeUnitScale)) {
+                        sharedVram = sharedVram.value_or(0) + *bytes;
+                    }
                 }
             }
         }
@@ -717,7 +1167,21 @@ struct ParsedFdinfo {
 
     out.device = !pdev.empty() ? std::move(pdev) : std::move(driver);
     out.clientId = !clientId.empty() ? std::move(clientId) : std::string(fdName);
-    out.vram = residentVram.has_value() ? residentVram : (memoryVram.has_value() ? memoryVram : totalVram);
+    if (includeVram) {
+        // Subtract shared DMA-BUF VRAM (e.g. client swapchains imported by the compositor) to avoid double-counting
+        std::optional<std::uint64_t> baseVram;
+        if (residentVram.has_value()) {
+            baseVram = residentVram;
+        } else if (memoryVram.has_value()) {
+            baseVram = memoryVram;
+        } else {
+            baseVram = totalVram;
+        }
+        if (baseVram.has_value()) {
+            const std::uint64_t shared = sharedVram.value_or(0);
+            out.vram = *baseVram > shared ? (*baseVram - shared) : 0ULL;
+        }
+    }
     return out;
 }
 
@@ -807,13 +1271,11 @@ struct GpuSnapshot {
     return scales;
 }
 
-void mergeNvidiaGpuUsage(const QString& nvidiaSmiExecutable, GpuSnapshot& out) {
-    if (nvidiaSmiExecutable.isEmpty() || allNvidiaGpusSuspended()) {
-        return;
-    }
+[[nodiscard]] GpuSnapshot readNvidiaGpuUsage(const QString& nvidiaSmiExecutable) {
+    GpuSnapshot out;
     const std::string output = runSubprocess(nvidiaSmiExecutable, { u"pmon"_s, u"-c"_s, u"1"_s, u"-s"_s, u"um"_s });
     if (output.empty()) {
-        return;
+        return out;
     }
 
     std::optional<std::size_t> gpuCol = 0;
@@ -904,7 +1366,7 @@ void mergeNvidiaGpuUsage(const QString& nvidiaSmiExecutable, GpuSnapshot& out) {
     }
 
     if (smSamples.empty()) {
-        return;
+        return out;
     }
 
     const auto nvScales = readNvidiaPowerScales(nvidiaSmiExecutable);
@@ -917,6 +1379,21 @@ void mergeNvidiaGpuUsage(const QString& nvidiaSmiExecutable, GpuSnapshot& out) {
 
         auto& effSlot = out.effective[s.pid];
         effSlot = std::max(effSlot, s.sm * scale);
+    }
+    return out;
+}
+
+void mergeGpuSnapshot(const GpuSnapshot& src, GpuSnapshot& dst) {
+    for (const auto& [pid, raw] : src.raw) {
+        auto& slot = dst.raw[pid];
+        slot = std::max(slot, raw);
+    }
+    for (const auto& [pid, eff] : src.effective) {
+        auto& slot = dst.effective[pid];
+        slot = std::max(slot, eff);
+    }
+    for (const auto& [pid, vram] : src.vram) {
+        dst.vram[pid] += vram;
     }
 }
 
@@ -943,6 +1420,8 @@ Processes::Processes(QObject* parent)
     : Service(parent)
     , m_ssExecutable(QStandardPaths::findExecutable(u"ss"_s))
     , m_nvidiaSmiExecutable(QStandardPaths::findExecutable(u"nvidia-smi"_s))
+    , m_nvidiaRuntimeStatusFiles(
+          m_nvidiaSmiExecutable.isEmpty() ? std::vector<std::string>{} : discoverNvidiaRuntimeStatusFiles())
     , m_timer(new QTimer(this))
     , m_futureWatcher(new QFutureWatcher<SnapshotResult>(this)) {
     const auto allCards = gpuutil::discoverDrmCards();
@@ -1196,12 +1675,13 @@ void Processes::scheduleScan(bool publish) {
     const auto cards = m_drmPowerCards;
     const QString ssExec = m_ssExecutable;
     const QString nvExec = m_nvidiaSmiExecutable;
+    const auto nvStatusFiles = m_nvidiaRuntimeStatusFiles;
     SnapshotState state = std::move(m_state);
     m_state = {};
 
-    m_futureWatcher->setFuture(
-        QtConcurrent::run([state = std::move(state), generation, publish, cards, ssExec, nvExec]() mutable {
-            return takeSnapshot(std::move(state), generation, publish, cards, ssExec, nvExec);
+    m_futureWatcher->setFuture(QtConcurrent::run(
+        [state = std::move(state), generation, publish, cards, ssExec, nvExec, nvStatusFiles]() mutable {
+            return takeSnapshot(std::move(state), generation, publish, cards, ssExec, nvExec, nvStatusFiles);
         }));
 }
 
@@ -1231,67 +1711,688 @@ void Processes::onScanFinished() {
 }
 
 Processes::SnapshotResult Processes::takeSnapshot(SnapshotState state, int generation, bool publish,
-    const QList<gpuutil::DrmCard>& drmPowerCards, const QString& ssExecutable, const QString& nvidiaSmiExecutable) {
+    const QList<gpuutil::DrmCard>& drmPowerCards, const QString& ssExecutable, const QString& nvidiaSmiExecutable,
+    const std::vector<std::string>& nvidiaRuntimeStatusFiles) {
     const std::uint64_t cpuTotal = readCpuTotal();
     const auto now = std::chrono::steady_clock::now();
     const double elapsed =
         state.hasPrevious ? std::max(0.001, std::chrono::duration<double>(now - state.previousTime).count()) : 1.0;
-    const std::uint64_t memoryTotal = readMemoryTotal();
-    const auto networkUsage = readNetworkUsage(ssExecutable);
+    const std::uint64_t memoryTotal = publish ? readMemoryTotal() : 1ULL;
     const std::uint64_t deltaTotal =
         state.hasPrevious && cpuTotal > state.previousCpuTotal ? cpuTotal - state.previousCpuTotal : 1ULL;
+    const double elapsedNs = std::max(1.0, elapsed * 1'000'000'000.0);
+    const std::uint64_t pageSize = pageSizeBytes();
 
-    std::vector<RawProcess> rows;
-    rows.reserve(256);
+    // Query per-socket TCP byte counters directly via NETLINK_SOCK_DIAG and reuse cached inode->PID
+    // ownership across ticks; only newly appearing TCP socket inodes trigger an fd lookup.
+    // Fall back to `ss` only if NETLINK_SOCK_DIAG is unavailable.
+    const auto tcpBytesByInode = readTcpBytesByInode();
+    std::unordered_map<int, std::uint64_t> fallbackNetUsage;
+    if (!tcpBytesByInode.has_value()) {
+        fallbackNetUsage = readNetworkUsage(ssExecutable);
+    }
 
     SnapshotState nextState;
     nextState.previousCpuTotal = cpuTotal;
     nextState.hasPrevious = true;
     nextState.previousTime = now;
+    nextState.previous.reserve(std::max<std::size_t>(256, state.previous.size() + 32));
+    nextState.previousDrm.reserve(state.previousDrm.size() + 16);
 
+    std::unordered_set<std::uint64_t> unknownSocketInodes;
+    std::unordered_map<int, std::uint64_t> netBytesByPid;
+    if (tcpBytesByInode.has_value()) {
+        nextState.socketOwners.reserve(tcpBytesByInode->size());
+        for (const auto& [inode, bytes] : *tcpBytesByInode) {
+            (void)bytes;
+            if (!state.socketOwners.contains(inode)) {
+                unknownSocketInodes.insert(inode);
+            }
+        }
+    }
+
+    struct AliveProcInfo {
+        int pid = 0;
+        std::uint64_t startTime = 0;
+        std::array<char, 16> pidName{};
+        std::size_t pidNameLen = 0;
+        std::size_t rowIndex = std::numeric_limits<std::size_t>::max();
+        bool kernel = false;
+        bool fdScannedThisTick = false;
+    };
+
+    std::vector<RawProcess> rows;
+    if (publish) {
+        rows.reserve(std::max<std::size_t>(256, state.previous.size() + 32));
+    }
+
+    std::vector<AliveProcInfo> aliveProcs;
+    aliveProcs.reserve(std::max<std::size_t>(256, state.previous.size() + 32));
+    std::unordered_map<int, std::uint64_t> aliveStartByPid;
+    aliveStartByPid.reserve(std::max<std::size_t>(256, state.previous.size() + 32));
+
+    GpuSnapshot gpu;
+    std::unordered_map<std::string, double> drmScaleCache;
     std::uint64_t totalIo = 0;
 
-    if (DIR* const procDir = ::opendir("/proc")) {
-        while (const dirent* const entry = ::readdir(procDir)) {
-            const auto pidOpt = parseUint64Exact(entry->d_name);
-            if (!pidOpt.has_value() || *pidOpt <= 1 ||
-                *pidOpt > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
-                continue;
-            }
-            const int pid = static_cast<int>(*pidOpt);
+    // Reusable scratch buffers across the single-threaded scan (zero per-PID heap churn)
+    std::string scratch;
+    scratch.reserve(4096);
+    std::string cmdScratch;
+    cmdScratch.reserve(4096);
+    std::string fdinfoScratch;
+    fdinfoScratch.reserve(2048);
+    std::vector<std::string_view> args;
+    args.reserve(32);
 
-            auto procOpt = readProcess(pid);
-            if (!procOpt.has_value()) {
-                continue;
-            }
-            RawProcess& proc = *procOpt;
+    std::unordered_set<ClientPairKey, ClientPairKeyHash> seenClients;
+    std::unordered_set<std::string> seenEngineGpus;
+    std::unordered_map<DevEngineKey, double, DevEngineKeyHash> enginePcts;
+    std::vector<ParsedFdinfo> fastParsedDrm;
+    fastParsedDrm.reserve(8);
 
-            const ProcKey key{ .pid = pid, .startTime = proc.startTime };
-            const auto oldIt = state.previous.find(key);
-            const std::uint64_t netBytes = networkUsage.contains(pid) ? networkUsage.at(pid) : 0ULL;
-
-            std::uint64_t deltaCpu = 0;
-            std::uint64_t deltaIo = 0;
-            std::uint64_t deltaNet = 0;
-            if (oldIt != state.previous.end()) {
-                const ProcPrev& old = oldIt->second;
-                deltaCpu = proc.cpuTicks > old.cpuTicks ? proc.cpuTicks - old.cpuTicks : 0ULL;
-                deltaIo = proc.ioBytes > old.ioBytes ? proc.ioBytes - old.ioBytes : 0ULL;
-                deltaNet = netBytes > old.netBytes ? netBytes - old.netBytes : 0ULL;
-            }
-
-            nextState.previous[key] = { .cpuTicks = proc.cpuTicks, .ioBytes = proc.ioBytes, .netBytes = netBytes };
-            totalIo += deltaIo;
-
-            // Share of the whole processor
-            proc.cpu = std::min(100.0, static_cast<double>(deltaCpu) / static_cast<double>(deltaTotal) * 100.0);
-            proc.diskDelta = deltaIo;
-            proc.memory = static_cast<double>(proc.rssBytes) / static_cast<double>(memoryTotal) * 100.0;
-            proc.diskRate = static_cast<double>(deltaIo) / elapsed;
-            proc.network = static_cast<double>(deltaNet) / elapsed;
-            rows.push_back(std::move(proc));
+    const auto commitDrmList = [&](int pid, std::uint64_t startTime, std::vector<ParsedFdinfo>& entries) {
+        if (entries.empty()) {
+            return;
         }
-        ::closedir(procDir);
+        seenEngineGpus.clear();
+        enginePcts.clear();
+        std::optional<std::uint64_t> vramTotal;
+
+        for (auto& parsed : entries) {
+            if (parsed.vram.has_value()) {
+                vramTotal = vramTotal.value_or(0) + *parsed.vram;
+            }
+
+            DrmClientKey stateKey{
+                .pid = pid,
+                .startTime = startTime,
+                .device = std::move(parsed.device),
+                .clientId = std::move(parsed.clientId),
+            };
+            const auto oldIt = state.previousDrm.find(stateKey);
+
+            if (publish) {
+                if (!parsed.engines.empty()) {
+                    seenEngineGpus.insert(stateKey.device);
+                    if (oldIt != state.previousDrm.end()) {
+                        const auto& oldEngines = oldIt->second.engines;
+                        for (const auto& [eng, ns] : parsed.engines) {
+                            const auto prevEng = oldEngines.find(eng);
+                            if (prevEng != oldEngines.end()) {
+                                const std::uint64_t deltaNs = ns > prevEng->second ? ns - prevEng->second : 0ULL;
+                                const auto capIt = parsed.capacities.find(eng);
+                                const std::uint64_t cap = capIt != parsed.capacities.end() ? capIt->second : 1ULL;
+                                const double pct =
+                                    static_cast<double>(deltaNs) / (elapsedNs * static_cast<double>(cap)) * 100.0;
+                                enginePcts[{ .device = stateKey.device, .engine = eng }] += pct;
+                            }
+                        }
+                    }
+                }
+
+                if (!parsed.cycles.empty() && !parsed.totalCycles.empty()) {
+                    seenEngineGpus.insert(stateKey.device);
+                    if (oldIt != state.previousDrm.end()) {
+                        const auto& oldCycles = oldIt->second.cycles;
+                        const auto& oldTotals = oldIt->second.totalCycles;
+                        for (const auto& [eng, cyc] : parsed.cycles) {
+                            const auto totIt = parsed.totalCycles.find(eng);
+                            const auto prevCycIt = oldCycles.find(eng);
+                            const auto prevTotIt = oldTotals.find(eng);
+                            if (totIt != parsed.totalCycles.end() && prevCycIt != oldCycles.end() &&
+                                prevTotIt != oldTotals.end() && totIt->second > prevTotIt->second) {
+                                const std::uint64_t deltaCyc = cyc > prevCycIt->second ? cyc - prevCycIt->second : 0ULL;
+                                const std::uint64_t deltaTot = totIt->second - prevTotIt->second;
+                                const auto capIt = parsed.capacities.find(eng);
+                                const std::uint64_t cap = capIt != parsed.capacities.end() ? capIt->second : 1ULL;
+                                const double pct = static_cast<double>(deltaCyc) /
+                                                   (static_cast<double>(deltaTot) * static_cast<double>(cap)) * 100.0;
+                                enginePcts[{ .device = stateKey.device, .engine = eng }] += pct;
+                            }
+                        }
+                    }
+                }
+            }
+
+            nextState.previousDrm.emplace(std::move(stateKey), DrmClientPrev{
+                                                                   .engines = std::move(parsed.engines),
+                                                                   .cycles = std::move(parsed.cycles),
+                                                                   .totalCycles = std::move(parsed.totalCycles),
+                                                               });
+        }
+
+        if (publish) {
+            if (!seenEngineGpus.empty()) {
+                std::unordered_map<std::string, double> perGpu;
+                perGpu.reserve(seenEngineGpus.size());
+                for (const auto& dev : seenEngineGpus) {
+                    perGpu[dev] = 0.0;
+                }
+                for (const auto& [devEng, pct] : enginePcts) {
+                    auto& slot = perGpu[devEng.device];
+                    slot = std::max(slot, std::min(100.0, pct));
+                }
+
+                double maxRaw = 0.0;
+                double maxEff = 0.0;
+                for (const auto& [dev, pct] : perGpu) {
+                    maxRaw = std::max(maxRaw, pct);
+                    const double scale = drmPowerScaleFor(dev, drmPowerCards, drmScaleCache);
+                    maxEff = std::max(maxEff, pct * scale);
+                }
+                gpu.raw[pid] = maxRaw;
+                gpu.effective[pid] = maxEff;
+            }
+            if (vramTotal.has_value()) {
+                gpu.vram[pid] = *vramTotal;
+            }
+        }
+    };
+
+    const UniqueFd procDirFd(::open("/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+    if (procDirFd) {
+        const int dupFd = ::fcntl(procDirFd.get(), F_DUPFD_CLOEXEC, 0);
+        if (dupFd >= 0) {
+            if (DIR* const procDir = ::fdopendir(dupFd)) {
+                char relPath[64];
+                while (const dirent* const entry = ::readdir(procDir)) {
+                    const std::string_view pidName(entry->d_name);
+                    const auto pidOpt = parseUint64Exact(pidName);
+                    if (!pidOpt.has_value() || *pidOpt <= 1 ||
+                        *pidOpt > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+                        continue;
+                    }
+                    const int pid = static_cast<int>(*pidOpt);
+
+                    // Single-file steady-state read: open <pid>/stat directly relative to /proc
+                    if (!formatSubpath(relPath, sizeof(relPath), pidName, "stat")) {
+                        continue;
+                    }
+                    ParsedStat parsedStat;
+                    if (!readProcStatAt(procDirFd.get(), relPath, parsedStat, scratch)) {
+                        continue;
+                    }
+
+                    const ProcKey key{ .pid = pid, .startTime = parsedStat.startTime };
+                    const auto oldIt = state.previous.find(key);
+                    const ProcPrev* const oldPrev = oldIt != state.previous.end() ? &oldIt->second : nullptr;
+
+                    const bool execChanged =
+                        oldPrev != nullptr && oldPrev->hasMetadata &&
+                        (oldPrev->rawComm != parsedStat.name || oldPrev->startCode != parsedStat.startCode);
+
+                    ProcPrev nextPrev;
+                    nextPrev.cpuTicks = parsedStat.utime + parsedStat.stime;
+
+                    // Carry forward cached owner/access/metadata/PSS/DRM state when the process hasn't exec'd
+                    if (oldPrev != nullptr && !execChanged) {
+                        nextPrev.hasOwner = oldPrev->hasOwner;
+                        nextPrev.mine = oldPrev->mine;
+                        nextPrev.ioDenied = oldPrev->ioDenied;
+                        nextPrev.fdDenied = oldPrev->fdDenied;
+                        nextPrev.pssDenied = oldPrev->pssDenied;
+                        nextPrev.hasPss = oldPrev->hasPss;
+                        nextPrev.pssBytes = oldPrev->pssBytes;
+                        nextPrev.pssRssBytes = oldPrev->pssRssBytes;
+                        nextPrev.nextPssRefresh = oldPrev->nextPssRefresh;
+                        nextPrev.fdDiscovered = oldPrev->fdDiscovered;
+                        nextPrev.nextFdDiscovery = oldPrev->nextFdDiscovery;
+                    }
+
+                    if (!nextPrev.hasOwner) {
+                        struct stat st{};
+                        if (::fstatat(procDirFd.get(), entry->d_name, &st, 0) == 0) {
+                            nextPrev.mine = st.st_uid == ownUid();
+                            nextPrev.hasOwner = true;
+                        }
+                    }
+
+                    bool isKernel = parsedStat.vsize == 0;
+
+                    if (publish) {
+                        if (oldPrev != nullptr && oldPrev->hasMetadata && !execChanged && oldPrev->kernel == isKernel) {
+                            nextPrev.hasMetadata = true;
+                            nextPrev.kernel = oldPrev->kernel;
+                            nextPrev.rawComm = oldPrev->rawComm;
+                            nextPrev.startCode = oldPrev->startCode;
+                            nextPrev.name = oldPrev->name;
+                            nextPrev.command = oldPrev->command;
+                            nextPrev.app = oldPrev->app;
+                        } else if (isKernel) {
+                            nextPrev.hasMetadata = true;
+                            nextPrev.kernel = true;
+                            nextPrev.rawComm = parsedStat.name;
+                            nextPrev.startCode = parsedStat.startCode;
+                            nextPrev.name = parsedStat.name;
+                            nextPrev.command = QString::fromUtf8(
+                                parsedStat.name.data(), static_cast<qsizetype>(parsedStat.name.size()));
+                        } else {
+                            const bool isElectron = containsLowerAscii(parsedStat.name, "electron");
+                            const std::size_t cmdReadLimit = isElectron
+                                                                 ? std::numeric_limits<std::size_t>::max()
+                                                                 : std::max<std::size_t>(4096, k_maxCommandUtf8Bytes);
+                            if (!formatSubpath(relPath, sizeof(relPath), pidName, "cmdline") ||
+                                !readFileAtInto(procDirFd.get(), relPath, cmdScratch, cmdReadLimit)) {
+                                continue;
+                            }
+
+                            args.clear();
+                            std::string_view rest(cmdScratch);
+                            while (!rest.empty()) {
+                                const std::size_t nul = rest.find('\0');
+                                const std::string_view part =
+                                    nul == std::string_view::npos ? rest : rest.substr(0, nul);
+                                if (!part.empty()) {
+                                    args.push_back(part);
+                                }
+                                if (nul == std::string_view::npos) {
+                                    break;
+                                }
+                                rest.remove_prefix(nul + 1);
+                            }
+
+                            nextPrev.rawComm = parsedStat.name;
+                            nextPrev.startCode = parsedStat.startCode;
+                            nextPrev.hasMetadata = true;
+
+                            if (!args.empty()) {
+                                std::string fullCommand;
+                                const std::size_t maxLen =
+                                    isElectron ? std::numeric_limits<std::size_t>::max() : k_maxCommandUtf8Bytes;
+                                for (std::size_t i = 0; i < args.size(); ++i) {
+                                    if (fullCommand.size() >= maxLen) {
+                                        break;
+                                    }
+                                    if (i > 0) {
+                                        fullCommand.push_back(' ');
+                                    }
+                                    const std::size_t rem = maxLen - fullCommand.size();
+                                    fullCommand.append(args[i].substr(0, rem));
+                                }
+
+                                if (isElectron) {
+                                    nextPrev.app = extractElectronApp(fullCommand);
+                                }
+
+                                // Replace kernel-truncated 15-character names with the matching executable basename
+                                std::string displayName = parsedStat.name;
+                                if (displayName.size() >= 15) {
+                                    std::string_view first = args[0];
+                                    const std::size_t space = first.find(' ');
+                                    if (space != std::string_view::npos) {
+                                        first = first.substr(0, space);
+                                    }
+                                    const std::size_t slash = first.rfind('/');
+                                    const std::string_view exe =
+                                        slash == std::string_view::npos ? first : first.substr(slash + 1);
+                                    if (exe.starts_with(displayName)) {
+                                        displayName.assign(exe);
+                                    }
+                                }
+
+                                nextPrev.kernel = false;
+                                nextPrev.name = std::move(displayName);
+                                nextPrev.command =
+                                    QString::fromUtf8(fullCommand.data(), static_cast<qsizetype>(fullCommand.size()))
+                                        .left(k_maxCommandLength);
+                            } else {
+                                isKernel = true;
+                                nextPrev.kernel = true;
+                                nextPrev.name = parsedStat.name;
+                                nextPrev.command = QString::fromUtf8(
+                                    parsedStat.name.data(), static_cast<qsizetype>(parsedStat.name.size()));
+                            }
+                        }
+                    } else if (oldPrev != nullptr && !execChanged && oldPrev->hasMetadata) {
+                        nextPrev.hasMetadata = true;
+                        nextPrev.kernel = oldPrev->kernel;
+                        nextPrev.rawComm = oldPrev->rawComm;
+                        nextPrev.startCode = oldPrev->startCode;
+                        nextPrev.name = oldPrev->name;
+                        nextPrev.command = oldPrev->command;
+                        nextPrev.app = oldPrev->app;
+                    }
+
+                    // Disk I/O: only readable for own/privileged processes; EACCES is cached per (pid, startTime)
+                    std::uint64_t ioBytes = 0;
+                    if (!isKernel && !nextPrev.ioDenied && formatSubpath(relPath, sizeof(relPath), pidName, "io")) {
+                        ioBytes = readIoBytesAt(procDirFd.get(), relPath, scratch, nextPrev.ioDenied);
+                    }
+                    nextPrev.ioBytes = ioBytes;
+
+                    // RSS-gated PSS caching:
+                    // Skip PTE walks for tiny (<4 MiB) and unchanged processes, refreshing only on
+                    // >=4 MiB or >=5% RSS delta or a staggered 30s budget.
+                    std::uint64_t memoryBytes = parsedStat.rssPages * pageSize;
+                    if (publish) {
+                        const std::uint64_t rssBytes = memoryBytes;
+                        if (nextPrev.mine && !isKernel && rssBytes >= k_pssMinRssBytes && !nextPrev.pssDenied) {
+                            bool needPssRefresh = !nextPrev.hasPss || now >= nextPrev.nextPssRefresh;
+                            if (!needPssRefresh) {
+                                const std::uint64_t rssDelta = rssBytes > nextPrev.pssRssBytes
+                                                                   ? rssBytes - nextPrev.pssRssBytes
+                                                                   : nextPrev.pssRssBytes - rssBytes;
+                                if (rssDelta >= k_pssRssDeltaBytes ||
+                                    (nextPrev.pssRssBytes > 0 && rssDelta * 20ULL >= nextPrev.pssRssBytes)) {
+                                    needPssRefresh = true;
+                                }
+                            }
+
+                            if (needPssRefresh) {
+                                const bool firstPss = !nextPrev.hasPss;
+                                if (formatSubpath(relPath, sizeof(relPath), pidName, "smaps_rollup")) {
+                                    if (const auto pss =
+                                            readPssBytesAt(procDirFd.get(), relPath, scratch, nextPrev.pssDenied)) {
+                                        memoryBytes = *pss;
+                                        nextPrev.hasPss = true;
+                                        nextPrev.pssBytes = *pss;
+                                        nextPrev.pssRssBytes = rssBytes;
+                                        nextPrev.nextPssRefresh =
+                                            firstPss ? now + std::chrono::milliseconds(k_pssRefreshIntervalMs / 2) +
+                                                           staggeredOffset(pid, k_pssRefreshIntervalMs / 2)
+                                                     : now + std::chrono::milliseconds(k_pssRefreshIntervalMs);
+                                    } else {
+                                        nextPrev.hasPss = false;
+                                    }
+                                }
+                            } else {
+                                memoryBytes = std::min(nextPrev.pssBytes, rssBytes);
+                            }
+                        } else if (rssBytes < k_pssMinRssBytes) {
+                            nextPrev.hasPss = false;
+                        }
+                    }
+
+                    // Cached DRM FD list with instant invalidation on FD close/reuse and staggered 20s discovery
+                    bool fdScannedThisTick = false;
+                    if (!isKernel && !nextPrev.fdDenied) {
+                        bool needFullFdScan = !nextPrev.fdDiscovered || now >= nextPrev.nextFdDiscovery;
+
+                        if (!needFullFdScan && oldPrev != nullptr && !execChanged && !oldPrev->drmFds.empty()) {
+                            fastParsedDrm.clear();
+                            bool invalidated = false;
+                            for (const CachedDrmFd& cached : oldPrev->drmFds) {
+                                if (!formatSubpath2(relPath, sizeof(relPath), pidName, "fdinfo", cached.fdName) ||
+                                    !readFileAtInto(procDirFd.get(), relPath, fdinfoScratch)) {
+                                    invalidated = true;
+                                    break;
+                                }
+                                auto parsed = parseDrmFdinfo(fdinfoScratch, cached.fdName, publish);
+                                if (!parsed.has_value() || parsed->device != cached.device ||
+                                    parsed->clientId != cached.clientId) {
+                                    invalidated = true;
+                                    break;
+                                }
+                                fastParsedDrm.push_back(std::move(*parsed));
+                            }
+
+                            if (invalidated) {
+                                needFullFdScan = true;
+                            } else {
+                                nextPrev.drmFds = oldPrev->drmFds;
+                                commitDrmList(pid, parsedStat.startTime, fastParsedDrm);
+                            }
+                        }
+
+                        if (needFullFdScan && formatSubpath(relPath, sizeof(relPath), pidName, "fd")) {
+                            UniqueFd fdDirFd(::openat(procDirFd.get(), relPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+                            if (!fdDirFd) {
+                                if (isAccessDenied(errno)) {
+                                    nextPrev.fdDenied = true;
+                                }
+                            } else if (DIR* const fdDir = ::fdopendir(fdDirFd.get())) {
+                                (void)fdDirFd.release();
+                                const int dirFd = ::dirfd(fdDir);
+                                fdScannedThisTick = true;
+
+                                UniqueFd fdinfoDirFd;
+                                bool fdinfoOpenAttempted = false;
+                                bool hasDrm = false;
+                                fastParsedDrm.clear();
+
+                                char linkBuf[64];
+                                while (const dirent* const fdEntry = ::readdir(fdDir)) {
+                                    if (fdEntry->d_name[0] == '.') {
+                                        continue;
+                                    }
+                                    const ssize_t len = ::readlinkat(dirFd, fdEntry->d_name, linkBuf, sizeof(linkBuf));
+                                    if (len <= 0) {
+                                        continue;
+                                    }
+                                    const std::string_view target(linkBuf, static_cast<std::size_t>(len));
+
+                                    if (target.starts_with("/dev/dri/")) {
+                                        if (!fdinfoOpenAttempted) {
+                                            fdinfoOpenAttempted = true;
+                                            if (formatSubpath(relPath, sizeof(relPath), pidName, "fdinfo")) {
+                                                fdinfoDirFd = UniqueFd(::openat(
+                                                    procDirFd.get(), relPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+                                            }
+                                        }
+                                        if (!fdinfoDirFd ||
+                                            !readFileAtInto(fdinfoDirFd.get(), fdEntry->d_name, fdinfoScratch)) {
+                                            continue;
+                                        }
+                                        auto parsed = parseDrmFdinfo(fdinfoScratch, fdEntry->d_name, publish);
+                                        if (!parsed.has_value()) {
+                                            continue;
+                                        }
+                                        if (!hasDrm) {
+                                            hasDrm = true;
+                                            seenClients.clear();
+                                        }
+                                        const ClientPairKey pairKey{
+                                            .device = parsed->device,
+                                            .clientId = parsed->clientId,
+                                        };
+                                        if (!seenClients.insert(pairKey).second) {
+                                            continue;
+                                        }
+                                        nextPrev.drmFds.push_back({
+                                            .fdName = fdEntry->d_name,
+                                            .device = parsed->device,
+                                            .clientId = parsed->clientId,
+                                        });
+                                        fastParsedDrm.push_back(std::move(*parsed));
+                                    } else if (!unknownSocketInodes.empty() && target.size() > 9 &&
+                                               target.starts_with("socket:[") && target.back() == ']') {
+                                        if (const auto inode = parseUint64Exact(target.substr(8, target.size() - 9))) {
+                                            if (unknownSocketInodes.erase(*inode) > 0) {
+                                                nextState.socketOwners[*inode] = {
+                                                    .pid = pid,
+                                                    .startTime = parsedStat.startTime,
+                                                };
+                                                netBytesByPid[pid] += tcpBytesByInode->at(*inode);
+                                            }
+                                        }
+                                    }
+                                }
+                                ::closedir(fdDir);
+
+                                const bool firstDiscovery = !nextPrev.fdDiscovered;
+                                nextPrev.fdDiscovered = true;
+                                nextPrev.nextFdDiscovery =
+                                    firstDiscovery ? now + std::chrono::milliseconds(k_fdDiscoveryIntervalMs / 2) +
+                                                         staggeredOffset(pid, k_fdDiscoveryIntervalMs / 2)
+                                                   : now + std::chrono::milliseconds(k_fdDiscoveryIntervalMs);
+
+                                if (hasDrm) {
+                                    commitDrmList(pid, parsedStat.startTime, fastParsedDrm);
+                                }
+                            }
+                        }
+                    }
+
+                    std::uint64_t deltaCpu = 0;
+                    std::uint64_t deltaIo = 0;
+                    if (oldPrev != nullptr) {
+                        deltaCpu = nextPrev.cpuTicks > oldPrev->cpuTicks ? nextPrev.cpuTicks - oldPrev->cpuTicks : 0ULL;
+                        deltaIo = ioBytes > oldPrev->ioBytes ? ioBytes - oldPrev->ioBytes : 0ULL;
+                    }
+                    totalIo += deltaIo;
+
+                    AliveProcInfo alive;
+                    alive.pid = pid;
+                    alive.startTime = parsedStat.startTime;
+                    if (pidName.size() < alive.pidName.size()) {
+                        std::memcpy(alive.pidName.data(), pidName.data(), pidName.size() + 1);
+                        alive.pidNameLen = pidName.size();
+                    }
+                    alive.kernel = isKernel;
+                    alive.fdScannedThisTick = fdScannedThisTick;
+
+                    if (publish) {
+                        alive.rowIndex = rows.size();
+                        RawProcess proc;
+                        proc.pid = pid;
+                        proc.ppid = parsedStat.ppid;
+                        proc.name = nextPrev.name;
+                        proc.command = nextPrev.command;
+                        proc.kernel = isKernel;
+                        proc.app = nextPrev.app;
+                        proc.mine = nextPrev.mine;
+                        proc.cpuTicks = nextPrev.cpuTicks;
+                        proc.startTime = parsedStat.startTime;
+                        proc.ioBytes = ioBytes;
+                        proc.memoryBytes = memoryBytes;
+                        // Share of the whole processor
+                        proc.cpu =
+                            std::min(100.0, static_cast<double>(deltaCpu) / static_cast<double>(deltaTotal) * 100.0);
+                        proc.diskDelta = deltaIo;
+                        proc.memory = static_cast<double>(memoryBytes) / static_cast<double>(memoryTotal) * 100.0;
+                        proc.diskRate = static_cast<double>(deltaIo) / elapsed;
+                        rows.push_back(std::move(proc));
+                    }
+
+                    aliveProcs.push_back(alive);
+                    aliveStartByPid[pid] = parsedStat.startTime;
+                    nextState.previous.emplace(key, std::move(nextPrev));
+                }
+                ::closedir(procDir);
+            } else {
+                ::close(dupFd);
+            }
+        }
+    }
+
+    // Resolve TCP socket ownership for live sockets:
+    // 1. Validate cached socket->(pid, startTime) owners against alive processes
+    // 2. Only if genuinely new/reassigned socket inodes exist, scan /proc/<pid>/fd with early exit
+    // 3. Cache unresolved inodes (e.g. root/other-user sockets) as pid=0 so they never re-trigger scans
+    if (tcpBytesByInode.has_value()) {
+        for (const auto& [inode, bytes] : *tcpBytesByInode) {
+            if (nextState.socketOwners.contains(inode)) {
+                continue;
+            }
+            if (const auto cachedIt = state.socketOwners.find(inode); cachedIt != state.socketOwners.end()) {
+                const CachedSocketOwner& owner = cachedIt->second;
+                if (owner.pid == 0) {
+                    nextState.socketOwners.emplace(inode, owner);
+                } else {
+                    const auto aliveIt = aliveStartByPid.find(owner.pid);
+                    if (aliveIt != aliveStartByPid.end() && aliveIt->second == owner.startTime) {
+                        nextState.socketOwners.emplace(inode, owner);
+                        netBytesByPid[owner.pid] += bytes;
+                    } else {
+                        unknownSocketInodes.insert(inode);
+                    }
+                }
+            }
+        }
+
+        if (!unknownSocketInodes.empty() && procDirFd) {
+            char relPath[64];
+            char linkBuf[64];
+            for (const AliveProcInfo& info : aliveProcs) {
+                if (unknownSocketInodes.empty()) {
+                    break;
+                }
+                if (info.kernel || info.fdScannedThisTick || info.pidNameLen == 0) {
+                    continue;
+                }
+                const ProcKey key{ .pid = info.pid, .startTime = info.startTime };
+                const auto prevIt = nextState.previous.find(key);
+                if (prevIt == nextState.previous.end() || prevIt->second.fdDenied) {
+                    continue;
+                }
+                const std::string_view pidName(info.pidName.data(), info.pidNameLen);
+                if (!formatSubpath(relPath, sizeof(relPath), pidName, "fd")) {
+                    continue;
+                }
+                UniqueFd fdDirFd(::openat(procDirFd.get(), relPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+                if (!fdDirFd) {
+                    if (isAccessDenied(errno)) {
+                        prevIt->second.fdDenied = true;
+                    }
+                    continue;
+                }
+                if (DIR* const fdDir = ::fdopendir(fdDirFd.get())) {
+                    (void)fdDirFd.release();
+                    const int dirFd = ::dirfd(fdDir);
+                    while (const dirent* const fdEntry = ::readdir(fdDir)) {
+                        if (fdEntry->d_name[0] == '.') {
+                            continue;
+                        }
+                        const ssize_t len = ::readlinkat(dirFd, fdEntry->d_name, linkBuf, sizeof(linkBuf));
+                        if (len <= 9) {
+                            continue;
+                        }
+                        const std::string_view target(linkBuf, static_cast<std::size_t>(len));
+                        if (!target.starts_with("socket:[") || target.back() != ']') {
+                            continue;
+                        }
+                        if (const auto inode = parseUint64Exact(target.substr(8, target.size() - 9))) {
+                            if (unknownSocketInodes.erase(*inode) > 0) {
+                                nextState.socketOwners[*inode] = {
+                                    .pid = info.pid,
+                                    .startTime = info.startTime,
+                                };
+                                netBytesByPid[info.pid] += tcpBytesByInode->at(*inode);
+                                if (unknownSocketInodes.empty()) {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    ::closedir(fdDir);
+                }
+            }
+
+            for (const std::uint64_t unresolved : unknownSocketInodes) {
+                nextState.socketOwners[unresolved] = { .pid = 0, .startTime = 0 };
+            }
+        }
+    }
+
+    // Apply network totals & deltas
+    const auto& activeNetMap = tcpBytesByInode.has_value() ? netBytesByPid : fallbackNetUsage;
+    for (const AliveProcInfo& info : aliveProcs) {
+        const ProcKey key{ .pid = info.pid, .startTime = info.startTime };
+        const auto netIt = activeNetMap.find(info.pid);
+        const std::uint64_t netBytes = netIt != activeNetMap.end() ? netIt->second : 0ULL;
+        nextState.previous[key].netBytes = netBytes;
+
+        if (publish && info.rowIndex < rows.size()) {
+            std::uint64_t deltaNet = 0;
+            if (const auto oldIt = state.previous.find(key); oldIt != state.previous.end()) {
+                deltaNet = netBytes > oldIt->second.netBytes ? netBytes - oldIt->second.netBytes : 0ULL;
+            }
+            rows[info.rowIndex].network = static_cast<double>(deltaNet) / elapsed;
+        }
+    }
+
+    SnapshotResult result;
+    result.generation = generation;
+    result.publish = publish;
+    result.nextState = std::move(nextState);
+
+    if (!publish) {
+        return result;
+    }
+
+    if (!nvidiaSmiExecutable.isEmpty() && !allNvidiaGpusSuspended(nvidiaRuntimeStatusFiles)) {
+        mergeGpuSnapshot(readNvidiaGpuUsage(nvidiaSmiExecutable), gpu);
     }
 
     // Propagate Electron app name to helper processes (zygote, GPU, utility)
@@ -1314,155 +2415,6 @@ Processes::SnapshotResult Processes::takeSnapshot(SnapshotState state, int gener
         }
     }
 
-    // Per-process DRM fdinfo GPU usage and VRAM
-    GpuSnapshot gpu;
-    const double elapsedNs = std::max(1.0, elapsed * 1'000'000'000.0);
-    std::unordered_map<std::string, double> drmScaleCache;
-
-    for (const auto& proc : rows) {
-        if (proc.kernel) {
-            continue;
-        }
-        const std::string fdDirPath = "/proc/" + std::to_string(proc.pid) + "/fd";
-        DIR* const fdDir = ::opendir(fdDirPath.c_str());
-        if (!fdDir) {
-            continue;
-        }
-        const int dirFd = ::dirfd(fdDir);
-
-        std::unordered_set<ClientPairKey, ClientPairKeyHash> seenClients;
-        std::unordered_set<std::string> seenEngineGpus;
-        std::unordered_map<DevEngineKey, double, DevEngineKeyHash> enginePcts;
-        std::optional<std::uint64_t> vramTotal;
-
-        std::array<char, 256> linkBuf{};
-        while (const dirent* const entry = ::readdir(fdDir)) {
-            if (entry->d_name[0] == '.') {
-                continue;
-            }
-            const ssize_t len = ::readlinkat(dirFd, entry->d_name, linkBuf.data(), linkBuf.size() - 1);
-            if (len <= 0) {
-                continue;
-            }
-            const std::string_view target(linkBuf.data(), static_cast<std::size_t>(len));
-            if (!target.starts_with("/dev/dri/")) {
-                continue;
-            }
-
-            const std::string fdinfoPath = "/proc/" + std::to_string(proc.pid) + "/fdinfo/" + entry->d_name;
-            const auto fdinfoData = readFileBytes(fdinfoPath.c_str());
-            if (!fdinfoData.has_value()) {
-                continue;
-            }
-            const auto parsed = parseDrmFdinfo(*fdinfoData, entry->d_name);
-            if (!parsed.has_value()) {
-                continue;
-            }
-
-            const ClientPairKey pairKey{ .device = parsed->device, .clientId = parsed->clientId };
-            if (!seenClients.insert(pairKey).second) {
-                continue;
-            }
-
-            if (parsed->vram.has_value()) {
-                vramTotal = vramTotal.value_or(0) + *parsed->vram;
-            }
-
-            const DrmClientKey stateKey{
-                .pid = proc.pid,
-                .startTime = proc.startTime,
-                .device = parsed->device,
-                .clientId = parsed->clientId,
-            };
-            const auto oldIt = state.previousDrm.find(stateKey);
-            nextState.previousDrm[stateKey] = {
-                .engines = parsed->engines,
-                .cycles = parsed->cycles,
-                .totalCycles = parsed->totalCycles,
-            };
-
-            if (!parsed->engines.empty()) {
-                seenEngineGpus.insert(parsed->device);
-                if (oldIt != state.previousDrm.end()) {
-                    const auto& oldEngines = oldIt->second.engines;
-                    for (const auto& [eng, ns] : parsed->engines) {
-                        const auto prevEng = oldEngines.find(eng);
-                        if (prevEng != oldEngines.end()) {
-                            const std::uint64_t deltaNs = ns > prevEng->second ? ns - prevEng->second : 0ULL;
-                            const auto capIt = parsed->capacities.find(eng);
-                            const std::uint64_t cap = capIt != parsed->capacities.end() ? capIt->second : 1ULL;
-                            const double pct =
-                                static_cast<double>(deltaNs) / (elapsedNs * static_cast<double>(cap)) * 100.0;
-                            enginePcts[{ .device = parsed->device, .engine = eng }] += pct;
-                        }
-                    }
-                }
-            }
-
-            if (!parsed->cycles.empty() && !parsed->totalCycles.empty()) {
-                seenEngineGpus.insert(parsed->device);
-                if (oldIt != state.previousDrm.end()) {
-                    const auto& oldCycles = oldIt->second.cycles;
-                    const auto& oldTotals = oldIt->second.totalCycles;
-                    for (const auto& [eng, cyc] : parsed->cycles) {
-                        const auto totIt = parsed->totalCycles.find(eng);
-                        const auto prevCycIt = oldCycles.find(eng);
-                        const auto prevTotIt = oldTotals.find(eng);
-                        if (totIt != parsed->totalCycles.end() && prevCycIt != oldCycles.end() &&
-                            prevTotIt != oldTotals.end() && totIt->second > prevTotIt->second) {
-                            const std::uint64_t deltaCyc = cyc > prevCycIt->second ? cyc - prevCycIt->second : 0ULL;
-                            const std::uint64_t deltaTot = totIt->second - prevTotIt->second;
-                            const auto capIt = parsed->capacities.find(eng);
-                            const std::uint64_t cap = capIt != parsed->capacities.end() ? capIt->second : 1ULL;
-                            const double pct = static_cast<double>(deltaCyc) /
-                                               (static_cast<double>(deltaTot) * static_cast<double>(cap)) * 100.0;
-                            enginePcts[{ .device = parsed->device, .engine = eng }] += pct;
-                        }
-                    }
-                }
-            }
-        }
-        ::closedir(fdDir);
-
-        if (!seenEngineGpus.empty()) {
-            std::unordered_map<std::string, double> perGpu;
-            for (const auto& dev : seenEngineGpus) {
-                perGpu[dev] = 0.0;
-            }
-            for (const auto& [devEng, pct] : enginePcts) {
-                auto& slot = perGpu[devEng.device];
-                slot = std::max(slot, std::min(100.0, pct));
-            }
-
-            double maxRaw = 0.0;
-            double maxEff = 0.0;
-            for (const auto& [dev, pct] : perGpu) {
-                maxRaw = std::max(maxRaw, pct);
-                const double scale = publish ? drmPowerScaleFor(dev, drmPowerCards, drmScaleCache) : 1.0;
-                maxEff = std::max(maxEff, pct * scale);
-            }
-            gpu.raw[proc.pid] = maxRaw;
-            gpu.effective[proc.pid] = maxEff;
-        }
-
-        if (vramTotal.has_value()) {
-            gpu.vram[proc.pid] = *vramTotal;
-        }
-    }
-
-    if (publish) {
-        mergeNvidiaGpuUsage(nvidiaSmiExecutable, gpu);
-    }
-
-    SnapshotResult result;
-    result.generation = generation;
-    result.publish = publish;
-    result.nextState = std::move(nextState);
-
-    if (!publish) {
-        return result;
-    }
-
     std::ranges::sort(rows, [](const RawProcess& a, const RawProcess& b) {
         if (a.cpu > b.cpu) {
             return true;
@@ -1470,7 +2422,13 @@ Processes::SnapshotResult Processes::takeSnapshot(SnapshotState state, int gener
         if (a.cpu < b.cpu) {
             return false;
         }
-        return a.network > b.network;
+        if (a.network > b.network) {
+            return true;
+        }
+        if (a.network < b.network) {
+            return false;
+        }
+        return a.pid < b.pid;
     });
 
     result.rows.reserve(static_cast<qsizetype>(rows.size()));
@@ -1484,7 +2442,7 @@ Processes::SnapshotResult Processes::takeSnapshot(SnapshotState state, int gener
         map.insert(u"app"_s, QString::fromUtf8(proc.app.data(), static_cast<qsizetype>(proc.app.size())));
         map.insert(u"mine"_s, proc.mine);
         map.insert(u"cpu"_s, proc.cpu);
-        map.insert(u"memoryBytes"_s, static_cast<qreal>(proc.rssBytes));
+        map.insert(u"memoryBytes"_s, static_cast<qreal>(proc.memoryBytes));
         map.insert(u"memory"_s, proc.memory);
         map.insert(u"diskRate"_s, proc.diskRate);
         map.insert(
