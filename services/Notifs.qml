@@ -169,10 +169,19 @@ Singleton {
         // as it did before popups were decided per monitor
         onNotified: (notif, popup) => {
             const shouldPopup = popup && !(GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && root.hasFullscreen());
-            if (shouldPopup && !root.isSoundMuted(notif))
+            if (shouldPopup && !soundCooldown.running && !root.isSoundMuted(notif)) {
                 SoundEffects.play("notification");
+                soundCooldown.start();
+            }
             root.notified(notif, shouldPopup);
         }
+    }
+
+    // Several notifications arriving together make one sound rather than one each on top of each other
+    Timer {
+        id: soundCooldown
+
+        interval: 1000
     }
 
     NotificationServer {
