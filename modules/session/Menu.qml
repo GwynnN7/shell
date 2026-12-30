@@ -11,6 +11,7 @@ import Caelestia.Services
 import qs.components
 import qs.services
 import qs.utils
+import qs.modules.session
 import qs.modules.bar.components as BarComponents
 
 // The session menu: a dial in the corner the bar's power button is in, over a panel that covers the

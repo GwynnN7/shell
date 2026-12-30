@@ -5,7 +5,6 @@ import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
-import qs.components
 import qs.services
 import qs.utils
 import qs.modules.session as Session
