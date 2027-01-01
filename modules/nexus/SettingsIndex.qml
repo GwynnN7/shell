@@ -1436,17 +1436,24 @@ QtObject {
             page: "panels",
             path: [16],
             title: Tr.tr("Session menu"),
-            section: Tr.tr("Behaviour"),
-            label: Tr.tr("Drag open from"),
-            subtext: Tr.tr("The edge of the screen it can be pulled out from. It always opens in the power button's corner")
+            section: Tr.tr("Style"),
+            label: Tr.tr("Menu style"),
+            subtext: Tr.tr("A dial over the whole screen, or the older strip of buttons on its edge"),
+            keywords: "power menu old classic dial"
         },
         {
             page: "panels",
             path: [16],
             title: Tr.tr("Session menu"),
             section: Tr.tr("Behaviour"),
-            label: Tr.tr("Vim keybinds"),
-            subtext: Tr.tr("Move between the actions with Ctrl+N/P as well as the arrows and H/J/K/L")
+            label: Tr.tr("Drag open from")
+        },
+        {
+            page: "panels",
+            path: [16],
+            title: Tr.tr("Session menu"),
+            section: Tr.tr("Behaviour"),
+            label: Tr.tr("Vim keybinds")
         },
         {
             page: "panels",

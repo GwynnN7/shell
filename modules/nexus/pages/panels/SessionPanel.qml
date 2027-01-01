@@ -9,7 +9,7 @@ import qs.components
 import qs.components.controls
 import qs.modules.nexus.common
 
-// What the session menu (the dial that opens from the bar's power button, or with the session keybind)
+// What the session menu (opened from the bar's power button, or with the session keybind) looks like and
 // offers. The animation beside it is set under Shell assets instead.
 PageBase {
     id: root
@@ -34,6 +34,19 @@ PageBase {
         }
     ]
 
+    // In the order of the SessionStyle enum
+    readonly property list<MenuItem> styleItems: [
+        MenuItem {
+            text: Tr.tr("Dial")
+            icon: "data_usage"
+        },
+        MenuItem {
+            text: Tr.tr("Classic")
+            icon: "view_agenda"
+        }
+    ]
+    readonly property bool classic: Config.session.style === SessionStyle.Classic
+
     title: Tr.tr("Session menu")
     isSubPage: true
 
@@ -45,13 +58,28 @@ PageBase {
 
         SectionHeader {
             first: true
+            text: Tr.tr("Style")
+        }
+
+        SelectRow {
+            // SEARCH: power menu old classic dial
+            first: true
+            last: true
+            label: Tr.tr("Menu style")
+            subtext: Tr.tr("A dial over the whole screen, or the older strip of buttons on its edge")
+            menuItems: root.styleItems
+            active: root.styleItems[Config.session.style]
+            onSelected: item => GlobalConfig.session.style = root.styleItems.indexOf(item)
+        }
+
+        SectionHeader {
             text: Tr.tr("Actions")
         }
 
         StyledText {
             Layout.fillWidth: true
             Layout.bottomMargin: Tokens.spacing.small
-            text: Tr.tr("What is on the dial, from the top down. Switch one off to keep it from showing. Hibernating needs swap set up for it.")
+            text: Tr.tr("What is on the menu, from the top down. Switch one off to keep it from showing. Hibernating needs swap set up for it.")
             color: Colours.palette.outline
             font: Tokens.font.label.small
             wrapMode: Text.WordWrap
@@ -106,7 +134,7 @@ PageBase {
         SelectRow {
             first: true
             label: Tr.tr("Drag open from")
-            subtext: Tr.tr("The edge of the screen it can be pulled out from. It always opens in the power button's corner")
+            subtext: root.classic ? Tr.tr("The edge of the screen it sits on and can be pulled out from") : Tr.tr("The edge of the screen it can be pulled out from. It always opens in the power button's corner")
             menuItems: root.sideItems
             active: root.sideItems[Config.session.side]
             onSelected: item => GlobalConfig.session.side = root.sideItems.indexOf(item)
@@ -114,7 +142,7 @@ PageBase {
 
         ToggleRow {
             text: Tr.tr("Vim keybinds")
-            subtext: Tr.tr("Move between the actions with Ctrl+N/P as well as the arrows and H/J/K/L")
+            subtext: root.classic ? Tr.tr("Move between the actions with Ctrl+N/P, Ctrl+J/K and Tab as well as the arrows") : Tr.tr("Move between the actions with Ctrl+N/P as well as the arrows and H/J/K/L")
             checked: Config.session.vimKeybinds
             onToggled: GlobalConfig.session.vimKeybinds = checked
         }

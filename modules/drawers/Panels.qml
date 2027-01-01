@@ -109,8 +109,10 @@ Item {
         fullscreen: root.fullscreen
         sidebarPanel: sidebar
         osdPanel: osdWrapper
+        sessionPanel: sessionWrapper
         utilitiesPanel: utilities
         osdSame: root.osdLeft === root.notifsLeft
+        sessionSame: root.sessionLeft === root.notifsLeft
         utilitiesSame: root.stackLeft === root.notifsLeft
         stackSame: root.notifsWithStack
         atLeft: root.notifsLeft

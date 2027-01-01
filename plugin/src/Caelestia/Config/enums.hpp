@@ -24,6 +24,9 @@ ENUM(PanelEdge, Top, Bottom)
 ENUM(PanelAlign, Start, Center, End)
 // Which side edge a panel that opens from the left or right (OSD, session menu, sidebar) comes from
 ENUM(PanelSide, Left, Right)
+// What the session menu looks like: the dial over the whole screen, or the strip of buttons on a side edge that
+// came before it
+ENUM(SessionStyle, Dial, Classic)
 // What resting the pointer in a screen corner does. A corner can only ever do one thing, so this is
 // per corner rather than a set of flags. The capture actions run the same scripts as their launcher
 // actions. Appended so the existing values keep their numbers in the config file

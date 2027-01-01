@@ -2,10 +2,14 @@ pragma Singleton
 
 import Quickshell
 import Caelestia.I18n
+import Caelestia.Services
+import qs.services
 import "Dial.js" as Dial
 
-// NOTE(fork): what can go on the session menu's dial, for the menu itself (Menu.qml) and its preview in
-// the desktop editor (modules/background/DeskSessionPreview.qml). Both pass their screen's Config.session
+// NOTE(fork): what can go on the session menu, for the dial (Menu.qml), the classic menu (Content.qml) and
+// their preview in the desktop editor (modules/background/DeskSessionPreview.qml). Each passes its screen's
+// Config.session. CAELESTIA_POWER_DRY_RUN=1 in the shell's environment logs the action that would have run
+// instead of running it
 Singleton {
     id: root
 
@@ -48,6 +52,23 @@ Singleton {
                 command: session.commands.reboot
             }
         };
+    }
+
+    function run(session: var, id: string): void {
+        const command = root.builtin(session)[id]?.command ?? [];
+        if (Quickshell.env("CAELESTIA_POWER_DRY_RUN") === "1") {
+            console.info("Session menu dry run:", id, JSON.stringify(command));
+            return;
+        }
+
+        // Locks in-process, like the lock shortcut
+        if (id === "lock") {
+            ShellState.lockSession();
+            return;
+        }
+
+        if (command.length > 0 && !SessionManager.exec(command))
+            Quickshell.execDetached(command);
     }
 
     // The entries switched on, in their order, each with its angle on the dial

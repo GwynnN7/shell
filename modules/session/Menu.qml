@@ -7,7 +7,6 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
-import Caelestia.Services
 import qs.components
 import qs.services
 import qs.utils
@@ -22,8 +21,7 @@ import qs.modules.bar.components as BarComponents
 //
 // NOTE(fork): what is on the dial is Config.session.entries, in that order and evenly spaced, with the
 // user's own icons and commands. The corner follows the power button, so the bar can be on any edge;
-// with no button to go by it takes the bar's end of the screen. CAELESTIA_POWER_DRY_RUN=1 in the
-// shell's environment logs the action that would have run instead of running it
+// with no button to go by it takes the bar's end of the screen.
 Item {
     id: root
 
@@ -35,7 +33,9 @@ Item {
     required property real borderThickness
     required property real borderRounding
 
-    readonly property bool opened: screenState.session && Config.session.enabled
+    // The classic menu is a panel instead (Wrapper.qml)
+    readonly property bool dialStyle: Config.session.style === SessionStyle.Dial
+    readonly property bool opened: screenState.session && Config.session.enabled && dialStyle
     readonly property alias popoutPanel: popoutPanel
     readonly property alias reveal: motion.panelReveal
     // NOTE(fork): the desktop shows through, blurred by the compositor (daemons/BlurController.qml).
@@ -45,8 +45,6 @@ Item {
     readonly property bool flipDialY: powerOrigin.y < height / 2
     property matrix4x4 deformMatrix: Qt.matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 
-    // Everything an entry id can map to
-    readonly property var builtinActions: SessionActions.builtin(Config.session)
     readonly property var actions: SessionActions.onDial(Config.session, root.flipDialY)
 
     // Where the bar has what the menu takes the place of, and stands in for while it is up
@@ -127,23 +125,6 @@ Item {
             return;
         pendingAction = action;
         dismiss();
-    }
-
-    function execute(id: string): void {
-        if (Quickshell.env("CAELESTIA_POWER_DRY_RUN") === "1") {
-            console.info("Session menu dry run:", id, JSON.stringify(root.builtinActions[id]?.command ?? []));
-            return;
-        }
-
-        // Locks in-process, like the lock shortcut
-        if (id === "lock") {
-            ShellState.lockSession();
-            return;
-        }
-
-        const command = root.builtinActions[id]?.command ?? [];
-        if (command.length > 0 && !SessionManager.exec(command))
-            Quickshell.execDetached(command);
     }
 
     Config.screen: screen.name
@@ -262,7 +243,7 @@ Item {
         anchors.fill: parent
         // Built ahead of time and kept, so opening doesn't wait for the font and shapes. Nothing in it
         // runs while it is hidden
-        active: Config.session.enabled
+        active: Config.session.enabled && root.dialStyle
         asynchronous: true
         onLoaded: Qt.callLater(root.preparePointer)
 
@@ -368,7 +349,7 @@ Item {
         onTriggered: {
             const action = root.pendingAction;
             root.pendingAction = "";
-            root.execute(action);
+            SessionActions.run(Config.session, action);
         }
     }
 }

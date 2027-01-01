@@ -129,12 +129,12 @@ StyledWindow {
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     // The session menu goes over everything, a fullscreen window included
-    WlrLayershell.layer: sessionMenu.opened || sessionMenu.visible || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: sessionMenu.opened || sessionMenu.visible || panels.session.shown || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     // The sidebar takes the keyboard for the fields in its tabs, the game in its empty
     // notification dock, and Alt+Left and Alt+Right to move between the tabs
-    WlrLayershell.keyboardFocus: sessionMenu.opened ? WlrKeyboardFocus.Exclusive : screenState.launcher || (screenState.dashboard && screenState.processList) || screenState.sidebar ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: sessionMenu.opened ? WlrKeyboardFocus.Exclusive : panels.session.shouldBeActive || screenState.launcher || (screenState.dashboard && screenState.processList) || screenState.sidebar ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    mask: sessionMenu.opened ? null : hasFullscreen ? emptyRegion : regions
+    mask: sessionMenu.opened ? null : hasFullscreen && !panels.session.shown ? emptyRegion : regions
 
     anchors.top: true
     anchors.bottom: true
@@ -214,9 +214,11 @@ StyledWindow {
             // (DeskEditor.qml); clicking in its drawer must not put them away
             if (s.deskEdit)
                 return false;
-            // The session menu takes the keyboard outright and covers the screen
+            // The session menu's dial takes the keyboard outright and covers the screen
             if (sessionMenu.opened)
                 return false;
+            if (panels.session.shouldBeActive)
+                return true;
             if ((s.launcher && conf.launcher.enabled) || (s.sidebar && conf.sidebar.enabled))
                 return true;
             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
@@ -228,6 +230,8 @@ StyledWindow {
         windows: [root]
         onCleared: {
             root.screenState.launcher = false;
+            if (!sessionMenu.opened)
+                root.screenState.session = false;
             root.screenState.sidebar = false;
             root.screenState.dashboard = false;
             panels.popouts.hasCurrent = false;
@@ -237,7 +241,7 @@ StyledWindow {
 
     StyledRect {
         anchors.fill: parent
-        opacity: panels.popouts.detachedMode !== "" ? 0.5 : 0
+        opacity: panels.session.shouldBeActive || panels.popouts.detachedMode !== "" ? 0.5 : 0
         color: "black"
 
         Behavior on opacity {
@@ -278,7 +282,7 @@ StyledWindow {
 
         // Drop the blob layer while fullscreen hides the frame and no overlay panel is active;
         // fullscreen notifications use FullscreenOverlay unless ContentWindow is on Overlay.
-        readonly property bool blobsVisible: root.fsTransitionProg < 1 || (root.onOverlayLayer && (panels.notifications.hasPopups || panels.notifications.visible)) || panels.osd.visible || panels.dashboard.visible || panels.launcher.visible || panels.sidebar.visible || panels.utilities.visible || panels.popouts.hasCurrent || panels.dock.visible || panels.notch.visible || sessionMenu.visible || authBg.hosting
+        readonly property bool blobsVisible: root.fsTransitionProg < 1 || (root.onOverlayLayer && (panels.notifications.hasPopups || panels.notifications.visible)) || panels.osd.visible || panels.dashboard.visible || panels.launcher.visible || panels.sidebar.visible || panels.utilities.visible || panels.popouts.hasCurrent || panels.dock.visible || panels.notch.visible || sessionMenu.visible || panels.session.visible || authBg.hosting
 
         anchors.fill: parent
         visible: blobsVisible
@@ -440,6 +444,16 @@ StyledWindow {
             implicitWidth: panel.width + extraWidth
         }
 
+        // NOTE(fork): the classic session menu's
+        PanelBg {
+            id: classicSessionBg
+
+            panel: panels.sessionWrapper
+            deformAmount: 0.2
+            x: panels.sessionWrapper.x + panels.session.x + bar.insetLeft
+            implicitWidth: panels.session.offsetScale < 0.999 ? panels.session.width : 0
+        }
+
         PanelBg {
             id: sidebarBg
 
@@ -551,6 +565,9 @@ StyledWindow {
             notch.morph: root.notchMorph
             notch.transform: Translate {
                 y: root.notchShift
+            }
+            session.transform: Matrix4x4 {
+                matrix: classicSessionBg.deformMatrix
             }
             sidebar.transform: Matrix4x4 {
                 matrix: sidebarBg.deformMatrix

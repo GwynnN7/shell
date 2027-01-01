@@ -5,6 +5,7 @@ import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
+import qs.components
 import qs.services
 import qs.utils
 import qs.modules.session as Session
@@ -23,14 +24,51 @@ Item {
     readonly property var menu: ShellState.componentsFor(root.screen)?.rootWindow?.sessionMenu ?? null
 
     // Up, or still on its way out
-    readonly property bool active: motion.active
+    readonly property bool active: motion.active || strip.showing
+    readonly property bool classic: Config.session.style === SessionStyle.Classic
     // How far its panel has covered the desktop
     readonly property real cover: motion.panelReveal
 
     Session.MenuMotion {
         id: motion
 
-        opened: root.shown && Config.session.enabled
+        opened: root.shown && Config.session.enabled && !root.classic
+    }
+
+    // The classic menu, against the edge it opens from
+    StyledRect {
+        id: strip
+
+        readonly property bool atLeft: ShellState.componentsFor(root.screen)?.panels?.sessionLeft ?? false
+        // Not read back from visible, which is false for as long as what it is in waits on active
+        readonly property bool showing: offsetScale < 1
+        property real offsetScale: root.shown && Config.session.enabled && root.classic ? 0 : 1
+
+        anchors.verticalCenter: parent.verticalCenter
+        x: atLeft ? -width * offsetScale : root.width - width * (1 - offsetScale)
+        visible: showing
+        implicitWidth: stripContent.implicitWidth
+        implicitHeight: stripContent.implicitHeight
+        color: Colours.palette.surface
+        topLeftRadius: atLeft ? 0 : Tokens.rounding.extraLarge
+        bottomLeftRadius: topLeftRadius
+        topRightRadius: atLeft ? Tokens.rounding.extraLarge : 0
+        bottomRightRadius: topRightRadius
+
+        Behavior on offsetScale {
+            Anim {}
+        }
+
+        Loader {
+            id: stripContent
+
+            active: strip.showing
+
+            sourceComponent: Session.Content {
+                screenState: ShellState.forScreen(root.screen)
+                interactive: false
+            }
+        }
     }
 
     Loader {

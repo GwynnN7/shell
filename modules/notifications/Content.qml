@@ -19,9 +19,11 @@ Item {
     required property ScreenState screenState
     required property bool fullscreen
     property Item osdPanel: null
+    property Item sessionPanel: null
     property Item utilitiesPanel: null
     property NotifPopups externalPopups: null
     property bool osdSame: true
+    property bool sessionSame: true
     property bool utilitiesSame: true
     // Which corner it sits in: the thin margin (the one against the screen frame) goes on that side
     property bool atLeft
@@ -39,6 +41,13 @@ Item {
 
         if (screenState.osd && osdPanel && osdSame && !atBottom) {
             const h = osdPanel.y - clampedPadding;
+            if (height > h)
+                height = h;
+        }
+
+        // Only the classic session menu is a panel; the dial covers the popups instead
+        if (screenState.session && sessionPanel && sessionSame && !atBottom && Config.session.style === SessionStyle.Classic) {
+            const h = sessionPanel.y - clampedPadding;
             if (height > h)
                 height = h;
         }
