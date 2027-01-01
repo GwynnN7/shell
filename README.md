@@ -151,7 +151,7 @@ Plugins are installed and removed in *Nexus → Plugins*, where each one also ha
 
 | Feature | What it does | Where | Demo |
 |---|---|---|---|
-| **supergfxctl integration** | Integrated, hybrid and dedicated graphics through `supergfxctl` | Launcher `>gpu` | [▶](https://cykler.dev/caelestia/demos/launcher-gpu) |
+| **ASUS GPU mode** | Integrated, hybrid and dedicated graphics on ASUS laptops through `asusctl` | Launcher `>gpu` | [▶](https://cykler.dev/caelestia/demos/launcher-gpu) |
 | **Shell priority fix** | A scheduling rule that stops ananicy treating the shell as a background daemon | Whole session | [▶](https://cykler.dev/caelestia/demos/shell-priority-fix) |
 | **Christmas lights** | A string of lights along the top of the screen and around the settings window, twinkling, chasing or steady | Screen and *Nexus* | [▶](https://cykler.dev/caelestia/demos/christmas-lights) |
 | **Drag select** | A selection box you can draw across the bare wallpaper, for fun | Desktop | [▶](https://cykler.dev/caelestia/demos/drag-select) |

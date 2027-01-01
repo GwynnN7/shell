@@ -11387,8 +11387,8 @@ msgid "GPU mode"
 msgstr "Mode GPU"
 
 #: plugin/src/Caelestia/Config/launcherconfig.hpp
-msgid "Switch the graphics mode with Supergfxctl"
-msgstr "Tukar mode grafis dengan Supergfxctl"
+msgid "Switch the graphics mode with asusctl"
+msgstr "Tukar mode grafis dengan asusctl"
 
 #: plugin/src/Caelestia/Config/launcherconfig.hpp
 msgctxt "launcher action"
