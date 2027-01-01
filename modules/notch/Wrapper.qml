@@ -251,7 +251,16 @@ Item {
 
     property real morph: 1
 
-    readonly property real inBarProg: barRef && !barRef.vertical ? (1 - morph) * (1 - activityPop) : 0
+    // How far the bar is out, from 0 to 1. One that hides until it is hovered leaves only the border behind, which
+    // is too thin to hold the notch: it was cut in half by the edge of the screen, so it hangs below it instead.
+    // With a bar like that at the bottom it stays up there, rather than crossing the screen at every hover
+    readonly property real barReveal: {
+        if (!barRef || (barRef.onBottom && !Config.bar.persistent))
+            return 0;
+        const full = barRef.contentThickness - barRef.borderThickness;
+        return full > 0 ? Math.max(0, Math.min(1, barRef.cutDepth / full)) : 0;
+    }
+    readonly property real inBarProg: barRef && !barRef.vertical ? (1 - morph) * (1 - activityPop) * barReveal : 0
 
     readonly property bool morphing: inBarProg > 0.001 && inBarProg < 0.999
 
