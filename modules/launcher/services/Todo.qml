@@ -241,13 +241,13 @@ Singleton {
 
     // The end of the week containing [timestamp]: weeks run Monday to Sunday, so a task done on
     // Sunday clears that night rather than a whole week later
-    function endOfWeek(timestamp: number): number {
+    function endOfWeek(timestamp: real): real {
         const d = new Date(timestamp);
         const daysUntilSunday = (7 - d.getDay()) % 7;
         return new Date(d.getFullYear(), d.getMonth(), d.getDate() + daysUntilSunday + 1).getTime();
     }
 
-    function isExpired(task: var, now: number): bool {
+    function isExpired(task: var, now: real): bool {
         if (!task.done || !task.doneAt)
             return false;
 
