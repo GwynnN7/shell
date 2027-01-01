@@ -127,7 +127,7 @@ are grouped by area below.
 | Feature | What it does | Where | Demo |
 |---|---|---|---|
 | **Wi-Fi & Bluetooth device map** | Nearby networks and devices as a solar system; click one to connect or pair | *Nexus → Network / Connected devices* | [▶](https://cykler.dev/caelestia/demos/nearby-map) |
-| **KDE Connect integration** | Send files, browse storage and mirror the screen of an Android phone over KDE Connect | *Nexus → Plugins*, then *Utilities card* | [▶](https://cykler.dev/caelestia/demos/phone-integration) |
+| **KDE Connect integration** | Send files, browse storage and mirror the screen of an Android phone over KDE Connect or Caelestia Connect | *Nexus → Plugins*, then *Utilities card*, taskbar and notch | [▶](https://cykler.dev/caelestia/demos/phone-integration) |
 | **Displays page** | Arrange monitors and set resolution, refresh rate and scale, with automatic revert | *Nexus → Displays* | [▶](https://cykler.dev/caelestia/demos/displays) |
 | **Battery & power management** | Automatic power saving per plug state and power profile, with battery thresholds, a charge history, idle timeouts on a timeline and a charge limit where the laptop's firmware allows one | *Nexus → Power & battery* | [▶](https://cykler.dev/caelestia/demos/battery) |
 | **Input settings** | Mouse and touchpad speed, scrolling and acceleration | *Nexus → Input* | [▶](https://cykler.dev/caelestia/demos/input) |
@@ -225,6 +225,9 @@ Optional dependencies:
     event cards show the same calendars and events the app does
 -   [`kdeconnect`](https://invent.kde.org/network/kdeconnect-kde) - for the phone share card, which needs a
     systemd user session because the shell runs `kdeconnectd` as its own `caelestia-kdeconnect` unit
+-   [Caelestia Connect](https://github.com/maylton/caelestia-connect) - works for the phone share card in
+    place of `kdeconnect`, without KDE's libraries. With both installed, *Nexus → Plugins → KDE Connect
+    integration* picks which one is used
 -   [`sshfs`](https://github.com/libfuse/sshfs) - for browsing and downloading files from a phone in the
     phone share card. This is KDE Connect's own optional dependency, since its SFTP plugin mounts the phone
 -   [`adb`](https://developer.android.com/tools/adb) - for screen mirroring in the phone share card
@@ -278,8 +281,9 @@ This fork is only worth anything because of the people below.
   [@devalentineomonya](https://github.com/devalentineomonya).
 - **KDE-Connect card** - based on [PR #4](https://github.com/novae-dots/shell/pull/4) by
   [@Mestane](https://github.com/Mestane).
-- **Phone mirroring control bar** - based on [ii-p3drovfx](https://github.com/P3DROVFX/ii-p3drovfx) by
-  [@P3DROVFX](https://github.com/P3DROVFX).
+- **[Caelestia Connect](https://github.com/maylton/caelestia-connect)** - the phone's taskbar icon, notch bubble
+  and popout, by [@maylton](https://github.com/maylton), brought to the plugin by
+  [@GwynnN7](https://github.com/GwynnN7) in [PR #3](https://github.com/novae-dots/plugins/pull/3).
 - **Clipboard history** - from [PR #55](https://github.com/novae-dots/shell/pull/55) by
   [@obedjoshua](https://github.com/obedjoshua).
 - **Emoji picker**, **session menu** and **equalizer** - from
