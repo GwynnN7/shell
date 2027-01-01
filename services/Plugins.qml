@@ -189,6 +189,12 @@ Singleton {
         }
     }
 
+    // Whether an activity has a file for a place, "bubble" for the notch or "bar" for the taskbar: one
+    // without is kept out of it. An empty url is still true in JavaScript, so it is compared as text
+    function activityHas(id: string, place: string): bool {
+        return String(activities[id]?.[place] ?? "") !== "";
+    }
+
     // An activity gets an entry in the bar, by the download ring, for when the notch cannot show it.
     // Only the once: after that taking it out of the bar is a choice
     function placeActivity(id: string): void {

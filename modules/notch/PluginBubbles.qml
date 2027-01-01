@@ -16,9 +16,11 @@ Row {
     required property bool emptyWorkspace
     required property real size
 
+    // What is going on that has a bubble to show
+    readonly property var going: Object.keys(Plugins.activities).filter(id => Plugins.activityHas(id, "bubble")).map(id => Plugins.activities[id]).filter(a => a.shown)
     // One that is calling brings the notch down wherever it is, held open
-    readonly property bool called: Object.values(Plugins.activities).some(a => a.shown && a.urgent)
-    readonly property bool wanted: called || (emptyWorkspace && Object.values(Plugins.activities).some(a => a.shown))
+    readonly property bool called: going.some(a => a.urgent)
+    readonly property bool wanted: called || (emptyWorkspace && going.length > 0)
     readonly property list<Bubble> bubbles: {
         const found = [];
         for (let i = 0; i < repeater.count; i++) {
@@ -36,7 +38,7 @@ Row {
     // Whether the notch is the one to show this plugin's activity
     function shows(id: string): bool {
         const activity = Plugins.activities[id];
-        return !!activity?.shown && (emptyWorkspace || !!activity.urgent);
+        return !!activity?.shown && Plugins.activityHas(id, "bubble") && (emptyWorkspace || !!activity.urgent);
     }
 
     spacing: Tokens.spacing.small

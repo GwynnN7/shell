@@ -294,7 +294,7 @@ ColumnLayout {
 
                     readonly property var activity: Plugins.activities[entryId] ?? null
 
-                    shown: (activity?.shown ?? false) && !(ShellState.componentsFor(root.screen)?.panels?.notch?.showsActivity(entryId) ?? false)
+                    shown: (activity?.shown ?? false) && Plugins.activityHas(entryId, "bar") && !(ShellState.componentsFor(root.screen)?.panels?.notch?.showsActivity(entryId) ?? false)
 
                     Loader {
                         source: pluginEntry.activity?.bar ?? ""
