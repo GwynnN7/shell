@@ -28,6 +28,11 @@ Singleton {
                 label: Tr.tr("Splash text"),
                 group: Tr.tr("Desktop")
             },
+            layout: {
+                icon: "dashboard_customize",
+                label: Tr.tr("Edit layout"),
+                group: Tr.tr("Panels")
+            },
             utilities: {
                 icon: "construction",
                 label: Tr.tr("Customise utilities"),

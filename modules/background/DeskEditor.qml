@@ -13,6 +13,7 @@ import qs.components
 import qs.components.effects
 import qs.services
 import qs.modules.lockeditor
+import qs.modules.nexus.common
 
 // NOTE(fork): the desktop editor. The whole desktop - wallpaper, clock, shortcuts, widget cards - is
 // pulled back into a rounded card, with a toolbar above it and a drawer beside it, and everything in
@@ -25,7 +26,8 @@ import qs.modules.lockeditor
 // switches it on with the editor, hides its floating pills, and gives its picker the drawer to live in.
 // The drawer also holds the settings of the utilities, taskbar, dashboard and sidebar panels, which
 // are Nexus's own pages for them (DeskPanel.qml), and the desktop's own text, floor equalizer and
-// lyrics settings and the session menu's (DeskSettingsPage.qml).
+// lyrics settings and the session menu's (DeskSettingsPage.qml). The layout page is Nexus's as well,
+// with the desktop in the card as its screen: its tiles are dragged about on the card itself.
 //
 // The desktop sits under every window, so an editor opened over a covered desktop first moves this
 // monitor onto an empty workspace, and moves it back on the way out if nothing was opened meanwhile.
@@ -75,9 +77,9 @@ Item {
 
     readonly property list<string> panelOrder: ["utilities", "taskbar", "dashboard", "sidebar"]
     // Pages the drawer can show that are not one of the shell's panels: the desktop's own text, floor
-    // equalizer and lyrics settings and the session menu's, which are single Nexus pages rather than
-    // panels (DeskSettingsPage.qml)
-    readonly property list<string> extraPages: ["text", "music", "session"]
+    // equalizer and lyrics settings, the session menu's and the shell's layout, which are single Nexus
+    // pages rather than panels (DeskSettingsPage.qml)
+    readonly property list<string> extraPages: ["layout", "text", "music", "session"]
     // The toolbar's pages, in order. The desktop itself is the one with no key
     readonly property var tabs: [
         {
@@ -89,6 +91,11 @@ Item {
             key: "widgets",
             icon: "widgets",
             text: Tr.tr("Widgets")
+        },
+        {
+            key: "layout",
+            icon: "dashboard_customize",
+            text: Tr.tr("Layout")
         },
         {
             key: "text",
@@ -249,6 +256,9 @@ Item {
             return ["utilities"];
         case "session":
             return ["session"];
+        case "layout":
+            // Only the places themselves are copied (takePageSnapshot), not the sections they are in
+            return [];
         case "text":
             // The splash text's settings live under utilities in the config
             return ["utilities"];
@@ -311,6 +321,7 @@ Item {
             sections[name] = root.copyNode(GlobalConfig[name]);
         root.pageSnapshot = {
             sections: sections,
+            layout: root.page === "layout" ? layoutSlots.positions() : null,
             wallpaper: root.panels[root.page] ? "" : Wallpapers.currentCommitted
         };
     }
@@ -322,6 +333,8 @@ Item {
         if (snap) {
             for (const name in snap.sections)
                 root.restoreNode(GlobalConfig[name], snap.sections[name]);
+            if (snap.layout)
+                layoutSlots.restore(snap.layout);
             if (snap.wallpaper && snap.wallpaper !== Wallpapers.currentCommitted)
                 WallpaperSelection.setWallpaper(snap.wallpaper);
         }
@@ -623,7 +636,14 @@ Item {
         property real drawer: root.drawerOpen ? 1 : 0
         property real side: root.drawerLeft ? 1 : 0
         property real low: root.toolbarLow ? 1 : 0
+        property real layout: root.open && root.page === "layout" ? 1 : 0
         property real full: root.open && root.panels[root.page] !== undefined ? 1 : 0
+
+        Behavior on layout {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
 
         Behavior on full {
             Anim {
@@ -694,11 +714,12 @@ Item {
         }
     }
 
-    // The desktop's widgets are only for editing over the desktop itself, not a panel or the session menu
+    // The desktop's widgets are only for editing over the desktop itself, not a panel, the session menu
+    // or the layout
     Binding {
         target: root.widgets
         property: "editPaused"
-        value: root.open && (root.panels[root.page] !== undefined || root.page === "session")
+        value: root.open && (root.panels[root.page] !== undefined || root.page === "session" || root.page === "layout")
         when: root.widgets !== null
     }
 
@@ -740,7 +761,7 @@ Item {
     }
 
     // ── History ─────────────────────────────────────────────────────────────────────────────────
-    // The widget layout and the wallpaper, as they stood before each change made in the editor.
+    // The widget layout, the shell's layout and the wallpaper, as they stood before each change made in the editor.
     // Everything in the editor writes straight to the config (a drop pins every card at once), so
     // changes are watched rather than reported, and settled over a moment so one drop is one step
     QtObject {
@@ -769,6 +790,7 @@ Item {
                     }));
             return JSON.stringify({
                 layout: layout,
+                shell: layoutSlots.positions(),
                 wallpaper: Wallpapers.currentCommitted
             });
         }
@@ -816,6 +838,8 @@ Item {
                     if (e[key] !== undefined && node[key] !== e[key])
                         node[key] = e[key];
             });
+
+            layoutSlots.restore(state.shell);
 
             if (state.wallpaper && state.wallpaper !== Wallpapers.currentCommitted)
                 WallpaperSelection.setWallpaper(state.wallpaper);
@@ -870,6 +894,41 @@ Item {
             transformOrigin: Item.TopLeft
             screen: root.screen
             shown: root.open && root.page === "session"
+        }
+    }
+
+    // ── Layout ──────────────────────────────────────────────────────────────────────────────────
+    LayoutSlots {
+        id: layoutSlots
+    }
+
+    // The layout page's tiles, over the card. Laid out at the size the card comes to rest at, so they
+    // are sharp there, and scaled with it while it moves
+    Loader {
+        x: root.cardX
+        y: root.cardY
+        width: root.width * root.fitOpen.s
+        height: root.height * root.fitOpen.s
+        scale: root.cardScale / root.fitOpen.s
+        transformOrigin: Item.TopLeft
+        active: motion.layout > 0
+        opacity: motion.layout
+        enabled: root.open && root.page === "layout"
+
+        sourceComponent: ClippingRectangle {
+            radius: root.cardRadius
+            color: Qt.alpha(Colours.palette.surfaceContainerLowest, 0.5)
+
+            // Keeps presses between the tiles off the desktop behind them
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
+
+            LayoutMap {
+                anchors.fill: parent
+                slots: layoutSlots
+            }
         }
     }
 
@@ -1151,6 +1210,7 @@ Item {
             sourceComponent: DeskSettingsPage {
                 screen: root.screen
                 kind: root.shownPage
+                slots: layoutSlots
             }
         }
         }

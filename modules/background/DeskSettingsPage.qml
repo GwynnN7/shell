@@ -13,7 +13,8 @@ import qs.modules.nexus.pages.panels
 
 // NOTE(fork): a page of Nexus's settings, hosted in the desktop editor's drawer (DeskEditor.qml): the
 // line along the bottom of the screen ("text"), the lyrics on the wallpaper together with the
-// visualizer ("music") and the session menu ("session"). Each has the settings Nexus has, with a NexusState
+// visualizer ("music"), the session menu ("session") and where the parts of the shell sit ("layout"), whose
+// map is the desktop in the editor's card. Each has the settings Nexus has, with a NexusState
 // of its own, the same way DeskPanel.qml hosts the panel pages - only these are a single page each,
 // with no short page and no stack above them
 Item {
@@ -23,8 +24,11 @@ Item {
     // Which page to show, one of `order`
     required property string kind
 
+    // The editor's own, which its map over the desktop is drawn from
+    required property LayoutSlots slots
+
     // As their buttons sit in the toolbar
-    readonly property list<string> order: ["text", "music", "session"]
+    readonly property list<string> order: ["layout", "text", "music", "session"]
 
     NexusState {
         id: nState
@@ -33,6 +37,23 @@ Item {
     }
 
     // The drawer has nowhere to go back to, so the pages open without their back arrow
+    Page {
+        key: "layout"
+        sourceComponent: PageBase {
+            id: layout
+
+            nState: nState
+            title: Tr.tr("Layout")
+
+            LayoutControls {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                width: layout.cappedWidth
+                slots: root.slots
+            }
+        }
+    }
+
     Page {
         key: "text"
         sourceComponent: BottomTextsPage {
