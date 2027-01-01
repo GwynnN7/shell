@@ -21,6 +21,37 @@ Singleton {
     readonly property list<Monitor> monitors: variants.instances
     property bool appleDisplayPresent: false
 
+    // Prints the backlight that lights a screen, with its current and highest level last. A laptop with two GPUs can
+    // list one for each, and left to itself brightnessctl takes the first, which may not light anything.
+    // In order: one run by the firmware, which the kernel only offers when it is in charge; the one on the
+    // screen's own connector; for a built-in screen, one on the same GPU, as NVIDIA's is not tied to a
+    // connector; and for a screen with none of its own, the one of the built-in screen. When nothing matches,
+    // the name is "-" and the choice is brightnessctl's
+    readonly property string backlightScript: `
+        pick() {
+            for b in /sys/class/backlight/*; do
+                [ "$(cat "$b/type" 2>/dev/null)" = firmware ] && echo "\${b##*/}" && return
+            done
+            for l in /sys/class/drm/card*-"$1"/*/max_brightness; do
+                [ -e "$l" ] && basename "\${l%/*}" && return
+            done
+            case $1 in eDP*|LVDS*|DSI*)
+                for c in /sys/class/drm/card*-"$1"; do
+                    [ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
+                    gpu=$(readlink -f "$c/device/device")
+                    for b in /sys/class/backlight/*; do
+                        [ -e "$b/device" ] && [ "$(readlink -f "$b/device")" = "$gpu" ] && echo "\${b##*/}" && return
+                    done
+                done
+            esac
+            for l in /sys/class/drm/card*-*/*/max_brightness; do
+                [ "$(cat "\${l%/*/*}/status" 2>/dev/null)" = connected ] && basename "\${l%/*}" && return
+            done
+        }
+        dev=$(pick "$1")
+        echo "\${dev:--} b c $(brightnessctl \${dev:+-d "$dev"} -c backlight g) $(brightnessctl \${dev:+-d "$dev"} -c backlight m)"
+    `
+
     function getMonitorForScreen(screen: ShellScreen): var {
         return monitors.find(m => m.modelData === screen);
     }
@@ -193,6 +224,8 @@ Singleton {
         readonly property bool isDdc: ddcInfo !== null
         readonly property string busNum: ddcInfo?.busNum ?? ""
         readonly property bool isAppleDisplay: root.appleDisplayPresent && modelData.model.startsWith("StudioDisplay")
+        // The backlight to set, for a screen that is neither DDC nor Apple's (see backlightScript)
+        property string backlight
         property real brightness
         property real queuedBrightness: NaN
 
@@ -203,7 +236,10 @@ Singleton {
                         const val = parseInt(text.trim());
                         monitor.brightness = val / 101;
                     } else {
-                        const [, , , cur, max] = text.split(" ");
+                        // Both say the levels fourth and fifth, as a screen can turn out to be DDC mid-query
+                        const [device, , , cur, max] = text.split(" ");
+                        if (!monitor.isDdc)
+                            monitor.backlight = device === "-" ? "" : device;
                         monitor.brightness = parseInt(cur) / parseInt(max);
                     }
                 }
@@ -243,7 +279,7 @@ Singleton {
             else if (isDdc)
                 Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
             else
-                Quickshell.execDetached(["brightnessctl", "s", `${rounded}%`]);
+                Quickshell.execDetached(["brightnessctl", ...(backlight ? ["-d", backlight] : []), "-c", "backlight", "s", `${rounded}%`]);
 
             if (isDdc)
                 timer.restart();
@@ -255,7 +291,7 @@ Singleton {
             else if (isDdc)
                 initProc.command = ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"];
             else
-                initProc.command = ["sh", "-c", "echo a b c $(brightnessctl g) $(brightnessctl m)"];
+                initProc.command = ["sh", "-c", root.backlightScript, "sh", modelData.name];
 
             initProc.running = true;
         }
