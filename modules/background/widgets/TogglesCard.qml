@@ -80,7 +80,7 @@ WidgetCard {
         case "awake":
             // On is the strongest mode, the one that holds off the lock screen as well as sleep: a desktop
             // switch is for "leave the screen alone", and the utilities panel offers the finer steps
-            IdleInhibitor.mode = IdleInhibitor.active ? IdleInhibitor.off : IdleInhibitor.preventLockAndSleepMode;
+            IdleInhibitor.setMode(IdleInhibitor.active ? IdleInhibitor.off : IdleInhibitor.preventLockAndSleepMode);
             break;
         case "game":
             GameMode.enabled = !GameMode.enabled;

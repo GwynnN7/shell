@@ -32,20 +32,36 @@ Singleton {
     // Whole minutes left, rounded up, so the last stretch still reads as a minute rather than dropping to zero early
     property int caffeineRemainingMins: 0
 
+    // A mode chosen by hand, which stays until it is changed by hand. The countdown has to be dropped here
+    // rather than in onModeChanged: it holds the strongest mode itself, so choosing that one while it runs
+    // changes nothing there, and the countdown would go on to switch the choice off
+    function setMode(newMode: int): void {
+        root.stopCaffeine();
+        props.mode = newMode;
+    }
+
     // One press of the coffee button: five minutes, then ten, thirty and an hour, and the press after that
     // switches it off
     function cycleCaffeine(): void {
         const step = root.caffeineActive ? props.caffeineStep + 1 : 0;
         if (step >= root.caffeineDurations.length) {
-            props.mode = root.off;
-            root.stopCaffeine();
+            root.endCaffeine();
             return;
         }
 
+        if (!root.caffeineActive)
+            props.modeBeforeCaffeine = props.mode;
         props.mode = root.preventLockAndSleepMode;
         props.caffeineStep = step;
         props.caffeineUntil = Date.now() + root.caffeineDurations[step] * 60000;
         root.caffeineRemainingMins = root.caffeineDurations[step];
+    }
+
+    // Goes back to the mode from before the countdown, so that one left on by hand is not switched off with it
+    function endCaffeine(): void {
+        const before = props.modeBeforeCaffeine;
+        root.stopCaffeine();
+        props.mode = before;
     }
 
     // Forgets the countdown without touching the mode, for when it has already been switched off
@@ -76,6 +92,7 @@ Singleton {
         // When the caffeine countdown ends, as Date.now() milliseconds, and which of the lengths it was set to
         property real caffeineUntil: 0
         property int caffeineStep: -1
+        property int modeBeforeCaffeine: 0
 
         reloadableId: "idleInhibitor"
     }
@@ -95,8 +112,7 @@ Singleton {
                 return;
             }
 
-            props.mode = root.off;
-            root.stopCaffeine();
+            root.endCaffeine();
         }
     }
 
@@ -132,11 +148,11 @@ Singleton {
         }
 
         function setMode(newMode: int): void {
-            props.mode = Math.max(0, Math.min(2, newMode));
+            root.setMode(Math.max(0, Math.min(2, newMode)));
         }
 
         function cycle(): void {
-            props.mode = (props.mode + 1) % 3;
+            root.setMode((props.mode + 1) % 3);
         }
 
         target: "idleInhibitor"

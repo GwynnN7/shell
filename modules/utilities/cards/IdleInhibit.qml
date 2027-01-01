@@ -243,7 +243,7 @@ StyledRect {
         }
 
         StateLayer {
-            onClicked: IdleInhibitor.mode = stage.modelData.mode
+            onClicked: IdleInhibitor.setMode(stage.modelData.mode)
         }
     }
 }

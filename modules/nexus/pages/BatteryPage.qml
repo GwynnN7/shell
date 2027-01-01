@@ -735,7 +735,7 @@ PageBase {
             text: Tr.tr("Keep awake")
             subtext: Tr.tr("Hold off all three for now, the same as the toggle in the utilities panel")
             checked: IdleInhibitor.enabled
-            onToggled: IdleInhibitor.mode = checked ? IdleInhibitor.preventLockAndSleepMode : IdleInhibitor.off
+            onToggled: IdleInhibitor.setMode(checked ? IdleInhibitor.preventLockAndSleepMode : IdleInhibitor.off)
         }
 
         Item {

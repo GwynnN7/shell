@@ -83,7 +83,7 @@ Singleton {
             PersistentState.doNotDisturb = !PersistentState.doNotDisturb;
             break;
         case "awake":
-            IdleInhibitor.mode = IdleInhibitor.active ? IdleInhibitor.off : IdleInhibitor.preventLockAndSleepMode;
+            IdleInhibitor.setMode(IdleInhibitor.active ? IdleInhibitor.off : IdleInhibitor.preventLockAndSleepMode);
             break;
         case "game":
             GameMode.enabled = !GameMode.enabled;
