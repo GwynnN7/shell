@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.Scheme
 import qs.components
-import qs.services
+import qs.modules.nexus.common
 
 // A miniature screen showing where every part of the shell sits. Drag a tile to move it: it snaps to the
 // places that element supports and writes the matching options (LayoutSlots.qml). Only the tiles are drawn

@@ -6,8 +6,6 @@ import Quickshell.Widgets
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
-import qs.components
-import qs.services
 import qs.modules.nexus.common
 
 // Where every part of the shell sits, on a miniature screen. The desktop editor has the same page with the

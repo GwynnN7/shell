@@ -7,7 +7,7 @@ import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
 import qs.components.controls
-import qs.services
+import qs.modules.nexus.common
 
 // What goes with the layout map (LayoutMap.qml): which layer it edits, where everything is now, and a
 // reset. Anything put inside goes between the layer buttons and the list, which is where Nexus has its map
