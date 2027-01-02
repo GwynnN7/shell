@@ -10,6 +10,8 @@ QtObject {
     // NOTE(fork): whether a window picked by a click is captured with its border and rounded
     // corners; off for the region tools (OCR and the like), which only want what is inside it
     property bool windowFrame: true
+    // NOTE(fork): icon shown in RegionToolbar; region tools override the default screenshot icon
+    property string icon: "screenshot_region"
 
     property color customColour: Colours.palette.outline
     property color customBackgroundColour: Colours.palette.outlineVariant

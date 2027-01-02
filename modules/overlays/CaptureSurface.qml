@@ -446,6 +446,7 @@ Item {
 
         RegionToolbar {
             rState: root.cState.selection
+            icon: root.cState.icon
         }
     }
 

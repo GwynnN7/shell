@@ -3,10 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Caelestia
+import Caelestia.Config
 import Caelestia.I18n
 import qs.components.misc
-import qs.modules.overlays
 import qs.services
+import qs.modules.overlays
 
 // NOTE(fork): the shell's own ways into upstream's region picker (modules/overlays), and what
 // happens to a capture afterwards.
@@ -26,14 +27,34 @@ Scope {
     // for, empty for a screenshot.
     property string tool
     property list<string> toolArgs
+    property string toolIcon
+
+    // Fallback icons for built-in region tools when not found in launcher actions
+    readonly property var defaultToolIcons: ({
+            ocr: "text_fields",
+            lens: "image_search"
+        })
+
+    function iconForTool(tool: string, icon: string): string {
+        if (icon)
+            return icon;
+        if (!tool)
+            return "screenshot_region";
+
+        const action = GlobalConfig.launcher.actions.values.find(a => a.command?.length === 1 && a.command[0] === tool);
+        if (action?.icon)
+            return action.icon;
+
+        return root.defaultToolIcons[tool] ?? "screenshot_region";
+    }
 
     // Upstream's picker always freezes the screen while picking, so there is nothing left for
     // the old live mode to choose; both open the same picker.
     function openScreenshot(): void {
-        openPicker("", []);
+        openPicker("", [], "");
     }
 
-    function openPicker(tool: string, args: list<string>): void {
+    function openPicker(tool: string, args: list<string>, icon: string): void {
         if (capture.open)
             return;
 
@@ -42,18 +63,21 @@ Scope {
 
         root.tool = tool;
         root.toolArgs = args;
+        root.toolIcon = icon;
         capture.windowFrame = !tool;
+        capture.icon = root.iconForTool(tool, icon);
         capture.open = true;
     }
 
     // The picker freezes the screen the moment it opens, so a request from a menu, the launcher
     // or a hot corner waits for whatever asked to get out of the way first.
-    function openPickerLater(tool: string, args: list<string>): void {
+    function openPickerLater(tool: string, args: list<string>, icon: string): void {
         if (capture.open)
             return;
 
         root.tool = tool;
         root.toolArgs = args;
+        root.toolIcon = icon;
         delayedOpen.restart();
     }
 
@@ -66,7 +90,7 @@ Scope {
         id: delayedOpen
 
         interval: 350
-        onTriggered: root.openPicker(root.tool, root.toolArgs)
+        onTriggered: root.openPicker(root.tool, root.toolArgs, root.toolIcon)
     }
 
     CaptureOverlay {
@@ -84,11 +108,11 @@ Scope {
 
     Connections {
         function onScreenshotRequested(freeze: bool): void {
-            root.openPickerLater("", []);
+            root.openPickerLater("", [], "");
         }
 
-        function onRegionToolRequested(tool: string, args: list<string>): void {
-            root.openPickerLater(tool, args);
+        function onRegionToolRequested(tool: string, args: list<string>, icon: string): void {
+            root.openPickerLater(tool, args, icon);
         }
 
         function onScreenshotTaken(path: string): void {

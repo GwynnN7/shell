@@ -11,13 +11,15 @@ RowLayout {
     id: root
 
     required property RegionState rState
+    // NOTE(fork): icon shown on the left of the toolbar; region tools override the default
+    property string icon: "screenshot_region"
 
     spacing: Tokens.spacing.medium
 
     MaterialIcon {
         Layout.alignment: Qt.AlignVCenter
         Layout.leftMargin: Tokens.padding.medium
-        text: "screenshot_region"
+        text: root.icon || "screenshot_region"
         color: Colours.palette.onSecondaryContainer
         fontStyle: Tokens.font.icon.medium
     }

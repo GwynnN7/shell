@@ -19,6 +19,8 @@ LazyLoader {
     property bool open
     // NOTE(fork): see CaptureState.windowFrame
     property bool windowFrame: true
+    // NOTE(fork): see CaptureState.icon
+    property string icon: "screenshot_region"
     property real contentOpacity: open ? 1 : 0
 
     signal saved(path: string)
@@ -47,6 +49,7 @@ LazyLoader {
         readonly property CaptureState cState: CaptureState {
             annotate: root.annotate
             windowFrame: root.windowFrame
+            icon: root.icon
             annotating: root.region.width > 0 && root.region.height > 0
             selection.empty: !(root.region.width > 0 && root.region.height > 0)
             selection.start: Qt.point(root.region.x, root.region.y)

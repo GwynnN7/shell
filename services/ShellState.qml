@@ -28,7 +28,7 @@ Singleton {
     signal screenshotRequested(bool freeze)
     // NOTE(fork): asks modules/areapicker/AreaPicker.qml to have a region of the screen picked and
     // hand a capture of it to one of the region tools in assets/ (ocr, lens), or to a plugin's script, by its full path
-    signal regionToolRequested(string tool, list<string> args)
+    signal regionToolRequested(string tool, list<string> args, string icon)
     // NOTE(fork): a screenshot taken through the lib IPC (daemons/IpcReceiver.qml), for
     // modules/areapicker/AreaPicker.qml to copy and preview like one of its own
     signal screenshotTaken(string path)
@@ -41,8 +41,8 @@ Singleton {
         screenshotRequested(freeze);
     }
 
-    function runRegionTool(tool: string, args: list<string>): void {
-        regionToolRequested(tool, args);
+    function runRegionTool(tool: string, args: list<string>, icon = ""): void {
+        regionToolRequested(tool, args, icon);
     }
 
     function anySessionBlur(): bool {
